@@ -43,29 +43,29 @@ namespace Kirvana
             new CarDef("g_interceptor_sivil", "Kervan Pursuit", 16000, 1800, 6.5f, 205, 1.28f, 35, 0),
             new CarDef("g_dominator", "Kasırga", 35000, 1600, 7.5f, 240, 1.32f, 35, 0),
             new CarDef("g_dominator_gtx", "Kasırga GTX", 55000, 1650, 8.2f, 255, 1.36f, 35, 0),
-            new CarDef("g_alpha", "Alba Coupe", 60000, 1600, 7.8f, 250, 1.38f, 35, 0),
+            new CarDef("g_alpha", "Poyraz Coupe", 60000, 1600, 7.8f, 250, 1.38f, 35, 0),
             new CarDef("g_granger", "Bozkurt SUV", 30000, 2400, 5.5f, 185, 1.18f, 34, 1),
             new CarDef("g_bison", "Bizon Pikap", 26000, 2300, 5.4f, 180, 1.18f, 34, 0),
             new CarDef("g_baller", "Saray SUV", 42000, 2200, 6.5f, 210, 1.25f, 34, 1),
             new CarDef("g_sandking", "Kumkral XL", 36000, 2600, 5.6f, 175, 1.2f, 33, 1),
             new CarDef("t_kompakt", "Pikolo", 5000, 1000, 5f, 160, 1.25f, 38, 2),
-            new CarDef("t_hatch", "Brio Hatch", 6500, 1100, 5.5f, 175, 1.25f, 38, 2),
+            new CarDef("t_hatch", "Serçe Hatch", 6500, 1100, 5.5f, 175, 1.25f, 38, 2),
             new CarDef("t_sedan", "Sedan Klasik", 8000, 1400, 5.5f, 190, 1.25f, 36, 0),
             new CarDef("t_steyson", "Yolcu Steyşın", 9000, 1500, 5.5f, 185, 1.25f, 36, 0),
             new CarDef("t_minivan", "Aile Van", 10000, 1700, 4.5f, 165, 1.15f, 36, 2),
-            new CarDef("t_coupe", "Vento Coupe", 14000, 1250, 6.5f, 210, 1.3f, 36, 0),
+            new CarDef("t_coupe", "Lodos Coupe", 14000, 1250, 6.5f, 210, 1.3f, 36, 0),
             new CarDef("t_pikap", "Bozkır Pikap", 12000, 2000, 5f, 175, 1.2f, 35, 0),
             new CarDef("t_arazi", "Dağcı 4x4", 15000, 1800, 5f, 170, 1.25f, 36, 1),
             new CarDef("t_suv", "Patron SUV", 18000, 2100, 5.5f, 190, 1.2f, 35, 1),
             new CarDef("t_spor", "Rüzgar GT", 24000, 1300, 8f, 250, 1.4f, 35, 0),
-            new CarDef("merk_kurier", "Merk Kurier", 15000, 2600, 3.8f, 150, 1.1f, 34, 0),
+            new CarDef("merk_kurier", "Ulak Van", 15000, 2600, 3.8f, 150, 1.1f, 34, 0),
         };
 
         public static readonly CarDef Bus = new CarDef("sehir_otobus", "Şehir Otobüsü", 0, 11000, 2.4f, 95, 1.05f, 32, 0);
         public static readonly CarDef Taxi = new CarDef("g_stanier_taksi", "Taksi", 9000, 1700, 5.4f, 185, 1.22f, 35, 0, false, CarRole.Taxi, true);
         public static readonly CarDef[] PoliceCars =
         {
-            new CarDef("g_interceptor", "Polis Interceptor", 0, 1800, 8.6f, 235, 1.45f, 36, 1, false, CarRole.Police, true),
+            new CarDef("g_interceptor", "Polis Takip", 0, 1800, 8.6f, 235, 1.45f, 36, 1, false, CarRole.Police, true),
             new CarDef("g_stanier_polis", "Polis Cruiser", 0, 1750, 8.2f, 225, 1.42f, 36, 1, false, CarRole.Police, true),
             new CarDef("g_granger_polis", "Polis SUV", 0, 2400, 7.8f, 215, 1.35f, 34, 1, false, CarRole.Police, true),
         };

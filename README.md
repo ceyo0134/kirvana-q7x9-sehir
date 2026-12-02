@@ -40,7 +40,7 @@ Selin, Kemal Reis ve Komiser Demir'le yolları kesişir; 8 bağlantılı görevl
 | Nisora Kaze GT | Nissan Skyline GTR r35 | Black Snow |
 | Bavaro M-Spor | 2027 BMW M3 CS Handschalter | BMW'S Lost Proxy |
 | Arrow Strale | McLaren 720s Spider | Mpgs Studios |
-| Merk Kurier | 2005 Mercedes-Benz Sprinter | Res1n |
+| Ulak Van | 2005 Mercedes-Benz Sprinter | Res1n |
 | Trafik araçları | Generic passenger car pack | Comrade1280 |
 | Şehir Otobüsü | City Bus - rigged (RoAZ-5236) | Yo.Ri |
 | Yol konisi | Yol Konisi | keremturkn |
