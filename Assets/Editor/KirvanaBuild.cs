@@ -1310,7 +1310,21 @@ public static class KirvanaBuild
         PlayerSettings.productName = "Ceyo City";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
         PlayerSettings.bundleVersion = "1.0";
-        PlayerSettings.Android.bundleVersionCode = 1;
+        // Her derleme ayni anahtarla imzalanir: yeni APK eskisinin USTUNE kurulur, kayitlar silinmez.
+        // (Eskiden her derleme rastgele debug anahtariyla imzalaniyordu; guncelleme icin uygulamayi silmek gerekiyordu.)
+        string ks = Path.GetFullPath("Keystore/ceyocity.keystore");
+        if (File.Exists(ks))
+        {
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = ks;
+            PlayerSettings.Android.keystorePass = "g2jyClAOjORcLCgnvuioMuIo";
+            PlayerSettings.Android.keyaliasName = "ceyocity";
+            PlayerSettings.Android.keyaliasPass = "g2jyClAOjORcLCgnvuioMuIo";
+            Log("Sabit imza anahtari kullaniliyor");
+        }
+        else Debug.LogWarning("[KIRVANA] Keystore bulunamadi, debug anahtari kullanilacak");
+        // surum kodu her derlemede artar (guncelleme olarak kurulabilsin)
+        PlayerSettings.Android.bundleVersionCode = Mathf.Max(2, (int)((DateTime.UtcNow - new DateTime(2026, 1, 1)).TotalMinutes / 10));
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
