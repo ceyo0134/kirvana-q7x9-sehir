@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Kirvana
 {
-    public enum GameState { Playing, Dead, Busted, Paused }
+    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene }
 
     /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
     public class Game : MonoBehaviour
@@ -18,7 +18,12 @@ namespace Kirvana
         public bool inCar;
         public GameState state = GameState.Playing;
         public int money, peopleHit, missionsDone;
-        public float health = 100f;
+        public float health = 100f, armor;
+        public bool hasGun;
+        public int ammo;
+        public bool hasWaypoint;
+        public Vector3 waypoint;
+        float bonusMsgT;
         public string msg = "", bigText = "";
         public float msgT, bigT;
         public Color bigColor = Color.white;
@@ -68,19 +73,26 @@ namespace Kirvana
             gameObject.AddComponent<Wanted>();
             gameObject.AddComponent<Population>();
             gameObject.AddComponent<Missions>().Init(city);
+            gameObject.AddComponent<Shops>().Init();
+            gameObject.AddComponent<Story>().Init();
             gameObject.AddComponent<Hud>();
 
-            Vehicle first = CarLib.Spawn(CarLib.Heroes[0], new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 24.5f), 90f);
+            Vehicle first = CarLib.Spawn(CarLib.Starter, new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 24.5f), 90f);
             first.isParked = true;
             first.handbrake = 1f;
             first.brake = 1f;
+            first.health = 650f;
             Population.I.Release(first);
 
-            money = PlayerPrefs.GetInt("para", 500);
+            money = PlayerPrefs.GetInt("para2", 500);
+            hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
+            ammo = PlayerPrefs.GetInt("mermi", 0);
+            armor = PlayerPrefs.GetFloat("zirh", 0f);
             ApplyQuality(PlayerPrefs.GetInt("kalite", 1));
             rig.SnapBehind();
             if (probe != null) probe.RenderProbe();
-            Message("Kirvana City'ye hoş geldin!\nYanındaki arabaya yaklaş ve BİN'e bas.", 6f);
+            if (Story.I.progress == 0) Message("Ceyo City'ye hoş geldin!\nHaritadaki B işaretine git: eski dostun Baran seni bekliyor.", 7f);
+            else Message("Ceyo City'ye tekrar hoş geldin!", 3f);
         }
 
         void SetupEnvironment()
@@ -185,14 +197,16 @@ namespace Kirvana
             float dt = Time.unscaledDeltaTime;
             if (msgT > 0f) msgT -= dt;
             if (bigT > 0f) bigT -= dt;
-            if (state == GameState.Paused) { if (Hud.menuTap) Pause(false); return; }
             if (state == GameState.Dead || state == GameState.Busted)
             {
                 downT -= dt;
                 if (downT <= 0f) Respawn(respawnAt, "");
                 return;
             }
+            if (state != GameState.Playing) return;
             if (Hud.menuTap) { Pause(true); return; }
+            if (Hud.mapTap) { SetState(GameState.Map); return; }
+            if (hasWaypoint && Util.FlatDist(PlayerPos, waypoint) < 15f) { hasWaypoint = false; Message("Hedefe vardın.", 1.5f); }
             if (inCar && car == null) { inCar = false; player.body.gameObject.SetActive(true); player.cc.enabled = true; }
 
             // yakindaki araba
@@ -221,7 +235,8 @@ namespace Kirvana
             }
             if (inCar && car != null)
             {
-                car.steer = Hud.move.x;
+                car.steer = Hud.steer;
+                car.nitroIn = Hud.nitro;
                 float fwd = car.ForwardSpeed;
                 if (Hud.gas) { car.throttle = 1f; car.brake = 0f; }
                 else if (Hud.brake)
@@ -243,7 +258,7 @@ namespace Kirvana
             }
             if (health < 100f && Time.time - lastHurt > 6f) health = Mathf.Min(100f, health + dt * 2f);
             saveT -= dt;
-            if (saveT <= 0f) { saveT = 10f; PlayerPrefs.SetInt("para", money); }
+            if (saveT <= 0f) { saveT = 10f; PlayerPrefs.SetInt("para2", money); SaveGear(); }
         }
 
         public void EnterCar(Vehicle v)
@@ -301,6 +316,12 @@ namespace Kirvana
         public void HurtPlayer(float dmg)
         {
             if (state != GameState.Playing) return;
+            if (armor > 0f)
+            {
+                float a = Mathf.Min(armor, dmg * 0.7f);
+                armor -= a;
+                dmg -= a;
+            }
             health -= dmg;
             lastHurt = Time.time;
             if (health <= 0f) Wasted();
@@ -309,7 +330,7 @@ namespace Kirvana
         public void AddMoney(int a)
         {
             money = Mathf.Max(0, money + a);
-            PlayerPrefs.SetInt("para", money);
+            PlayerPrefs.SetInt("para2", money);
         }
 
         void Wasted()
@@ -324,6 +345,7 @@ namespace Kirvana
             Message("Hastane masrafı: " + Util.Money(fee), 4f);
             respawnAt = city.hospitalSpawn;
             Missions.I.OnPlayerDown();
+            Story.I.OnPlayerDown();
             if (inCar) ExitCar(true);
         }
 
@@ -339,6 +361,8 @@ namespace Kirvana
             Message("Ceza: " + Util.Money(fee), 4f);
             respawnAt = city.policeSpawn;
             Missions.I.OnPlayerDown();
+            Story.I.OnPlayerDown();
+            if (hasGun && ammo > 0) { ammo = 0; Message("Ceza: " + Util.Money(fee) + "\nSilahına el konuldu, mermilerin gitti.", 4f); }
             if (inCar) ExitCar(true);
         }
 
@@ -358,9 +382,40 @@ namespace Kirvana
         {
             if (p && state != GameState.Playing) return;
             if (!p && state != GameState.Paused) return;
-            state = p ? GameState.Paused : GameState.Playing;
-            Time.timeScale = p ? 0f : 1f;
-            AudioListener.pause = p;
+            SetState(p ? GameState.Paused : GameState.Playing);
+        }
+
+        public void SetState(GameState s)
+        {
+            state = s;
+            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map;
+            Time.timeScale = frozen ? 0f : 1f;
+            AudioListener.pause = s == GameState.Paused;
+        }
+
+        public void SaveGear()
+        {
+            PlayerPrefs.SetInt("silah", hasGun ? 1 : 0);
+            PlayerPrefs.SetInt("mermi", ammo);
+            PlayerPrefs.SetFloat("zirh", armor);
+        }
+
+        public void StuntLanded(float air, bool clean)
+        {
+            if (!clean) { Message("Kötü iniş!", 1.2f); return; }
+            int r = Mathf.RoundToInt(air * 220f / 10f) * 10;
+            AddMoney(r);
+            Big("DUBLÖR ATLAYIŞI!\n+" + Util.Money(r), new Color(1f, 0.85f, 0.25f), 2f);
+            Sfx.UI(Sfx.cash, 0.7f);
+        }
+
+        public void DriftDone(float score)
+        {
+            int r = Mathf.RoundToInt(score * 1.2f / 10f) * 10;
+            if (r <= 0) return;
+            AddMoney(r);
+            Message("DRİFT! +" + Util.Money(r), 1.6f);
+            Sfx.UI(Sfx.cash, 0.5f);
         }
 
         public void Message(string m, float t)
@@ -378,7 +433,7 @@ namespace Kirvana
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) PlayerPrefs.SetInt("para", money);
+            if (paused) { PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save(); }
             if (paused && state == GameState.Playing) Pause(true);
         }
     }

@@ -7,7 +7,7 @@ namespace Kirvana
     public class Pedestrian : MonoBehaviour
     {
         public static readonly List<Pedestrian> All = new List<Pedestrian>();
-        public Humanoid body;
+        public Person body;
         public Rigidbody rb;
         CapsuleCollider col;
         int bx, bz, ci, dirSign;
@@ -25,7 +25,7 @@ namespace Kirvana
         {
             GameObject go = new GameObject("yaya");
             Pedestrian p = go.AddComponent<Pedestrian>();
-            p.body = Humanoid.Build(go.transform, r);
+            p.body = Person.Create(go.transform, r, "ped");
             p.rb = go.AddComponent<Rigidbody>();
             p.rb.isKinematic = true;
             p.rb.mass = 75f;
@@ -145,7 +145,7 @@ namespace Kirvana
             rb.drag = 0.2f;
             rb.angularDrag = 1f;
             rb.velocity = vel * 0.75f + Vector3.up * (2.5f + vel.magnitude * 0.12f);
-            rb.angularVelocity = new Vector3(Random.Range(-5f, 5f), Random.Range(-2f, 2f), Random.Range(-5f, 5f));
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
             Sfx.Play(Sfx.punch, transform.position, 0.8f);
             if (byPlayer)
             {
@@ -154,6 +154,20 @@ namespace Kirvana
             }
             foreach (Pedestrian o in All)
                 if (o != this && !o.knocked && Vector3.Distance(o.transform.position, transform.position) < 18f) o.Flee(transform.position);
+        }
+
+        public void Kill(Vector3 vel, bool byPlayer)
+        {
+            if (knocked) return;
+            FX.Blood(transform.position + Vector3.up * 1.2f);
+            Knock(vel, byPlayer);
+        }
+
+        public void Shot(Vector3 dir, bool byPlayer)
+        {
+            if (knocked) return;
+            if (byPlayer) Wanted.I.Crime(0.5f, transform.position);
+            Kill(dir * 2f, byPlayer);
         }
 
         void OnTriggerEnter(Collider other)

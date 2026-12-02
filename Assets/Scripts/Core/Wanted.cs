@@ -48,6 +48,18 @@ namespace Kirvana
             }
         }
 
+        public void SetStars(int n)
+        {
+            if (n <= 0) { Clear(); return; }
+            Vector3 pp = Game.I.PlayerPos;
+            if (stars == 0) { lastSeen = pp; unseenT = 0f; spawnT = 1f; }
+            stars = Mathf.Max(stars, n);
+            heat = stars + 0.05f;
+            maxStarsThisRun = Mathf.Max(maxStarsThisRun, stars);
+            lastSeen = pp;
+            unseenT = 0f;
+        }
+
         public void Clear()
         {
             stars = 0;
@@ -77,6 +89,25 @@ namespace Kirvana
                 float d = Util.FlatDist(p.transform.position, pp);
                 if ((p.hasLos && d < 70f) || d < 22f) seen = true;
                 if (d < nearD) { nearD = d; near = p.v; }
+                // yakinda durunca polisler aractan iner
+                if (!p.deployed && !g.inCar && d < 28f && p.v.Speed < 3f && CopsOnFoot() < 6)
+                {
+                    p.deployed = true;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        Vector3 sp = p.transform.TransformPoint(new Vector3(k == 0 ? -(p.v.width * 0.5f + 0.8f) : (p.v.width * 0.5f + 0.8f), 0.1f, 0.3f));
+                        sp.y = Mathf.Max(0f, sp.y);
+                        Gunman.Spawn(sp, Faction.Police, p.transform.eulerAngles.y);
+                    }
+                }
+            }
+            float footD = 999f;
+            foreach (Gunman gm in Gunman.All)
+            {
+                if (gm == null || gm.dead || gm.faction != Faction.Police) continue;
+                float d = Util.FlatDist(gm.transform.position, pp);
+                if (d < 30f) seen = true;
+                if (d < footD) footD = d;
             }
             if (seen) { lastSeen = pp; unseenT = 0f; }
             else unseenT += dt;
@@ -117,10 +148,23 @@ namespace Kirvana
                 }
                 else
                 {
-                    if (nearD < 6.5f && near.Speed < 4f) bustT += dt; else bustT = Mathf.Max(0f, bustT - dt * 2f);
+                    bool close = (nearD < 6.5f && near.Speed < 4f) || footD < 2.2f;
+                    if (close && g.player.body.speed < 3.5f) bustT += dt; else bustT = Mathf.Max(0f, bustT - dt * 2f);
                     if (bustT > 1.6f) g.Busted();
                 }
             }
+            else if (!g.inCar && footD < 2.2f && g.player.body.speed < 3.5f)
+            {
+                bustT += dt;
+                if (bustT > 1.6f) g.Busted();
+            }
+        }
+
+        int CopsOnFoot()
+        {
+            int n = 0;
+            foreach (Gunman gm in Gunman.All) if (gm != null && !gm.dead && gm.faction == Faction.Police) n++;
+            return n;
         }
 
         void SpawnPolice()
@@ -142,7 +186,7 @@ namespace Kirvana
                 Vector3 f = City.Dir(dir);
                 if (Vector3.Dot(f, to) < 0) f = -f;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-                Vehicle v = CarLib.Spawn(CarLib.Police, pos + Vector3.up * 0.35f, yaw);
+                Vehicle v = CarLib.Spawn(CarLib.PoliceFor(stars, g.rnd), pos + Vector3.up * 0.35f, yaw);
                 v.gameObject.AddComponent<PoliceAI>().Begin();
                 return;
             }

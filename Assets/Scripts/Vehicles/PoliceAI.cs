@@ -9,7 +9,8 @@ namespace Kirvana
         public static readonly List<PoliceAI> All = new List<PoliceAI>();
         public Vehicle v;
         public bool hasLos;
-        public bool leaving;
+        public bool leaving, deployed;
+        float fireT = 2f;
         int gi = -1, gj = -1;
         float losT, stuckT, reverseT, obstacle = 999f, obsT;
         public float leaveT;
@@ -87,6 +88,26 @@ namespace Kirvana
             }
             float ang = Drive.SteerTo(v, aim);
             if (Mathf.Abs(ang) > 45f) target = Mathf.Min(target, 11f);
+            // 3+ yildizda arabadan ates
+            if (Wanted.I.stars >= 3 && hasLos && d < 30f)
+            {
+                fireT -= dt;
+                if (fireT <= 0f)
+                {
+                    fireT = 1.4f;
+                    Vector3 muzzle = transform.position + Vector3.up * 1.5f + transform.right * 0.9f;
+                    bool hit = Game.I.rnd.NextDouble() < 0.28;
+                    Vector3 at = tp + Vector3.up * 1.1f + (hit ? Vector3.zero : Random.insideUnitSphere * 1.6f);
+                    FX.Flash(muzzle);
+                    FX.Tracer(muzzle, at);
+                    Sfx.Play(Sfx.gun, muzzle, 0.6f);
+                    if (hit)
+                    {
+                        if (Game.I.inCar && Game.I.car != null) { Game.I.car.Damage(35f, at, false); Game.I.HurtPlayer(2f); }
+                        else Game.I.HurtPlayer(7f);
+                    }
+                }
+            }
             obsT -= dt;
             if (obsT <= 0f)
             {

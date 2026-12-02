@@ -293,7 +293,12 @@ def process(key, cfg, outdir, dbgdir):
         part = np.zeros(len(T['P']), dtype=int)
         infos = [mat_info(g, m) for m in range(len(j.get('materials', [])))]
         return dict(g=g, T=T, part=part, wheels=[], infos=infos, black=np.zeros(len(part), dtype=bool), img_override={}, scale=s)
-    if cfg.get('wheel_nodes'):
+    if cfg.get('wheel_node_re'):
+        W_, par_ = world_mats(j); rx = re.compile(cfg['wheel_node_re'], re.I)
+        nm = [nd.get('name', '') for nd in j['nodes']]
+        T['MATNAME_MATCH'] = np.array([bool(rx.search(nm[n])) or any(rx.search(nm[a]) for a in ancestors(n, par_)) for n in T['NODE']])
+        cfg = dict(cfg); cfg['tire_mat'] = 'x'
+    elif cfg.get('wheel_nodes'):
         W_, par_ = world_mats(j); wn = cfg['wheel_nodes']
         T['MATNAME_MATCH'] = np.array([(n in wn) or any(a in wn for a in ancestors(n, par_)) for n in T['NODE']])
         cfg = dict(cfg); cfg['tire_mat'] = 'x'

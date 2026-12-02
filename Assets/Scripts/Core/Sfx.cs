@@ -5,7 +5,7 @@ namespace Kirvana
     /// <summary>Tum sesler kodla uretilir (telifli ses yok).</summary>
     public static class Sfx
     {
-        public static AudioClip engine, siren, horn, crash, punch, pickup, pass, fail, wasted;
+        public static AudioClip engine, siren, horn, crash, punch, pickup, pass, fail, wasted, gun, boom, cash;
         static AudioSource ui;
         const int SR = 22050;
 
@@ -84,6 +84,37 @@ namespace Kirvana
                 }
                 punch = Make("yumruk", d);
             }
+            // silah sesi
+            {
+                int n = (int)(SR * 0.35f);
+                float[] d = new float[n];
+                float lp = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)SR;
+                    float nz = (float)r.NextDouble() * 2f - 1f;
+                    lp += (nz - lp) * 0.5f;
+                    d[i] = (lp * 1.2f + Mathf.Sin(t * 2f * Mathf.PI * 140f * Mathf.Exp(-t * 8f)) * 0.6f) * Mathf.Exp(-t * 18f);
+                    d[i] = Mathf.Clamp(d[i], -1f, 1f);
+                }
+                gun = Make("silah", d);
+            }
+            // patlama
+            {
+                int n = (int)(SR * 1.6f);
+                float[] d = new float[n];
+                float lp = 0f, lp2 = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)SR;
+                    float nz = (float)r.NextDouble() * 2f - 1f;
+                    lp += (nz - lp) * 0.12f;
+                    lp2 += (lp - lp2) * 0.2f;
+                    d[i] = Mathf.Clamp((lp2 * 3f + Mathf.Sin(t * 2f * Mathf.PI * 45f) * 0.5f) * Mathf.Exp(-t * 2.5f), -1f, 1f);
+                }
+                boom = Make("patlama", d);
+            }
+            cash = Arp("kasa", new float[] { 1319f, 1760f, 2093f, 2637f }, 0.07f);
             pickup = Arp("para", new float[] { 880f, 1175f, 1568f }, 0.08f);
             pass = Arp("gorev", new float[] { 523f, 659f, 784f, 1047f, 1319f }, 0.13f);
             fail = Arp("basarisiz", new float[] { 440f, 349f, 262f }, 0.22f);

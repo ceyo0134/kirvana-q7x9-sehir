@@ -80,14 +80,14 @@ jobs:
           unityVersion: 2019.4.15f1
           targetPlatform: Android
           androidExportType: androidPackage
-          buildName: KirvanaCity
+          buildName: CeyoCity
           buildMethod: KirvanaBuild.Android
           versioning: None
 
       - name: APK'yı yükle
         uses: actions/upload-artifact@v4
         with:
-          name: KirvanaCity-apk
+          name: CeyoCity-apk
           path: build/Android/*.apk
           if-no-files-found: error
 
@@ -96,6 +96,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${{ github.run_number }}"
-          sudo cp build/Android/KirvanaCity.apk KirvanaCity.apk
-          gh release create "$TAG" KirvanaCity.apk --repo "${{ github.repository }}" --title "Kirvana City APK #${{ github.run_number }}" --notes "Kirvana City — GTA tarzı açık dünya (Unity). Doğrudan indir: KirvanaCity.apk" --latest
-          echo "İndirme: https://github.com/${{ github.repository }}/releases/latest/download/KirvanaCity.apk"
+          sudo cp build/Android/CeyoCity.apk CeyoCity.apk
+          gh release create "$TAG" CeyoCity.apk --repo "${{ github.repository }}" --title "Ceyo City APK #${{ github.run_number }}" --notes "Ceyo City — GTA tarzı açık dünya (Unity). Doğrudan indir: CeyoCity.apk" --latest
+          echo "İndirme: https://github.com/${{ github.repository }}/releases/latest/download/CeyoCity.apk"

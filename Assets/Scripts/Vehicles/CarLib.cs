@@ -10,57 +10,101 @@ namespace Kirvana
         public string model, name;
         public float mass, accel, maxSpeed, grip, steer, brake;
         public int drive; // 0 arkadan, 1 dort ceker, 2 onden
-        public bool hero;
+        public bool hero, livery;
+        public int price;
         public CarRole role;
 
-        public CarDef(string model, string name, float mass, float accel, float maxKmh, float grip, float steer, int drive, bool hero = false, CarRole role = CarRole.Normal)
+        public CarDef(string model, string name, int price, float mass, float accel, float maxKmh, float grip, float steer, int drive, bool hero = false, CarRole role = CarRole.Normal, bool livery = false)
         {
-            this.model = model; this.name = name; this.mass = mass; this.accel = accel; maxSpeed = maxKmh / 3.6f;
-            this.grip = grip; this.steer = steer; brake = 11f; this.drive = drive; this.hero = hero; this.role = role;
+            this.model = model; this.name = name; this.price = price; this.mass = mass; this.accel = accel; maxSpeed = maxKmh / 3.6f;
+            this.grip = grip; this.steer = steer; brake = 11f; this.drive = drive; this.hero = hero; this.role = role; this.livery = livery;
         }
     }
 
-    /// <summary>Arac listesi. Isimler uydurma markalardir (gercek marka/logo yok).</summary>
     public static class CarLib
     {
+        // Super arabalar: pahali ve nadir
         public static readonly CarDef[] Heroes =
         {
-            new CarDef("taurino_furia", "Taurino Furia", 1600, 10.5f, 330, 1.55f, 34, 1, true),
-            new CarDef("corvallo_rosso", "Corvallo Rosso", 1500, 10f, 320, 1.5f, 34, 0, true),
-            new CarDef("nisora_kaze", "Nisora Kaze GT", 1700, 9.5f, 310, 1.5f, 34, 1, true),
-            new CarDef("bavaro_m", "Bavaro M-Spor", 1650, 8.5f, 290, 1.4f, 35, 0, true),
-            new CarDef("arrow_strale", "Arrow Strale", 1450, 10.5f, 335, 1.55f, 34, 0, true),
+            new CarDef("taurino_furia", "Taurino Furia", 250000, 1600, 10.5f, 330, 1.55f, 34, 1, true),
+            new CarDef("arrow_strale", "Arrow Strale", 240000, 1450, 10.5f, 335, 1.55f, 34, 0, true),
+            new CarDef("corvallo_rosso", "Corvallo Rosso", 220000, 1500, 10f, 320, 1.5f, 34, 0, true),
+            new CarDef("g_entity", "Overflod Entity XF", 195000, 1400, 10.5f, 325, 1.55f, 34, 0, true),
+            new CarDef("nisora_kaze", "Nisora Kaze GT", 120000, 1700, 9.5f, 310, 1.5f, 34, 1, true),
+            new CarDef("g_carbonizzare", "Grotti Carbonizzare", 98000, 1450, 9.2f, 300, 1.48f, 34, 0, true),
+            new CarDef("bavaro_m", "Bavaro M-Spor", 90000, 1650, 8.5f, 290, 1.4f, 35, 0, true),
         };
 
-        public static readonly CarDef[] Traffic =
+        // Siradan / orta arabalar (trafikte gorunur, galeride ucuz)
+        public static readonly CarDef[] Civil =
         {
-            new CarDef("t_kompakt", "Pikolo", 1000, 5f, 160, 1.25f, 38, 2),
-            new CarDef("t_coupe", "Vento Coupe", 1250, 6.5f, 210, 1.3f, 36, 0),
-            new CarDef("t_hatch", "Brio Hatch", 1100, 5.5f, 175, 1.25f, 38, 2),
-            new CarDef("t_minivan", "Aile Van", 1700, 4.5f, 165, 1.15f, 36, 2),
-            new CarDef("t_arazi", "Dağcı 4x4", 1800, 5f, 170, 1.25f, 36, 1),
-            new CarDef("t_pikap", "Bozkır Pikap", 2000, 5f, 175, 1.2f, 35, 0),
-            new CarDef("t_sedan", "Sedan Klasik", 1400, 5.5f, 190, 1.25f, 36, 0),
-            new CarDef("t_spor", "Rüzgar GT", 1300, 8f, 250, 1.4f, 35, 0),
-            new CarDef("t_suv", "Patron SUV", 2100, 5.5f, 190, 1.2f, 35, 1),
-            new CarDef("t_steyson", "Yolcu Steyşın", 1500, 5.5f, 185, 1.25f, 36, 0),
-            new CarDef("merk_kurier", "Merk Kurier", 2600, 3.8f, 150, 1.1f, 34, 0),
-            new CarDef("sehir_otobus", "Şehir Otobüsü", 11000, 2.4f, 95, 1.05f, 32, 0),
+            new CarDef("g_stanier", "Vapid Stanier", 9000, 1700, 5.2f, 180, 1.2f, 35, 0),
+            new CarDef("g_stanier_sivil", "Vapid Stanier LE", 11000, 1700, 5.6f, 185, 1.22f, 35, 0),
+            new CarDef("g_interceptor_sivil", "Vapid Torrence", 16000, 1800, 6.5f, 205, 1.28f, 35, 0),
+            new CarDef("g_dominator", "Vapid Dominator", 35000, 1600, 7.5f, 240, 1.32f, 35, 0),
+            new CarDef("g_dominator_gtx", "Vapid Dominator GTX", 55000, 1650, 8.2f, 255, 1.36f, 35, 0),
+            new CarDef("g_alpha", "Albany Alpha", 60000, 1600, 7.8f, 250, 1.38f, 35, 0),
+            new CarDef("g_granger", "Declasse Granger", 30000, 2400, 5.5f, 185, 1.18f, 34, 1),
+            new CarDef("g_bison", "Bravado Bison", 26000, 2300, 5.4f, 180, 1.18f, 34, 0),
+            new CarDef("g_baller", "Gallivanter Baller", 42000, 2200, 6.5f, 210, 1.25f, 34, 1),
+            new CarDef("g_sandking", "Vapid Sandking XL", 36000, 2600, 5.6f, 175, 1.2f, 33, 1),
+            new CarDef("t_kompakt", "Pikolo", 5000, 1000, 5f, 160, 1.25f, 38, 2),
+            new CarDef("t_hatch", "Brio Hatch", 6500, 1100, 5.5f, 175, 1.25f, 38, 2),
+            new CarDef("t_sedan", "Sedan Klasik", 8000, 1400, 5.5f, 190, 1.25f, 36, 0),
+            new CarDef("t_steyson", "Yolcu Steyşın", 9000, 1500, 5.5f, 185, 1.25f, 36, 0),
+            new CarDef("t_minivan", "Aile Van", 10000, 1700, 4.5f, 165, 1.15f, 36, 2),
+            new CarDef("t_coupe", "Vento Coupe", 14000, 1250, 6.5f, 210, 1.3f, 36, 0),
+            new CarDef("t_pikap", "Bozkır Pikap", 12000, 2000, 5f, 175, 1.2f, 35, 0),
+            new CarDef("t_arazi", "Dağcı 4x4", 15000, 1800, 5f, 170, 1.25f, 36, 1),
+            new CarDef("t_suv", "Patron SUV", 18000, 2100, 5.5f, 190, 1.2f, 35, 1),
+            new CarDef("t_spor", "Rüzgar GT", 24000, 1300, 8f, 250, 1.4f, 35, 0),
+            new CarDef("merk_kurier", "Merk Kurier", 15000, 2600, 3.8f, 150, 1.1f, 34, 0),
         };
 
-        public static readonly CarDef Police = new CarDef("t_sedan", "Polis Ekip Aracı", 1500, 8.5f, 230, 1.45f, 36, 1, false, CarRole.Police);
-        public static readonly CarDef Taxi = new CarDef("t_sedan", "Taksi", 1400, 5.5f, 190, 1.25f, 36, 0, false, CarRole.Taxi);
+        public static readonly CarDef Bus = new CarDef("sehir_otobus", "Şehir Otobüsü", 0, 11000, 2.4f, 95, 1.05f, 32, 0);
+        public static readonly CarDef Taxi = new CarDef("g_stanier_taksi", "Taksi", 9000, 1700, 5.4f, 185, 1.22f, 35, 0, false, CarRole.Taxi, true);
+        public static readonly CarDef[] PoliceCars =
+        {
+            new CarDef("g_interceptor", "Polis Interceptor", 0, 1800, 8.6f, 235, 1.45f, 36, 1, false, CarRole.Police, true),
+            new CarDef("g_stanier_polis", "Polis Cruiser", 0, 1750, 8.2f, 225, 1.42f, 36, 1, false, CarRole.Police, true),
+            new CarDef("g_granger_polis", "Polis SUV", 0, 2400, 7.8f, 215, 1.35f, 34, 1, false, CarRole.Police, true),
+        };
+        public static CarDef Police { get { return PoliceCars[0]; } }
+        public static CarDef Starter { get { return Civil[0]; } }
 
         static readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
+
+        public static CarDef PoliceFor(int stars, System.Random r)
+        {
+            if (stars >= 3 && r.NextDouble() < 0.35) return PoliceCars[2];
+            return PoliceCars[r.Next(0, 2)];
+        }
 
         public static CarDef RandomTraffic(System.Random r)
         {
             double x = r.NextDouble();
-            if (x < 0.035) return Police;
+            if (x < 0.035) return PoliceCars[r.Next(0, 2)];
             if (x < 0.09) return Taxi;
-            if (x < 0.12) return Traffic[10];
-            if (x < 0.14) return Traffic[11];
-            return Traffic[r.Next(0, 10)];
+            if (x < 0.11) return Bus;
+            if (x < 0.122) return Heroes[r.Next(Heroes.Length)];
+            int n = Civil.Length;
+            int i = (int)(Mathf.Pow((float)r.NextDouble(), 1.3f) * n);
+            return Civil[Mathf.Clamp(i, 0, n - 1)];
+        }
+
+        public static CarDef RandomParked(System.Random r)
+        {
+            if (r.NextDouble() < 0.05) return Heroes[r.Next(Heroes.Length)];
+            return Civil[r.Next(Civil.Length)];
+        }
+
+        public static CarDef Find(string model)
+        {
+            foreach (CarDef d in Heroes) if (d.model == model) return d;
+            foreach (CarDef d in Civil) if (d.model == model) return d;
+            foreach (CarDef d in PoliceCars) if (d.model == model) return d;
+            if (Taxi.model == model) return Taxi;
+            return null;
         }
 
         public static GameObject Prefab(string model)
@@ -86,7 +130,6 @@ namespace Kirvana
             return v;
         }
 
-        /// <summary>Prefab bulunamazsa kutu araba (guvenlik agi).</summary>
         static GameObject FallbackCar(Vector3 pos, float yaw)
         {
             GameObject go = new GameObject("car");

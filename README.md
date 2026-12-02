@@ -1,22 +1,37 @@
-# Kirvana City
+# Ceyo City
 
 GTA tarzı, telefonda oynanan açık dünya oyunu (Unity 2019.4, Android).
 
-**APK indir:** [Releases → KirvanaCity.apk](../../releases/latest/download/KirvanaCity.apk)
+**APK indir:** [Releases → CeyoCity.apk](../../releases/latest/download/CeyoCity.apk)
+
+## Hikâye
+Ceyo yıllar sonra şehre döner, cebinde 500 lira ve eski dostu Baran'ın garajı vardır.
+Selin, Kemal Reis ve Komiser Demir'le yolları kesişir; 8 bağlantılı görevle şehrin hâkimi olur:
+
+1. Yeni Başlangıç: borçlunun Dominator'ını otoparktan al, polisten kurtul
+2. Paket: kuryeyle buluş, 2 yıldızla kaç, paketi teslim et
+3. Borç Tahsilatı: ilk silah, Liman Çetesi'yle çatışma, para çantası
+4. Hırsız: çalıntı Carbonizzare'yi kovala, durdur, geri getir
+5. Gece Yarışı: Tolga ve ekibiyle 10 kontrol noktalı sokak yarışı
+6. Zırhlı Minibüs: minibüsü bul, durdur, 3 yıldızla kaç, depoya teslim et
+7. Pusu: Komiser Demir'in uyarısı, 5 kişilik tuzaktan sağ çık
+8. Son Hesap: malikane baskını, kaçan Kemal Reis'i durdur
 
 ## Oyunda neler var
-- 7x7 bloklu şehir: 4 şeritli yollar, kavşaklar, yaya geçitleri, kaldırımlar, gökdelenler, parklar (atlama rampaları), otoparklar, polis merkezi, hastane
-- Arabaya bin/in, trafikteki arabaları çal (sürücü dışarı atılır)
-- Gerçekçi süspansiyonlu araç fiziği, el freniyle drift, kırılan sokak lambaları ve koniler
-- Trafik yapay zekâsı (şerit takibi, kavşakta dönüş, korna), kaldırımda yürüyen ve karşıya geçen yayalar
-- 1–5 yıldız aranma seviyesi, polis kovalamacası, siren, arama alanı, YAKALANDIN / ÖLDÜN
-- Görevler: Teslimat, Sokak Yarışı, Taksi, Polisten Kaçış; yerde para toplama
-- Mini harita, hız göstergesi, para, can, saat; dokunmatik joystick ve butonlar
-- Grafik ayarı (Düşük/Orta/Yüksek)
+- Para sistemi: başta sıradan bir sedanla başlarsın, süper arabalar pahalıdır ($90.000 – $250.000)
+- Galeri (araba al / çağır), Tamirci (tamir + boya = aranma silinir), Silahçı (tabanca, mermi, çelik yelek), Hurdacı (araba sat)
+- Yan görevler: Teslimat, Sokak Yarışı, Taksi, Polisten Kaçış; dublör atlayışı ve drift parası
+- Büyük harita: mini haritaya dokun, lejant, haritaya dokunarak GPS hedefi
+- Araç kontrolleri: ◀ ▶ yön tuşları, GAZ, FREN/geri, EL FRENİ, NİTRO, KORNA
+- Yaya: joystick, KOŞ, ZIPLA, VUR, ATEŞ (otomatik nişan)
+- 1–5 yıldız polis: araçla kovalama, 3+ yıldızda ateş, yaya polisler, kelepçe
+- Araçlar hasar alır, duman çıkarır ve patlar
+- Animasyonlu insan modelleri (yürüme, koşma, yumruk, ateş, ölme)
 
-## Araçlar
-Oyundaki markalar uydurmadır, araç logoları siyaha boyanmıştır. Modeller CC-BY 4.0 lisanslıdır
-(ayrıntı ve sahipler için oyundaki **Menü → Emeği Geçenler**):
+## Varlıklar
+- İnsan modelleri: Quaternius "Ultimate Modular Men/Women" (CC0)
+- `g_*` araçları: proje sahibinin eklediği modeller (logolar karartıldı, isimler değiştirildi)
+- Diğer araçlar CC-BY 4.0 lisanslıdır; oyundaki markalar uydurmadır, logolar siyaha boyanmıştır:
 
 | Oyundaki ad | Kaynak model | Sahibi |
 |---|---|---|

@@ -12,6 +12,9 @@ namespace Kirvana
         public bool hasTarget;
         public Vector3 target;
         public readonly List<Vector3> startPoints = new List<Vector3>();
+        public readonly List<string> startNames = new List<string>();
+        public bool external;
+        public bool Busy { get { return active != Kind.None; } }
 
         enum Kind { None, Delivery, Race, Taxi, Escape }
         static readonly string[] kindNames = { "", "TESLİMAT", "SOKAK YARIŞI", "TAKSİ", "POLİSTEN KAÇIŞ" };
@@ -56,6 +59,7 @@ namespace Kirvana
         void AddStart(Vector3 p, Kind k)
         {
             startPoints.Add(p);
+            startNames.Add(kindNames[(int)k]);
             startKinds.Add(k);
             startCooldown.Add(0f);
             GameObject g = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.5f, new Vector3(2.4f, 1.5f, 2.4f), Mats.Fade(new Color(1f, 0.75f, 0.05f, 0.35f)));
@@ -79,7 +83,7 @@ namespace Kirvana
                     c.transform.position = cashPos[i] + Vector3.up * (0.15f * Mathf.Sin(Time.time * 3f + i));
                     if (Vector3.Distance(c.transform.position, pp + Vector3.up * 0.8f) < (g.inCar ? 3.2f : 1.7f))
                     {
-                        int amt = 50 + g.rnd.Next(0, 5) * 50;
+                        int amt = 100 + g.rnd.Next(0, 9) * 50;
                         g.AddMoney(amt);
                         g.Message("+" + Util.Money(amt), 1.2f);
                         Sfx.UI(Sfx.pickup, 0.8f);
@@ -92,7 +96,7 @@ namespace Kirvana
             // isaretci animasyonu
             for (int i = 0; i < startMarkers.Count; i++)
             {
-                bool on = active == Kind.None && Time.time > startCooldown[i];
+                bool on = active == Kind.None && !external && Time.time > startCooldown[i];
                 if (startMarkers[i].activeSelf != on) startMarkers[i].SetActive(on);
                 if (on && Util.FlatDist(startPoints[i], pp) < 3.2f)
                 {
@@ -100,15 +104,27 @@ namespace Kirvana
                     startCooldown[i] = Time.time + 45f;
                 }
             }
+            if (external) return;
             if (active == Kind.None) { objective = ""; hasTarget = false; marker.SetActive(false); return; }
             Run(dt, pp);
         }
 
-        void SetTarget(Vector3 p, float radius)
+        public void ClearTarget()
+        {
+            hasTarget = false;
+            marker.SetActive(false);
+        }
+
+        public void HideMarker()
+        {
+            marker.SetActive(false);
+        }
+
+        public void SetTarget(Vector3 p, float radius)
         {
             target = p;
             hasTarget = true;
-            marker.SetActive(true);
+            marker.SetActive(radius > 0.1f);
             marker.transform.position = new Vector3(p.x, 3.2f, p.z);
             marker.transform.localScale = new Vector3(radius * 2f, 3.5f, radius * 2f);
         }
@@ -145,7 +161,7 @@ namespace Kirvana
                     {
                         Vector3 t = RandomSidewalkFar(pp, 220f, 420f);
                         float d = Util.FlatDist(pp, t);
-                        reward = 300 + Mathf.RoundToInt(d * 1.5f / 10f) * 10;
+                        reward = 800 + Mathf.RoundToInt(d * 3f / 10f) * 10;
                         timeLeft = d / 11f + 25f;
                         objective = "Paketi hedefe götür! (Araba gerekli)";
                         SetTarget(t, 4f);
@@ -173,7 +189,7 @@ namespace Kirvana
                             last = n;
                             cps.Add(n);
                         }
-                        reward = 800 + Mathf.RoundToInt(len / 10f) * 10;
+                        reward = 2000 + Mathf.RoundToInt(len * 2f / 10f) * 10;
                         timeLeft = len / 17f + 18f;
                         objective = "Kontrol noktalarından geç! 1/" + cps.Count;
                         SetTarget(cps[0], 7f);
@@ -197,7 +213,7 @@ namespace Kirvana
                         timeLeft = 0f;
                         hasTarget = false;
                         marker.SetActive(false);
-                        reward = 2000;
+                        reward = 3500;
                         Wanted.I.Crime(3.05f, pp);
                         break;
                     }
@@ -249,7 +265,7 @@ namespace Kirvana
                             step = 1;
                             Vector3 dest = RandomSidewalkFar(pp, 200f, 400f);
                             float d = Util.FlatDist(pp, dest);
-                            reward = 200 + Mathf.RoundToInt(d / 10f) * 10;
+                            reward = 500 + Mathf.RoundToInt(d * 2f / 10f) * 10;
                             timeLeft = d / 10.5f + 25f;
                             objective = "Yolcuyu gideceği yere bırak!";
                             SetTarget(dest, 4f);

@@ -2,26 +2,28 @@ using UnityEngine;
 
 namespace Kirvana
 {
-    /// <summary>Dokunmatik kontroller (cok parmak), klavye destegi ve OnGUI ile tum ekran arayuzu.</summary>
+    /// <summary>Dokunmatik kontroller ve tum ekran arayuzu (HUD, harita, dukkan, menu, diyalog).</summary>
     [DefaultExecutionOrder(-100)]
     public class Hud : MonoBehaviour
     {
         public static Vector2 move, look;
-        public static bool gas, brake, handbrake, horn, sprint;
-        public static bool enterTap, jumpTap, punchTap, menuTap;
+        public static float steer;
+        public static bool gas, brake, handbrake, horn, sprint, nitro, fire;
+        public static bool enterTap, jumpTap, punchTap, menuTap, mapTap;
 
         float S, W, H;
         int joyFinger = -1, lookFinger = -1;
         Vector2 joyBase, joyPos;
         Vector3 lastMouse;
         bool mouseLook;
-        // dugmeler: merkez + yaricap (GUI koordinatlari, y asagi)
-        Vector3 bGas, bBrake, bHand, bHorn, bJump, bPunch, bSprint, bEnter, bMenu;
+        Vector3 bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu;
+        Rect miniRect;
         Texture2D tCircle, tRing, tStar, tArrow, tWhite, tDisc;
-        GUIStyle sLabel, sBig, sSmall, sBtn, sMoney, sCenter;
-        bool showCredits;
-        Vector2 creditScroll;
+        GUIStyle sLabel, sBig, sSmall, sBtn, sMoney, sCenter, sLeft;
+        Vector2 scroll;
         int quality;
+        string shopMsg = "";
+        float shopMsgT;
 
         void Start()
         {
@@ -36,6 +38,7 @@ namespace Kirvana
             quality = PlayerPrefs.GetInt("kalite", 1);
         }
 
+        // ---------------------------------------------------------------- dokular
         static Texture2D MakeCircle(int n, bool ring)
         {
             Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false);
@@ -51,7 +54,6 @@ namespace Kirvana
                 }
             t.SetPixels(px);
             t.Apply();
-            t.filterMode = FilterMode.Bilinear;
             return t;
         }
 
@@ -84,7 +86,7 @@ namespace Kirvana
         static Texture2D MakeArrow(int n)
         {
             Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false);
-            Vector2[] pts = { new Vector2(n * 0.5f, n * 0.95f), new Vector2(n * 0.85f, n * 0.1f), new Vector2(n * 0.5f, n * 0.3f), new Vector2(n * 0.15f, n * 0.1f) };
+            Vector2[] pts = { new Vector2(n * 0.5f, n * 0.95f), new Vector2(n * 0.88f, n * 0.1f), new Vector2(n * 0.5f, n * 0.3f), new Vector2(n * 0.12f, n * 0.1f) };
             Color[] px = new Color[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
@@ -102,39 +104,59 @@ namespace Kirvana
             return c;
         }
 
+        // ---------------------------------------------------------------- yerlesim
         void Layout()
         {
             W = Screen.width; H = Screen.height;
             S = H / 720f;
-            bGas = new Vector3(W - 135 * S, H - 145 * S, 80 * S);
-            bBrake = new Vector3(W - 300 * S, H - 100 * S, 62 * S);
-            bHand = new Vector3(W - 135 * S, H - 330 * S, 56 * S);
-            bHorn = new Vector3(W - 290 * S, H - 255 * S, 46 * S);
-            bJump = new Vector3(W - 135 * S, H - 145 * S, 72 * S);
+            bLeft = new Vector3(115 * S, H - 125 * S, 72 * S);
+            bRight = new Vector3(285 * S, H - 125 * S, 72 * S);
+            bGas = new Vector3(W - 130 * S, H - 145 * S, 82 * S);
+            bBrake = new Vector3(W - 300 * S, H - 100 * S, 64 * S);
+            bHand = new Vector3(W - 130 * S, H - 330 * S, 56 * S);
+            bNitro = new Vector3(W - 290 * S, H - 260 * S, 54 * S);
+            bHorn = new Vector3(W - 440 * S, H - 90 * S, 44 * S);
+            bJump = new Vector3(W - 130 * S, H - 145 * S, 72 * S);
             bPunch = new Vector3(W - 300 * S, H - 100 * S, 62 * S);
-            bSprint = new Vector3(W - 290 * S, H - 255 * S, 50 * S);
-            bEnter = new Vector3(W - 135 * S, H - 470 * S, 58 * S);
+            bFire = new Vector3(W - 290 * S, H - 260 * S, 62 * S);
+            bSprint = new Vector3(W - 130 * S, H - 330 * S, 52 * S);
+            bEnter = new Vector3(W - 130 * S, H - 470 * S, 58 * S);
             bMenu = new Vector3(W - 55 * S, 55 * S, 38 * S);
+            miniRect = new Rect(18 * S, 18 * S, 230 * S, 230 * S);
         }
 
-        static bool In(Vector2 p, Vector3 b) { return (p - new Vector2(b.x, b.y)).sqrMagnitude <= b.z * b.z * 1.25f; }
+        static bool In(Vector2 p, Vector3 b) { return (p - new Vector2(b.x, b.y)).sqrMagnitude <= b.z * b.z * 1.3f; }
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu)) return true;
-            if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn);
-            return In(p, bJump) || In(p, bPunch) || In(p, bSprint);
+            if (In(p, bEnter) || In(p, bMenu) || miniRect.Contains(p)) return true;
+            if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
+            return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
         }
 
+        // ---------------------------------------------------------------- girdi
         void Update()
         {
             Layout();
-            enterTap = jumpTap = punchTap = menuTap = false;
-            gas = brake = handbrake = horn = sprint = false;
+            enterTap = jumpTap = punchTap = menuTap = mapTap = false;
+            gas = brake = handbrake = horn = sprint = nitro = fire = false;
             look = Vector2.zero;
+            steer = 0f;
             Game g = Game.I;
-            bool car = g != null && g.inCar;
-            bool playing = g != null && g.state == GameState.Playing;
+            if (g == null) return;
+            bool car = g.inCar;
+
+            if (g.state == GameState.Cutscene)
+            {
+                bool tap = Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0);
+                for (int i = 0; i < Input.touchCount; i++) if (Input.GetTouch(i).phase == TouchPhase.Began) tap = true;
+                if (tap && Story.I != null) Story.I.tapNext = true;
+                joyFinger = lookFinger = -1;
+                move = Vector2.zero;
+                return;
+            }
+            bool playing = g.state == GameState.Playing;
+            bool left = false, right = false;
 
             if (Input.touchCount > 0)
             {
@@ -147,11 +169,12 @@ namespace Kirvana
                     {
                         if (In(p, bEnter)) enterTap = true;
                         else if (In(p, bMenu)) menuTap = true;
+                        else if (miniRect.Contains(p)) mapTap = true;
                         else if (!car && In(p, bJump)) jumpTap = true;
                         else if (!car && In(p, bPunch)) punchTap = true;
                         else if (!OnButton(p, car))
                         {
-                            if (p.x < W * 0.45f && p.y > H * 0.3f && joyFinger < 0)
+                            if (!car && p.x < W * 0.45f && p.y > H * 0.3f && joyFinger < 0)
                             {
                                 joyFinger = t.fingerId; joyBase = p; joyPos = p;
                             }
@@ -176,11 +199,17 @@ namespace Kirvana
                             if (In(p, bBrake)) brake = true;
                             if (In(p, bHand)) handbrake = true;
                             if (In(p, bHorn)) horn = true;
+                            if (In(p, bNitro)) nitro = true;
+                            if (In(p, bLeft)) left = true;
+                            if (In(p, bRight)) right = true;
                         }
-                        else if (In(p, bSprint)) sprint = true;
+                        else
+                        {
+                            if (In(p, bSprint)) sprint = true;
+                            if (In(p, bFire)) fire = true;
+                        }
                     }
                 }
-                // bırakılmış parmak kimliklerini temizle
                 bool jf = false, lf = false;
                 for (int i = 0; i < Input.touchCount; i++)
                 {
@@ -191,10 +220,7 @@ namespace Kirvana
                 if (!jf) joyFinger = -1;
                 if (!lf) lookFinger = -1;
             }
-            else
-            {
-                joyFinger = -1; lookFinger = -1;
-            }
+            else { joyFinger = -1; lookFinger = -1; }
 
             Vector2 jm = Vector2.zero;
             if (joyFinger >= 0)
@@ -204,23 +230,27 @@ namespace Kirvana
                 if (d.magnitude > R) { joyBase = joyPos - d.normalized * R; d = joyPos - joyBase; }
                 jm = new Vector2(d.x, -d.y) / R;
             }
-            // klavye / fare (bilgisayarda test)
-            Vector2 km = new Vector2((Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0),
-                                     (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0) - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0));
+            // klavye (bilgisayarda test)
+            bool kl = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow), kr = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            bool ku = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow), kd = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            Vector2 km = new Vector2((kr ? 1 : 0) - (kl ? 1 : 0), (ku ? 1 : 0) - (kd ? 1 : 0));
             move = km.sqrMagnitude > 0 ? km : jm;
+            steer = (right || kr ? 1f : 0f) - (left || kl ? 1f : 0f);
             if (playing)
             {
                 if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.E)) enterTap = true;
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) menuTap = true;
+                if (Input.GetKeyDown(KeyCode.M)) mapTap = true;
                 if (!car && Input.GetKeyDown(KeyCode.Space)) jumpTap = true;
-                if (!car && (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Mouse0) && Input.touchCount == 0 && !Application.isMobilePlatform)) punchTap = true;
-                if (Input.GetKey(KeyCode.LeftShift)) sprint = true;
+                if (!car && Input.GetKeyDown(KeyCode.Q)) punchTap = true;
+                if (!car && Input.GetKey(KeyCode.R)) fire = true;
+                if (Input.GetKey(KeyCode.LeftShift)) { sprint = true; nitro = true; }
                 if (car)
                 {
                     if (Input.GetKey(KeyCode.Space)) handbrake = true;
                     if (Input.GetKey(KeyCode.H)) horn = true;
-                    if (move.y > 0.5f) gas = true;
-                    if (move.y < -0.5f) brake = true;
+                    if (ku) gas = true;
+                    if (kd) brake = true;
                 }
             }
             if (Input.touchCount == 0 && !Application.isMobilePlatform)
@@ -235,16 +265,18 @@ namespace Kirvana
             }
         }
 
+        // ---------------------------------------------------------------- cizim yardimcilari
         void Styles()
         {
             if (sLabel != null && sLabel.fontSize == (int)(24 * S)) return;
             sLabel = new GUIStyle(GUI.skin.label) { fontSize = (int)(24 * S), fontStyle = FontStyle.Bold };
             sLabel.normal.textColor = Color.white;
             sSmall = new GUIStyle(sLabel) { fontSize = (int)(17 * S) };
-            sBig = new GUIStyle(sLabel) { fontSize = (int)(64 * S), alignment = TextAnchor.MiddleCenter };
+            sBig = new GUIStyle(sLabel) { fontSize = (int)(60 * S), alignment = TextAnchor.MiddleCenter };
             sCenter = new GUIStyle(sLabel) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            sLeft = new GUIStyle(sLabel) { alignment = TextAnchor.UpperLeft, wordWrap = true };
             sMoney = new GUIStyle(sLabel) { fontSize = (int)(34 * S), alignment = TextAnchor.UpperRight };
-            sBtn = new GUIStyle(GUI.skin.button) { fontSize = (int)(28 * S), fontStyle = FontStyle.Bold };
+            sBtn = new GUIStyle(GUI.skin.button) { fontSize = (int)(26 * S), fontStyle = FontStyle.Bold };
         }
 
         void Shadow(Rect r, string text, GUIStyle st, Color c)
@@ -257,18 +289,6 @@ namespace Kirvana
             st.normal.textColor = old;
         }
 
-        void Circle(Vector3 b, Color c, string label, bool pressed)
-        {
-            Rect r = new Rect(b.x - b.z, b.y - b.z, b.z * 2, b.z * 2);
-            GUI.color = new Color(c.r, c.g, c.b, pressed ? 0.75f : 0.38f);
-            GUI.DrawTexture(r, tCircle);
-            GUI.color = new Color(1, 1, 1, 0.7f);
-            GUI.DrawTexture(r, tRing);
-            GUI.color = Color.white;
-            GUIStyle st = new GUIStyle(sCenter) { fontSize = (int)(Mathf.Min(22f, b.z / S * 0.36f) * S) };
-            Shadow(r, label, st, Color.white);
-        }
-
         void Box(Rect r, Color c)
         {
             GUI.color = c;
@@ -276,31 +296,101 @@ namespace Kirvana
             GUI.color = Color.white;
         }
 
+        void Circle(Vector3 b, Color c, string label, bool pressed, float arrowRot = -1f)
+        {
+            Rect r = new Rect(b.x - b.z, b.y - b.z, b.z * 2, b.z * 2);
+            GUI.color = new Color(c.r, c.g, c.b, pressed ? 0.78f : 0.4f);
+            GUI.DrawTexture(r, tCircle);
+            GUI.color = new Color(1, 1, 1, 0.7f);
+            GUI.DrawTexture(r, tRing);
+            GUI.color = Color.white;
+            if (arrowRot >= 0f)
+            {
+                Matrix4x4 old = GUI.matrix;
+                Vector2 c2 = new Vector2(b.x, b.y);
+                GUIUtility.RotateAroundPivot(arrowRot, c2);
+                GUI.DrawTexture(new Rect(b.x - b.z * 0.5f, b.y - b.z * 0.5f, b.z, b.z), tArrow);
+                GUI.matrix = old;
+                if (string.IsNullOrEmpty(label)) return;
+                GUIStyle st2 = new GUIStyle(sCenter) { fontSize = (int)(14 * S) };
+                Shadow(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.35f), label, st2, Color.white);
+                return;
+            }
+            GUIStyle st = new GUIStyle(sCenter) { fontSize = (int)(Mathf.Min(22f, b.z / S * 0.36f) * S) };
+            Shadow(r, label, st, Color.white);
+        }
+
+        void Bar(Rect r, float v, Color c)
+        {
+            Box(r, new Color(0, 0, 0, 0.55f));
+            Box(new Rect(r.x + 2 * S, r.y + 2 * S, (r.width - 4 * S) * Mathf.Clamp01(v), r.height - 4 * S), c);
+        }
+
+        void Blip(Rect r, Vector2 p, Color c, float size, string letter = null)
+        {
+            float s = size * S;
+            GUI.color = new Color(0, 0, 0, 0.85f);
+            GUI.DrawTexture(new Rect(p.x - s / 2 - 2 * S, p.y - s / 2 - 2 * S, s + 4 * S, s + 4 * S), tDisc);
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), tDisc);
+            GUI.color = Color.white;
+            if (!string.IsNullOrEmpty(letter))
+            {
+                GUIStyle st = new GUIStyle(sCenter) { fontSize = (int)(s * 0.62f), wordWrap = false };
+                st.normal.textColor = Color.black;
+                GUI.Label(new Rect(p.x - s / 2, p.y - s / 2, s, s), letter, st);
+            }
+        }
+
+        // ---------------------------------------------------------------- ana cizim
         void OnGUI()
         {
             Game g = Game.I;
             if (g == null || g.city == null) return;
             Layout();
             Styles();
+            switch (g.state)
+            {
+                case GameState.Paused: Menu(g); return;
+                case GameState.Map: BigMap(g); return;
+                case GameState.Shop: ShopMenu(g); return;
+            }
             bool car = g.inCar;
-
-            if (g.state == GameState.Paused) { Menu(g); return; }
-
-            // ---- mini harita
             Minimap(g);
+            Stats(g);
+            if (car && g.car != null) CarInfo(g.car);
+            Objective(g);
+            if (g.msgT > 0f)
+            {
+                float a = Mathf.Clamp01(g.msgT * 2f);
+                Rect r = new Rect(W * 0.5f - 420 * S, H * 0.2f, 840 * S, 100 * S);
+                Box(new Rect(r.x + 50 * S, r.y + 8 * S, r.width - 100 * S, r.height - 16 * S), new Color(0, 0, 0, 0.45f * a));
+                Shadow(r, g.msg, sCenter, new Color(1, 1, 1, a));
+            }
+            if (g.bigT > 0f)
+            {
+                float a = Mathf.Clamp01(g.bigT);
+                Box(new Rect(0, H * 0.36f, W, H * 0.24f), new Color(0, 0, 0, 0.5f * a));
+                Shadow(new Rect(0, H * 0.36f, W, H * 0.24f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
+            }
+            if (g.state == GameState.Cutscene) { Dialogue(); return; }
+            if (g.state != GameState.Playing) return;
+            Controls(g, car);
+        }
 
-            // ---- sag ust: para, saat, can, yildizlar
-            float rx = W - 360 * S - 90 * S;
-            Shadow(new Rect(rx, 18 * S, 360 * S, 44 * S), Util.Money(g.money), sMoney, new Color(0.45f, 0.95f, 0.45f));
+        void Stats(Game g)
+        {
+            float rx = W - 450 * S;
+            Shadow(new Rect(rx, 16 * S, 360 * S, 44 * S), Util.Money(g.money), sMoney, new Color(0.45f, 0.95f, 0.45f));
             int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
-            GUIStyle clock = new GUIStyle(sMoney) { fontSize = (int)(24 * S) };
-            Shadow(new Rect(rx, 60 * S, 360 * S, 34 * S), hh.ToString("00") + ":" + mm.ToString("00"), clock, Color.white);
-            Rect hb = new Rect(W - 300 * S - 90 * S, 98 * S, 300 * S, 14 * S);
-            Box(hb, new Color(0, 0, 0, 0.55f));
-            Box(new Rect(hb.x + 2 * S, hb.y + 2 * S, (hb.width - 4 * S) * Mathf.Clamp01(g.health / 100f), hb.height - 4 * S), g.health > 30 ? new Color(0.35f, 0.85f, 0.35f) : new Color(0.95f, 0.25f, 0.2f));
+            GUIStyle clock = new GUIStyle(sMoney) { fontSize = (int)(22 * S) };
+            Shadow(new Rect(rx, 58 * S, 360 * S, 30 * S), hh.ToString("00") + ":" + mm.ToString("00"), clock, Color.white);
+            Bar(new Rect(W - 390 * S, 92 * S, 300 * S, 14 * S), g.health / 100f, g.health > 30 ? new Color(0.35f, 0.85f, 0.35f) : new Color(0.95f, 0.25f, 0.2f));
+            float y = 110 * S;
+            if (g.armor > 0f) { Bar(new Rect(W - 390 * S, y, 300 * S, 10 * S), g.armor / 100f, new Color(0.35f, 0.6f, 1f)); y += 14 * S; }
             for (int i = 0; i < 5; i++)
             {
-                Rect sr = new Rect(W - 90 * S - (5 - i) * 46 * S, 120 * S, 40 * S, 40 * S);
+                Rect sr = new Rect(W - 90 * S - (5 - i) * 46 * S, y + 4 * S, 40 * S, 40 * S);
                 bool on = i < Wanted.I.stars;
                 bool flash = on && !Wanted.I.seen && Mathf.Repeat(Time.time * 2f, 1f) < 0.5f;
                 GUI.color = new Color(0, 0, 0, 0.6f);
@@ -309,90 +399,96 @@ namespace Kirvana
                 GUI.DrawTexture(sr, tStar);
             }
             GUI.color = Color.white;
+            if (g.hasGun && !g.inCar)
+                Shadow(new Rect(rx, y + 46 * S, 360 * S, 30 * S), "TABANCA  " + g.ammo, new GUIStyle(sMoney) { fontSize = (int)(20 * S) }, g.ammo > 0 ? Color.white : new Color(1f, 0.4f, 0.3f));
+        }
 
-            // ---- arac bilgisi
-            if (car && g.car != null)
-            {
-                Vehicle v = g.car;
-                int kmh = Mathf.RoundToInt(Mathf.Abs(v.ForwardSpeed) * 3.6f);
-                Rect sp = new Rect(W * 0.5f - 160 * S, H - 92 * S, 320 * S, 50 * S);
-                Shadow(sp, kmh + " km/h", new GUIStyle(sCenter) { fontSize = (int)(40 * S) }, Color.white);
-                Shadow(new Rect(W * 0.5f - 200 * S, H - 48 * S, 400 * S, 30 * S), v.def.name, new GUIStyle(sCenter) { fontSize = (int)(20 * S) }, new Color(1, 1, 1, 0.85f));
-                Rect cb = new Rect(W * 0.5f - 80 * S, H - 18 * S, 160 * S, 8 * S);
-                Box(cb, new Color(0, 0, 0, 0.5f));
-                Box(new Rect(cb.x, cb.y, cb.width * Mathf.Clamp01(v.health / 1000f), cb.height), new Color(0.95f, 0.6f, 0.15f));
-            }
+        void CarInfo(Vehicle v)
+        {
+            int kmh = Mathf.RoundToInt(Mathf.Abs(v.ForwardSpeed) * 3.6f);
+            Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", new GUIStyle(sCenter) { fontSize = (int)(40 * S) }, Color.white);
+            Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, new GUIStyle(sCenter) { fontSize = (int)(19 * S) }, new Color(1, 1, 1, 0.85f));
+            Bar(new Rect(W * 0.5f - 85 * S, H - 22 * S, 80 * S, 9 * S), v.health / 1000f, new Color(0.95f, 0.6f, 0.15f));
+            Bar(new Rect(W * 0.5f + 5 * S, H - 22 * S, 80 * S, 9 * S), v.nitro, new Color(0.3f, 0.6f, 1f));
+            if (v.driftScore > 12f)
+                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.62f, 400 * S, 50 * S), "DRİFT  " + Mathf.RoundToInt(v.driftScore), new GUIStyle(sCenter) { fontSize = (int)(34 * S) }, new Color(1f, 0.85f, 0.25f));
+            if (v.airT > 0.6f)
+                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.55f, 400 * S, 50 * S), "HAVADA! " + v.airT.ToString("0.0") + " sn", new GUIStyle(sCenter) { fontSize = (int)(30 * S) }, Color.white);
+        }
 
-            // ---- gorev metni + ok
+        void Objective(Game g)
+        {
             Missions m = Missions.I;
-            if (m != null && !string.IsNullOrEmpty(m.objective))
+            bool hasObj = m != null && !string.IsNullOrEmpty(m.objective);
+            if (hasObj)
             {
                 string txt = m.objective + (m.timeLeft > 0 ? "   " + Mathf.CeilToInt(m.timeLeft) + " sn" : "");
-                Rect or = new Rect(W * 0.5f - 330 * S, 16 * S, 660 * S, 40 * S);
-                Box(new Rect(or.x, or.y, or.width, or.height), new Color(0, 0, 0, 0.35f));
+                Rect or = new Rect(W * 0.5f - 360 * S, 14 * S, 720 * S, 42 * S);
+                Box(or, new Color(0, 0, 0, 0.4f));
                 Shadow(or, txt, sCenter, new Color(1f, 0.92f, 0.3f));
-                if (m.hasTarget)
-                {
-                    Vector3 to = Util.Flat(m.target - g.PlayerPos);
-                    float ang = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - g.cam.transform.eulerAngles.y;
-                    Vector2 c = new Vector2(W * 0.5f, 92 * S);
-                    Matrix4x4 old = GUI.matrix;
-                    GUIUtility.RotateAroundPivot(ang, c);
-                    GUI.color = new Color(1f, 0.85f, 0.1f, 0.95f);
-                    GUI.DrawTexture(new Rect(c.x - 22 * S, c.y - 22 * S, 44 * S, 44 * S), tArrow);
-                    GUI.matrix = old;
-                    GUI.color = Color.white;
-                    Shadow(new Rect(W * 0.5f - 100 * S, 112 * S, 200 * S, 30 * S), Mathf.RoundToInt(to.magnitude) + " m", new GUIStyle(sCenter) { fontSize = (int)(20 * S) }, Color.white);
-                }
             }
+            Vector3 tgt = Vector3.zero;
+            bool show = false;
+            if (m != null && m.hasTarget) { tgt = m.target; show = true; }
+            else if (g.hasWaypoint) { tgt = g.waypoint; show = true; }
+            if (!show) return;
+            Vector3 to = Util.Flat(tgt - g.PlayerPos);
+            float ang = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg - g.cam.transform.eulerAngles.y;
+            Vector2 c = new Vector2(W * 0.5f, (hasObj ? 92 : 50) * S);
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(ang, c);
+            GUI.color = m != null && m.hasTarget ? new Color(1f, 0.85f, 0.1f, 0.95f) : new Color(0.8f, 0.4f, 1f, 0.95f);
+            GUI.DrawTexture(new Rect(c.x - 22 * S, c.y - 22 * S, 44 * S, 44 * S), tArrow);
+            GUI.matrix = old;
+            GUI.color = Color.white;
+            Shadow(new Rect(W * 0.5f - 100 * S, c.y + 20 * S, 200 * S, 30 * S), Mathf.RoundToInt(to.magnitude) + " m", new GUIStyle(sCenter) { fontSize = (int)(20 * S) }, Color.white);
+        }
 
-            // ---- mesaj
-            if (g.msgT > 0f)
-            {
-                float a = Mathf.Clamp01(g.msgT * 2f);
-                Rect r = new Rect(W * 0.5f - 400 * S, H * 0.2f, 800 * S, 90 * S);
-                Box(new Rect(r.x + 60 * S, r.y + 10 * S, r.width - 120 * S, r.height - 20 * S), new Color(0, 0, 0, 0.45f * a));
-                Shadow(r, g.msg, sCenter, new Color(1, 1, 1, a));
-            }
-            // ---- buyuk yazi
-            if (g.bigT > 0f)
-            {
-                float a = Mathf.Clamp01(g.bigT);
-                Box(new Rect(0, H * 0.4f, W, H * 0.2f), new Color(0, 0, 0, 0.5f * a));
-                Shadow(new Rect(0, H * 0.4f, W, H * 0.2f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
-            }
+        void Dialogue()
+        {
+            Story st = Story.I;
+            if (st == null || !st.talking) return;
+            Rect r = new Rect(W * 0.5f - 520 * S, H - 210 * S, 1040 * S, 170 * S);
+            Box(r, new Color(0, 0, 0, 0.72f));
+            Shadow(new Rect(r.x + 24 * S, r.y + 14 * S, r.width - 48 * S, 36 * S), st.speaker, new GUIStyle(sLeft) { fontSize = (int)(26 * S) }, Story.ColorOf(st.speaker));
+            Shadow(new Rect(r.x + 24 * S, r.y + 54 * S, r.width - 48 * S, 100 * S), st.line, new GUIStyle(sLeft) { fontSize = (int)(25 * S), fontStyle = FontStyle.Normal }, Color.white);
+            Shadow(new Rect(r.xMax - 210 * S, r.yMax - 34 * S, 200 * S, 30 * S), "dokun ›", new GUIStyle(sSmall) { alignment = TextAnchor.MiddleRight }, new Color(1, 1, 1, 0.6f));
+        }
 
-            if (g.state != GameState.Playing) return;
-
-            // ---- kontroller
-            if (joyFinger >= 0)
-            {
-                float R = 90f * S;
-                GUI.color = new Color(1, 1, 1, 0.25f);
-                GUI.DrawTexture(new Rect(joyBase.x - R, joyBase.y - R, 2 * R, 2 * R), tCircle);
-                GUI.color = new Color(1, 1, 1, 0.6f);
-                GUI.DrawTexture(new Rect(joyPos.x - R * 0.45f, joyPos.y - R * 0.45f, R * 0.9f, R * 0.9f), tCircle);
-                GUI.color = Color.white;
-            }
-            else
-            {
-                GUI.color = new Color(1, 1, 1, 0.12f);
-                float R = 90f * S;
-                GUI.DrawTexture(new Rect(150 * S - R, H - 170 * S - R, 2 * R, 2 * R), tCircle);
-                GUI.color = Color.white;
-                Shadow(new Rect(150 * S - R, H - 170 * S - 12 * S, 2 * R, 24 * S), car ? "DİREKSİYON" : "HAREKET", new GUIStyle(sCenter) { fontSize = (int)(15 * S) }, new Color(1, 1, 1, 0.45f));
-            }
+        void Controls(Game g, bool car)
+        {
             if (car)
             {
-                Circle(bGas, new Color(0.2f, 0.85f, 0.3f), "GAZ", gas);
-                Circle(bBrake, new Color(0.9f, 0.25f, 0.2f), "FREN\nGERİ", brake);
+                Circle(bLeft, new Color(0.25f, 0.25f, 0.3f), "", steer < -0.5f, 270f);
+                Circle(bRight, new Color(0.25f, 0.25f, 0.3f), "", steer > 0.5f, 90f);
+                Circle(bGas, new Color(0.2f, 0.85f, 0.3f), "GAZ", gas, 0f);
+                Circle(bBrake, new Color(0.9f, 0.25f, 0.2f), "FREN", brake, 180f);
                 Circle(bHand, new Color(0.95f, 0.7f, 0.15f), "EL\nFRENİ", handbrake);
-                Circle(bHorn, new Color(0.5f, 0.6f, 0.95f), "KORNA", horn);
+                Circle(bNitro, new Color(0.25f, 0.55f, 1f), "NİTRO", nitro);
+                Circle(bHorn, new Color(0.6f, 0.6f, 0.7f), "KORNA", horn);
             }
             else
             {
+                if (joyFinger >= 0)
+                {
+                    float R = 90f * S;
+                    GUI.color = new Color(1, 1, 1, 0.25f);
+                    GUI.DrawTexture(new Rect(joyBase.x - R, joyBase.y - R, 2 * R, 2 * R), tCircle);
+                    GUI.color = new Color(1, 1, 1, 0.6f);
+                    GUI.DrawTexture(new Rect(joyPos.x - R * 0.45f, joyPos.y - R * 0.45f, R * 0.9f, R * 0.9f), tCircle);
+                    GUI.color = Color.white;
+                }
+                else
+                {
+                    float R = 90f * S;
+                    GUI.color = new Color(1, 1, 1, 0.12f);
+                    GUI.DrawTexture(new Rect(150 * S - R, H - 170 * S - R, 2 * R, 2 * R), tCircle);
+                    GUI.color = Color.white;
+                    Shadow(new Rect(150 * S - R, H - 182 * S, 2 * R, 24 * S), "HAREKET", new GUIStyle(sCenter) { fontSize = (int)(15 * S) }, new Color(1, 1, 1, 0.45f));
+                }
                 Circle(bJump, new Color(0.3f, 0.6f, 1f), "ZIPLA", false);
-                Circle(bPunch, new Color(0.9f, 0.3f, 0.25f), "VUR", false);
+                Circle(bPunch, new Color(0.9f, 0.5f, 0.25f), "VUR", false);
+                if (g.hasGun) Circle(bFire, new Color(0.9f, 0.15f, 0.15f), "ATEŞ", fire);
                 Circle(bSprint, new Color(0.3f, 0.85f, 0.5f), "KOŞ", sprint);
             }
             if (car || g.nearCar != null)
@@ -400,103 +496,271 @@ namespace Kirvana
             Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
         }
 
+        // ---------------------------------------------------------------- mini harita
+        Vector2 ToMini(Vector3 w, Vector3 pp, float k)
+        {
+            return miniRect.center + new Vector2(w.x - pp.x, -(w.z - pp.z)) * k;
+        }
+
+        void MiniBlip(Vector3 w, Vector3 pp, float k, Color c, float size, bool clamp, string letter = null)
+        {
+            Vector2 p = ToMini(w, pp, k);
+            float s = size * S;
+            if (!miniRect.Contains(p))
+            {
+                if (!clamp) return;
+                p.x = Mathf.Clamp(p.x, miniRect.xMin + s / 2, miniRect.xMax - s / 2);
+                p.y = Mathf.Clamp(p.y, miniRect.yMin + s / 2, miniRect.yMax - s / 2);
+            }
+            Blip(miniRect, p, c, size, letter);
+        }
+
         void Minimap(Game g)
         {
-            float sz = 230 * S;
-            Rect r = new Rect(18 * S, 18 * S, sz, sz);
+            Rect r = miniRect;
             Box(new Rect(r.x - 4 * S, r.y - 4 * S, r.width + 8 * S, r.height + 8 * S), new Color(0, 0, 0, 0.65f));
             Vector3 pp = g.PlayerPos;
             float range = g.inCar ? 230f : 150f;
             float w = range / (2f * City.MAP_RANGE);
             Vector2 c = City.MapUV(pp);
             GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(c.x - w / 2f, c.y - w / 2f, w, w));
-            float k = sz / range;
-            Vector2 center = r.center;
-            // arama alani
+            float k = r.width / range;
             if (Wanted.I.stars > 0 && !Wanted.I.seen)
             {
-                Vector3 d = Wanted.I.lastSeen - pp;
+                Vector2 p = ToMini(Wanted.I.lastSeen, pp, k);
                 float rad = Wanted.I.SearchRadius * k;
-                Vector2 p = center + new Vector2(d.x, -d.z) * k;
                 GUI.BeginGroup(r);
                 GUI.color = new Color(1f, 0.2f, 0.2f, 0.18f + 0.08f * Mathf.Sin(Time.time * 4f));
                 GUI.DrawTexture(new Rect(p.x - r.x - rad, p.y - r.y - rad, rad * 2, rad * 2), tDisc);
                 GUI.EndGroup();
+                GUI.color = Color.white;
             }
-            // nesneler
+            // GPS rota noktalari
+            if (g.hasWaypoint && !(Missions.I != null && Missions.I.hasTarget)) RouteDots(g, pp, k);
             foreach (PoliceAI p in PoliceAI.All)
-                if (p != null && !p.leaving) Blip(r, pp, k, p.transform.position, Mathf.Repeat(Time.time * 3, 1) < 0.5f ? new Color(1f, 0.15f, 0.15f) : new Color(0.2f, 0.4f, 1f), 9, false);
+                if (p != null && !p.leaving) MiniBlip(p.transform.position, pp, k, Mathf.Repeat(Time.time * 3, 1) < 0.5f ? new Color(1f, 0.15f, 0.15f) : new Color(0.2f, 0.4f, 1f), 9, false);
+            foreach (Gunman gm in Gunman.All)
+                if (gm != null && !gm.dead && (gm.faction == Faction.Gang ? gm.hostile || gm.mission : true)) MiniBlip(gm.transform.position, pp, k, gm.faction == Faction.Gang ? new Color(1f, 0.25f, 0.2f) : new Color(0.3f, 0.5f, 1f), 7, false);
             Missions m = Missions.I;
-            if (m != null)
-            {
-                foreach (Vector3 s in m.startPoints) Blip(r, pp, k, s, new Color(1f, 0.8f, 0.1f), 13, true);
-                if (m.hasTarget) Blip(r, pp, k, m.target, new Color(1f, 0.95f, 0.2f), 14, true);
-            }
-            Blip(r, pp, k, g.city.policeSpawn, new Color(0.3f, 0.5f, 1f), 9, false);
-            Blip(r, pp, k, g.city.hospitalSpawn, new Color(1f, 0.3f, 0.3f), 9, false);
-            // oyuncu oku
+            Shops sh = Shops.I;
+            if (sh != null)
+                for (int i = 0; i < sh.pos.Count; i++) MiniBlip(sh.pos[i], pp, k, Shops.Colors[(int)sh.kinds[i]], 13, false, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
+            if (m != null && !m.external && !m.Busy)
+                foreach (Vector3 s in m.startPoints) MiniBlip(s, pp, k, new Color(1f, 0.8f, 0.1f), 11, false, "$");
+            Story st = Story.I;
+            if (st != null && st.giverVisible) MiniBlip(st.giverPos, pp, k, st.giverColor, 17, true, st.giverLetter);
+            if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), 14, true);
+            else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
             float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
             Matrix4x4 old = GUI.matrix;
-            GUIUtility.RotateAroundPivot(yaw, center);
-            GUI.color = Color.white;
-            GUI.DrawTexture(new Rect(center.x - 11 * S, center.y - 11 * S, 22 * S, 22 * S), tArrow);
+            GUIUtility.RotateAroundPivot(yaw, r.center);
+            GUI.DrawTexture(new Rect(r.center.x - 11 * S, r.center.y - 11 * S, 22 * S, 22 * S), tArrow);
             GUI.matrix = old;
-            // kuzey isareti
-            Shadow(new Rect(r.x, r.y - 2 * S, r.width, 24 * S), "K", new GUIStyle(sCenter) { fontSize = (int)(16 * S) }, Color.white);
+            Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), "HARİTA için dokun", new GUIStyle(sCenter) { fontSize = (int)(13 * S) }, new Color(1, 1, 1, 0.6f));
         }
 
-        void Blip(Rect r, Vector3 pp, float k, Vector3 w, Color c, float size, bool clampEdge)
+        void RouteDots(Game g, Vector3 pp, float k)
         {
-            Vector2 p = r.center + new Vector2(w.x - pp.x, -(w.z - pp.z)) * k;
-            float s = size * S;
-            if (!r.Contains(p))
+            int ai, aj, bi, bj;
+            City.NearestNode(pp, out ai, out aj);
+            City.NearestNode(g.waypoint, out bi, out bj);
+            Vector3 prev = pp;
+            int ci = ai, cj = aj;
+            int guard = 0;
+            GUI.color = new Color(0.8f, 0.4f, 1f, 0.9f);
+            while (guard++ < 30)
             {
-                if (!clampEdge) return;
-                p.x = Mathf.Clamp(p.x, r.xMin + s / 2, r.xMax - s / 2);
-                p.y = Mathf.Clamp(p.y, r.yMin + s / 2, r.yMax - s / 2);
+                Vector3 n = City.Node(ci, cj);
+                DotLine(prev, n, pp, k);
+                prev = n;
+                if (ci == bi && cj == bj) break;
+                if (ci != bi) ci += ci < bi ? 1 : -1; else cj += cj < bj ? 1 : -1;
             }
-            GUI.color = new Color(0, 0, 0, 0.8f);
-            GUI.DrawTexture(new Rect(p.x - s / 2 - 2 * S, p.y - s / 2 - 2 * S, s + 4 * S, s + 4 * S), tDisc);
-            GUI.color = c;
-            GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), tDisc);
+            DotLine(prev, g.waypoint, pp, k);
             GUI.color = Color.white;
         }
 
+        void DotLine(Vector3 a, Vector3 b, Vector3 pp, float k)
+        {
+            float len = Util.FlatDist(a, b);
+            for (float t = 0; t < len; t += 9f)
+            {
+                Vector2 p = ToMini(Vector3.Lerp(a, b, t / len), pp, k);
+                if (miniRect.Contains(p)) GUI.DrawTexture(new Rect(p.x - 2.5f * S, p.y - 2.5f * S, 5 * S, 5 * S), tDisc);
+            }
+        }
+
+        // ---------------------------------------------------------------- buyuk harita
+        void BigMap(Game g)
+        {
+            Box(new Rect(0, 0, W, H), new Color(0.05f, 0.06f, 0.08f, 0.94f));
+            float size = Mathf.Min(H - 40 * S, W * 0.62f);
+            Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
+            GUI.DrawTexture(r, g.city.mapTex);
+            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x + City.MAP_RANGE) / (2 * City.MAP_RANGE) * r.width, r.y + (1f - (w.z + City.MAP_RANGE) / (2 * City.MAP_RANGE)) * r.height);
+            Shops sh = Shops.I;
+            if (sh != null)
+                for (int i = 0; i < sh.pos.Count; i++) Blip(r, P(sh.pos[i]), Shops.Colors[(int)sh.kinds[i]], 20, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
+            Missions m = Missions.I;
+            if (m != null && !m.external && !m.Busy)
+                foreach (Vector3 s in m.startPoints) Blip(r, P(s), new Color(1f, 0.8f, 0.1f), 18, "$");
+            Blip(r, P(g.city.policeSpawn), new Color(0.3f, 0.5f, 1f), 16, "P");
+            Blip(r, P(g.city.hospitalSpawn), new Color(1f, 0.35f, 0.35f), 16, "+");
+            foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) Blip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
+            Story st = Story.I;
+            if (st != null && st.giverVisible) Blip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
+            if (m != null && m.hasTarget) Blip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 20);
+            if (g.hasWaypoint) Blip(r, P(g.waypoint), new Color(0.8f, 0.4f, 1f), 20, "X");
+            Vector2 pp = P(g.PlayerPos);
+            float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(yaw, pp);
+            GUI.DrawTexture(new Rect(pp.x - 14 * S, pp.y - 14 * S, 28 * S, 28 * S), tArrow);
+            GUI.matrix = old;
+
+            // dokununca GPS
+            Event e = Event.current;
+            if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
+            {
+                float u = (e.mousePosition.x - r.x) / r.width, v = 1f - (e.mousePosition.y - r.y) / r.height;
+                g.waypoint = new Vector3(u * 2 * City.MAP_RANGE - City.MAP_RANGE, 0f, v * 2 * City.MAP_RANGE - City.MAP_RANGE);
+                g.hasWaypoint = true;
+                e.Use();
+            }
+
+            // lejant
+            float lx = r.xMax + 24 * S, ly = 30 * S, lw = W - lx - 20 * S;
+            Shadow(new Rect(lx, ly, lw, 44 * S), "CEYO CITY HARİTASI", new GUIStyle(sLeft) { fontSize = (int)(30 * S) }, new Color(1f, 0.85f, 0.25f));
+            ly += 56 * S;
+            GUIStyle ls = new GUIStyle(sLeft) { fontSize = (int)(19 * S), fontStyle = FontStyle.Normal };
+            if (st != null && st.progress < Story.Count)
+            {
+                LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
+            }
+            else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
+            LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "$", "Yan görevler (taksi, teslimat, yarış)", ls);
+            for (int i = 0; i < 4; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
+            LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
+            LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
+            LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
+            ly += 10 * S;
+            float bw = Mathf.Min(lw, 320 * S);
+            if (g.hasWaypoint && GUI.Button(new Rect(lx, ly, bw, 64 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
+            ly += 76 * S;
+            if (GUI.Button(new Rect(lx, ly, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+        }
+
+        void LegendRow(float x, ref float y, float w, Color c, string letter, string text, GUIStyle st)
+        {
+            Blip(new Rect(), new Vector2(x + 14 * S, y + 15 * S), c, 22, letter);
+            Shadow(new Rect(x + 36 * S, y, w - 36 * S, 30 * S), text, st, Color.white);
+            y += 36 * S;
+        }
+
+        // ---------------------------------------------------------------- dukkan
+        void Msg(string s)
+        {
+            shopMsg = s ?? "";
+            shopMsgT = Time.realtimeSinceStartup + 2.5f;
+        }
+
+        void ShopMenu(Game g)
+        {
+            Shops sh = Shops.I;
+            if (sh == null || sh.open < 0) { g.SetState(GameState.Playing); return; }
+            ShopKind k = sh.OpenKind;
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
+            Rect panel = new Rect(W * 0.5f - 500 * S, 30 * S, 1000 * S, H - 60 * S);
+            Box(panel, new Color(0.08f, 0.09f, 0.12f, 0.95f));
+            Shadow(new Rect(panel.x + 24 * S, panel.y + 14 * S, 600 * S, 50 * S), Shops.Names[(int)k], new GUIStyle(sLeft) { fontSize = (int)(38 * S) }, Shops.Colors[(int)k]);
+            Shadow(new Rect(panel.xMax - 400 * S, panel.y + 18 * S, 376 * S, 44 * S), Util.Money(g.money), new GUIStyle(sMoney) { fontSize = (int)(30 * S) }, new Color(0.45f, 0.95f, 0.45f));
+            float x = panel.x + 24 * S, y = panel.y + 80 * S, w = panel.width - 48 * S;
+            float bh = 70 * S;
+            GUIStyle info = new GUIStyle(sLeft) { fontSize = (int)(22 * S), fontStyle = FontStyle.Normal };
+            if (k == ShopKind.Galeri)
+            {
+                Rect view = new Rect(x, y, w, panel.yMax - y - 110 * S);
+                CarDef[] all = new CarDef[CarLib.Heroes.Length + CarLib.Civil.Length];
+                CarLib.Civil.CopyTo(all, 0);
+                CarLib.Heroes.CopyTo(all, CarLib.Civil.Length);
+                System.Array.Sort(all, (a, b) => a.price.CompareTo(b.price));
+                float rowH = 64 * S;
+                Rect content = new Rect(0, 0, w - 30 * S, all.Length * rowH);
+                scroll = GUI.BeginScrollView(view, scroll, content);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    CarDef d = all[i];
+                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.05f) : new Color(1, 1, 1, 0.02f));
+                    bool own = Shops.Owned(d.model);
+                    Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.45f, 40 * S), d.name, info, Color.white);
+                    Shadow(new Rect(row.x + row.width * 0.47f, row.y + 12 * S, row.width * 0.25f, 40 * S), own ? "SENİN" : Util.Money(d.price) + "  " + Mathf.RoundToInt(d.maxSpeed * 3.6f) + "km/h", info, own ? new Color(0.5f, 1f, 0.5f) : (g.money >= d.price ? Color.white : new Color(1f, 0.5f, 0.4f)));
+                    if (GUI.Button(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), own ? "ÇAĞIR" : "SATIN AL", sBtn))
+                    {
+                        string r2 = sh.BuyCar(d);
+                        if (r2 != null) Msg(r2);
+                        GUI.EndScrollView();
+                        return;
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            else if (k == ShopKind.Tamirci)
+            {
+                Vehicle v = g.car;
+                Shadow(new Rect(x, y, w, 40 * S), "Araç: " + (v != null ? v.def.name : "-") + "   Durum: %" + (v != null ? Mathf.RoundToInt(Mathf.Clamp01(v.health / 1000f) * 100f) : 0), info, Color.white);
+                y += 44 * S;
+                Shadow(new Rect(x, y, w, 70 * S), Wanted.I.stars > 0 ? "Boya + tamir: polis seni tanıyamaz, aranma sıfırlanır." : "Tam tamir, nitro dolumu.", info, new Color(1, 1, 1, 0.8f));
+                y += 80 * S;
+                if (GUI.Button(new Rect(x, y, w, bh), "TAMİR ET" + (Wanted.I.stars > 0 ? " + BOYA" : "") + "  (" + Util.Money(sh.RepairPrice()) + ")", sBtn)) Msg(sh.Repair());
+            }
+            else if (k == ShopKind.Silahci)
+            {
+                Shadow(new Rect(x, y, w, 40 * S), "Tabanca: " + (g.hasGun ? "VAR" : "YOK") + "    Mermi: " + g.ammo + "    Zırh: %" + Mathf.RoundToInt(g.armor), info, Color.white);
+                y += 60 * S;
+                if (!g.hasGun && GUI.Button(new Rect(x, y, w, bh), "TABANCA + 36 MERMİ  ($1.500)", sBtn)) Msg(sh.BuyGun());
+                if (!g.hasGun) y += bh + 14 * S;
+                if (GUI.Button(new Rect(x, y, w, bh), "MERMİ x36  ($250)", sBtn)) Msg(sh.BuyAmmo());
+                y += bh + 14 * S;
+                if (GUI.Button(new Rect(x, y, w, bh), "ÇELİK YELEK  ($600)", sBtn)) Msg(sh.BuyArmor());
+            }
+            else
+            {
+                Vehicle v = g.car;
+                Shadow(new Rect(x, y, w, 80 * S), "Araç: " + (v != null ? v.def.name : "-") + "\nTeklif: " + Util.Money(sh.SellPrice()), info, Color.white);
+                y += 100 * S;
+                if (GUI.Button(new Rect(x, y, w, bh), "ARABAYI SAT", sBtn)) Msg(sh.SellCar());
+            }
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(panel.x, panel.yMax - 170 * S, panel.width, 50 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
+            if (Shops.I.open >= 0 && GUI.Button(new Rect(panel.x + panel.width * 0.5f - 160 * S, panel.yMax - 96 * S, 320 * S, 76 * S), "ÇIK", sBtn)) sh.Close();
+        }
+
+        // ---------------------------------------------------------------- menu
         static readonly string[] qNames = { "DÜŞÜK", "ORTA", "YÜKSEK" };
 
         void Menu(Game g)
         {
-            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.72f));
-            GUIStyle title = new GUIStyle(sBig) { fontSize = (int)(58 * S) };
-            Shadow(new Rect(0, 30 * S, W, 90 * S), "KIRVANA CITY", title, new Color(1f, 0.82f, 0.2f));
-            if (showCredits)
-            {
-                Rect area = new Rect(W * 0.5f - 470 * S, 130 * S, 940 * S, H - 250 * S);
-                Box(area, new Color(0.1f, 0.1f, 0.12f, 0.9f));
-                GUIStyle cs = new GUIStyle(sSmall) { wordWrap = true };
-                GUILayout.BeginArea(new Rect(area.x + 16 * S, area.y + 10 * S, area.width - 32 * S, area.height - 20 * S));
-                creditScroll = GUILayout.BeginScrollView(creditScroll);
-                GUILayout.Label(Credits.Text, cs);
-                GUILayout.EndScrollView();
-                GUILayout.EndArea();
-                if (GUI.Button(new Rect(W * 0.5f - 150 * S, H - 100 * S, 300 * S, 70 * S), "GERİ", sBtn)) showCredits = false;
-                return;
-            }
-            float bw = 420 * S, bh = 74 * S, x = W * 0.5f - bw / 2, y = 150 * S;
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
+            Shadow(new Rect(0, 26 * S, W, 90 * S), "CEYO CITY", new GUIStyle(sBig) { fontSize = (int)(62 * S) }, new Color(1f, 0.82f, 0.2f));
+            float bw = 440 * S, bh = 72 * S, x = W * 0.5f - bw / 2, y = 135 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "DEVAM ET", sBtn)) g.Pause(false);
-            y += bh + 16 * S;
+            y += bh + 14 * S;
+            if (GUI.Button(new Rect(x, y, bw, bh), "HARİTA", sBtn)) g.SetState(GameState.Map);
+            y += bh + 14 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "GRAFİK: " + qNames[quality], sBtn))
             {
                 quality = (quality + 1) % 3;
                 PlayerPrefs.SetInt("kalite", quality);
                 g.ApplyQuality(quality);
             }
-            y += bh + 16 * S;
-            if (GUI.Button(new Rect(x, y, bw, bh), "EMEĞİ GEÇENLER", sBtn)) showCredits = true;
-            y += bh + 16 * S;
+            y += bh + 14 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "YENİDEN DOĞ", sBtn)) { g.Pause(false); g.Respawn(g.city.hospitalSpawn, ""); }
-            y += bh + 26 * S;
-            Shadow(new Rect(0, y, W, 60 * S), "Para: " + Util.Money(g.money) + "    Ezilen yaya: " + g.peopleHit + "    Tamamlanan görev: " + g.missionsDone, sCenter, Color.white);
+            y += bh + 22 * S;
+            Story st = Story.I;
+            string prog = st != null ? (st.progress >= Story.Count ? "Hikâye: TAMAMLANDI" : "Hikâye: " + st.progress + "/" + Story.Count) : "";
+            Shadow(new Rect(0, y, W, 40 * S), prog + "     Para: " + Util.Money(g.money) + "     Görev: " + g.missionsDone, sCenter, Color.white);
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", new GUIStyle(sCenter) { fontSize = (int)(14 * S), fontStyle = FontStyle.Normal }, new Color(1, 1, 1, 0.5f));
         }
     }
 }

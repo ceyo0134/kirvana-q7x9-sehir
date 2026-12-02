@@ -13,6 +13,11 @@ namespace Kirvana
         // girdiler
         public float throttle, brake, steer, handbrake;
         public float sirenOn;
+        public float nitro = 1f;
+        public bool nitroIn, exploded;
+        public float airT, driftScore, driftIdle;
+        float smokeT;
+        Transform flameL, flameR;
 
         public Transform[] wheels = new Transform[4];
         public Vector3[] wheelPos = new Vector3[4];
@@ -81,8 +86,8 @@ namespace Kirvana
             c = 2f * Mathf.Sqrt(k * d.mass * 0.25f) * 0.38f;
             preload = d.mass * 9.81f * 0.25f;
 
-            if (d.role == CarRole.Police) DressPolice();
-            else if (d.role == CarRole.Taxi) DressTaxi();
+            if (d.role == CarRole.Police) DressPolice(d.livery);
+            else if (d.role == CarRole.Taxi && !d.livery) DressTaxi();
         }
 
         void Repaint(Color col)
@@ -97,12 +102,18 @@ namespace Kirvana
             mr.sharedMaterials = ms;
         }
 
-        void DressPolice()
+        void DressPolice(bool livery)
         {
-            Repaint(new Color(0.93f, 0.94f, 0.96f));
             lightA = Mats.EmitUnique(new Color(1f, 0.1f, 0.1f), 2f);
             lightB = Mats.EmitUnique(new Color(0.1f, 0.3f, 1f), 2f);
             float z = body.center.z - 0.1f;
+            if (livery)
+            {
+                Prims.Part(PrimitiveType.Cube, transform, new Vector3(-0.22f, roofY + 0.04f, z), new Vector3(0.3f, 0.08f, 0.16f), lightA);
+                Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.22f, roofY + 0.04f, z), new Vector3(0.3f, 0.08f, 0.16f), lightB);
+                return;
+            }
+            Repaint(new Color(0.93f, 0.94f, 0.96f));
             Prims.Part(PrimitiveType.Cube, transform, new Vector3(0f, roofY + 0.06f, z), new Vector3(1.0f, 0.06f, 0.26f), Mats.Color(new Color(0.1f, 0.1f, 0.12f)));
             Prims.Part(PrimitiveType.Cube, transform, new Vector3(-0.27f, roofY + 0.14f, z), new Vector3(0.42f, 0.12f, 0.22f), lightA);
             Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.27f, roofY + 0.14f, z), new Vector3(0.42f, 0.12f, 0.22f), lightB);
@@ -178,7 +189,14 @@ namespace Kirvana
                 {
                     engine = fwd > -9f ? def.accel * def.mass * 0.55f * throttle : 0f;
                 }
+                if (nitroIn && nitro > 0f && fwd > -1f)
+                {
+                    float r2 = Mathf.Clamp01(fwd / (def.maxSpeed * 1.3f));
+                    engine += def.accel * def.mass * 1.1f * (1f - r2 * r2);
+                    nitro = Mathf.Max(0f, nitro - dt * 0.22f);
+                }
             }
+            if (!nitroIn) nitro = Mathf.Min(1f, nitro + dt * 0.02f);
             int g = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -228,6 +246,28 @@ namespace Kirvana
                 rb.AddForce(-up * speedAbs * def.mass * 0.03f);
             else
                 rb.angularVelocity *= 0.995f;
+            if (isPlayer)
+            {
+                if (g == 0) airT += dt;
+                else
+                {
+                    if (airT > 0.9f && Game.I != null) Game.I.StuntLanded(airT, transform.up.y > 0.6f);
+                    airT = 0f;
+                }
+                Vector3 fv = Vector3.ProjectOnPlane(rb.velocity, up);
+                float slip = fv.magnitude > 1f ? Vector3.Angle(fv, transform.forward) : 0f;
+                if (g >= 3 && speedAbs > 11f && slip > 14f && slip < 80f && fwd > 0f)
+                {
+                    driftScore += speedAbs * dt * (slip / 25f);
+                    driftIdle = 0f;
+                }
+                else driftIdle += dt;
+                if (driftIdle > 0.7f && driftScore > 0f)
+                {
+                    if (driftScore > 35f && Game.I != null) Game.I.DriftDone(driftScore);
+                    driftScore = 0f;
+                }
+            }
             // hafif yalpa engelleme (anti-roll)
             if (g >= 2)
             {
@@ -258,6 +298,33 @@ namespace Kirvana
                 engineSrc.pitch = 0.55f + r * 0.9f + gearR * 0.35f + throttle * 0.08f;
                 engineSrc.volume = engineOn && health > 0 ? 0.22f + Mathf.Abs(throttle) * 0.18f : 0f;
             }
+            if (isPlayer)
+            {
+                bool fl = nitroIn && nitro > 0f && engineOn;
+                if (fl && flameL == null)
+                {
+                    Material fm = Mats.Emit(new Color(0.3f, 0.55f, 1f), 3f);
+                    flameL = Prims.Part(PrimitiveType.Cube, transform, new Vector3(-0.35f, 0.4f, body.min.z - 0.25f), new Vector3(0.12f, 0.12f, 0.5f), fm).transform;
+                    flameR = Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.35f, 0.4f, body.min.z - 0.25f), new Vector3(0.12f, 0.12f, 0.5f), fm).transform;
+                }
+                if (flameL != null)
+                {
+                    flameL.gameObject.SetActive(fl);
+                    flameR.gameObject.SetActive(fl);
+                    float k2 = 0.35f + Random.value * 0.35f;
+                    flameL.localScale = new Vector3(0.12f, 0.12f, k2);
+                    flameR.localScale = new Vector3(0.12f, 0.12f, k2);
+                }
+            }
+            if (health < 250f && !exploded)
+            {
+                smokeT -= dt;
+                if (smokeT <= 0f && Util.InView(Game.I != null ? Game.I.cam : null, transform.position))
+                {
+                    smokeT = health < 0f ? 0.15f : 0.4f;
+                    FX.Smoke(transform.TransformPoint(new Vector3(0f, body.max.y * 0.8f, body.max.z * 0.7f)));
+                }
+            }
             if (isPolice && sirenOn > 0f && lightA != null)
             {
                 bool ph = Mathf.Repeat(Time.time * 3.2f, 1f) < 0.5f;
@@ -276,6 +343,63 @@ namespace Kirvana
                 }
             }
             else flipTimer = 0f;
+        }
+
+        public void Damage(float dmg, Vector3 at, bool byPlayer)
+        {
+            if (exploded) return;
+            health -= dmg;
+            lastHitTime = Time.time;
+            if (health <= 0f && engineOn)
+            {
+                engineOn = false;
+                if (isPlayer) Game.I.Message("Motor bozuldu! Başka bir araba bul.", 3f);
+            }
+            if (health <= -500f) Explode(byPlayer);
+        }
+
+        public void Explode(bool byPlayer)
+        {
+            if (exploded) return;
+            exploded = true;
+            engineOn = false;
+            health = -1000f;
+            SetSiren(false);
+            Vector3 p = transform.position;
+            FX.Explosion(p);
+            Sfx.Play(Sfx.boom, p, 1f);
+            rb.AddForce(Vector3.up * rb.mass * 6f + Random.insideUnitSphere * rb.mass * 2f, ForceMode.Impulse);
+            rb.AddTorque(Random.insideUnitSphere * rb.mass * 3f, ForceMode.Impulse);
+            // yanik gorunum
+            Material burnt = Mats.Color(new Color(0.07f, 0.065f, 0.06f), 0.1f, 0.15f);
+            foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>())
+            {
+                Material[] ms = mr.sharedMaterials;
+                for (int i = 0; i < ms.Length; i++) ms[i] = burnt;
+                mr.sharedMaterials = ms;
+            }
+            // cevreye hasar
+            foreach (Collider c in Physics.OverlapSphere(p, 9f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+            {
+                Rigidbody r = c.attachedRigidbody;
+                Pedestrian ped = c.GetComponent<Pedestrian>();
+                if (ped != null) { ped.Kill((ped.transform.position - p).normalized * 8f, byPlayer); continue; }
+                Gunman off = c.GetComponent<Gunman>();
+                if (off != null) { off.Kill((off.transform.position - p).normalized * 8f, byPlayer); continue; }
+                if (r != null && r != rb && !r.isKinematic)
+                {
+                    r.AddExplosionForce(r.mass * 9f, p, 10f, 1.5f, ForceMode.Impulse);
+                    Vehicle ov = r.GetComponent<Vehicle>();
+                    if (ov != null) ov.Damage(350f, p, byPlayer);
+                }
+            }
+            if (Game.I != null)
+            {
+                float pd = Vector3.Distance(Game.I.PlayerPos, p);
+                if (isPlayer) Game.I.HurtPlayer(250f);
+                else if (pd < 8f) Game.I.HurtPlayer((8f - pd) * 12f);
+            }
+            if (byPlayer && Wanted.I != null) Wanted.I.Crime(isPolice ? 2f : 1f, p);
         }
 
         public void Unflip()
@@ -305,6 +429,8 @@ namespace Kirvana
             }
             PlayerOnFoot pf = col.collider.GetComponent<PlayerOnFoot>();
             if (pf != null && Speed > 5f) pf.HitByCar(rb.velocity, this);
+            Gunman of = col.collider.GetComponent<Gunman>();
+            if (of != null && Speed > 4f) of.Kill(rb.velocity, isPlayer);
             if (isPlayer)
             {
                 if (imp > 10f) Game.I.HurtPlayer((imp - 10f) * 2.5f);

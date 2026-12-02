@@ -43,6 +43,7 @@ namespace Kirvana
                 TrafficAI a = TrafficAI.All[i];
                 if (a == null || a.v == null) continue;
                 if (a.v.isPlayer || a.v == g.car) continue;
+                if (Story.I != null && Story.I.Protected(a.v)) continue;
                 float d = Util.FlatDist(a.transform.position, pp);
                 bool vis = Util.InView(cam, a.transform.position) && d < 170f;
                 if (d > 230f || (d > 150f && !vis) || (a.lost && (!vis || a.lostT > 25f)) || (a.v.transform.up.y < 0.2f && !vis))
@@ -64,6 +65,17 @@ namespace Kirvana
                 bool vis = Util.InView(cam, p.transform.position) && d < 170f;
                 if (d > 260f || (p.leaving && (!vis || p.leaveT > 25f)) || (d > 170f && !vis))
                     Destroy(p.gameObject);
+            }
+
+            // ---- silahli yayalar (polis/cete)
+            for (int i = Gunman.All.Count - 1; i >= 0; i--)
+            {
+                Gunman gm = Gunman.All[i];
+                if (gm == null || gm.mission) continue;
+                float d = Util.FlatDist(gm.transform.position, pp);
+                bool vis = Util.InView(cam, gm.transform.position) && d < 90f;
+                if (d > 160f || (gm.dead && (gm.deadT > 15f && !vis || gm.deadT > 45f)) || (gm.leaving && (!vis || gm.leaveT > 20f)))
+                    Destroy(gm.gameObject);
             }
 
             // ---- yayalar
@@ -94,7 +106,7 @@ namespace Kirvana
                 if (!has && d < 130f && d > 25f && g.rnd.NextDouble() < 0.6)
                 {
                     if (Physics.CheckSphere(c.parkSpots[s] + Vector3.up * 1.2f, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                    CarDef def = g.rnd.NextDouble() < 0.12 ? CarLib.Heroes[g.rnd.Next(CarLib.Heroes.Length)] : CarLib.Traffic[g.rnd.Next(0, 11)];
+                    CarDef def = CarLib.RandomParked(g.rnd);
                     Vehicle nv = CarLib.Spawn(def, c.parkSpots[s] + Vector3.up * 0.3f, c.parkYaw[s] + (g.rnd.NextDouble() < 0.5 ? 0f : 180f));
                     nv.isParked = true;
                     nv.handbrake = 1f; nv.brake = 1f;
@@ -109,10 +121,12 @@ namespace Kirvana
                 bool has = heroes.TryGetValue(s, out v);
                 if (has && v == null) { heroes.Remove(s); has = false; }
                 float cd;
-                if (!has && d < 160f && (!heroCooldown.TryGetValue(s, out cd) || Time.time > cd))
+                if (!has && d < 160f && d > 60f && (!heroCooldown.TryGetValue(s, out cd) || Time.time > cd))
                 {
+                    heroCooldown[s] = Time.time + 240f;
+                    if (g.rnd.NextDouble() > 0.3) continue;
                     if (Physics.CheckSphere(c.heroSpots[s] + Vector3.up * 1.2f, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                    CarDef def = CarLib.Heroes[s % CarLib.Heroes.Length];
+                    CarDef def = CarLib.Heroes[g.rnd.Next(CarLib.Heroes.Length)];
                     Vehicle nv = CarLib.Spawn(def, c.heroSpots[s] + Vector3.up * 0.3f, c.heroYaw[s]);
                     nv.isParked = true;
                     nv.handbrake = 1f; nv.brake = 1f;
@@ -174,6 +188,7 @@ namespace Kirvana
         {
             for (int i = TrafficAI.All.Count - 1; i >= 0; i--) if (TrafficAI.All[i] != null && TrafficAI.All[i].v != Game.I.car) Destroy(TrafficAI.All[i].gameObject);
             for (int i = PoliceAI.All.Count - 1; i >= 0; i--) if (PoliceAI.All[i] != null) Destroy(PoliceAI.All[i].gameObject);
+            for (int i = Gunman.All.Count - 1; i >= 0; i--) if (Gunman.All[i] != null && !Gunman.All[i].mission) Destroy(Gunman.All[i].gameObject);
         }
     }
 }

@@ -26,7 +26,7 @@ public static class KirvanaBuild
     {
         Log("Hazirlik basladi");
         EditorSettings.serializationMode = SerializationMode.ForceBinary;
-        foreach (string d in new[] { "Assets/Generated", GenMesh, GenMat, "Assets/Resources", ResCars, ResMat, "Assets/Scenes" })
+        foreach (string d in new[] { "Assets/Generated", GenMesh, GenMat, "Assets/Resources", ResCars, ResMat, "Assets/Resources/People", "Assets/Scenes" })
             if (!AssetDatabase.IsValidFolder(d))
             {
                 string parent = Path.GetDirectoryName(d).Replace('\\', '/');
@@ -36,6 +36,7 @@ public static class KirvanaBuild
         Textures();
         Templates();
         Cars();
+        People();
         MakeScene();
         Settings();
         AssetDatabase.SaveAssets();
@@ -50,7 +51,7 @@ public static class KirvanaBuild
         {
             Prepare();
             string path = Arg("-customBuildPath");
-            if (string.IsNullOrEmpty(path)) path = "build/Android/KirvanaCity.apk";
+            if (string.IsNullOrEmpty(path)) path = "build/Android/CeyoCity.apk";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
@@ -316,6 +317,163 @@ public static class KirvanaBuild
         }
     }
 
+
+    // ---------------------------------------------------------------- insanlar (Quaternius, CC0)
+    static readonly string[] Clips = { "Idle", "Walk", "Run", "Punch_Right", "Gun_Shoot", "Idle_Gun", "Run_Shoot", "Death", "HitRecieve", "Wave", "Idle_Neutral", "Kick_Right" };
+
+    static void People()
+    {
+        string[][] men =
+        {
+            new[] { "Casual_Head", "Casual_Body", "Casual_Legs", "Casual_Feet" },
+            new[] { "Casual2_Head", "Casual2_Body", "Casual2_Legs", "Casual2_Feet" },
+            new[] { "Beach_Head", "Beach_Body", "Beach_Legs", "Beach_Feet" },
+            new[] { "Worker_Head", "Worker_Body", "Worker_Legs", "Worker_Feet" },
+            new[] { "Suit_Head", "Suit_Body", "Suit_Legs", "Suit_Feet" },
+            new[] { "Farmer_Head", "Farmer_Body", "Farmer_Pants", "Farmer_Feet" },
+            new[] { "Punk_Head", "Punk_Body", "Punk_Legs", "Punk_Feet" },
+            new[] { "Adventurer_Head", "Adventurer_Body", "Adventurer_Legs", "Adventurer_Feet" },
+            new[] { "Suit_Head", "Casual_Body", "Casual2_Legs", "Casual_Feet" },
+            new[] { "Punk_Head", "Casual2_Body", "Worker_Legs", "Casual2_Feet" },
+            new[] { "Beach_Head", "Worker_Body", "Casual_Legs", "Suit_Feet" },
+            new[] { "Casual2_Head", "Suit_Body", "Suit_Legs", "Suit_Feet" },
+        };
+        string[][] women =
+        {
+            new[] { "Casual_Head", "Casual_Body", "Casual_Legs", "Casual_Feet" },
+            new[] { "Worker_Head", "Worker_Body", "Worker_Legs", "Worker_Feet" },
+            new[] { "Suit_Head", "Suit_Body", "Suit_Legs", "Suit_Feet" },
+            new[] { "Adventurer_Head", "Adventurer_Body", "Adventurer_Legs", "Adventurer_Feet" },
+            new[] { "Punk_Head", "Punk_Body", "Punk_Legs", "Punk_Feet" },
+            new[] { "Formad_Head", "Formal_Body", "Formal_Legs", "Formal_Feet" },
+            new[] { "Casual_Head", "Formal_Body", "Casual_Legs", "Casual_Feet" },
+            new[] { "Suit_Head", "Casual_Body", "Formal_Legs", "Formal_Feet" },
+            new[] { "Punk_Head", "Worker_Body", "Casual_Legs", "Punk_Feet" },
+        };
+        GameObject m = ImportPeople("Assets/People/erkek.fbx");
+        GameObject w = ImportPeople("Assets/People/kadin.fbx");
+        int n = 0;
+        if (m != null)
+        {
+            for (int i = 0; i < men.Length; i++) if (MakePerson(m, men[i], "erkek_" + i, false, 1.8f)) n++;
+            MakePerson(m, new[] { "Casual2_Head", "Casual_Body", "Casual_Legs", "Casual_Feet" }, "oyuncu", true, 1.8f);
+            MakePerson(m, new[] { "Swat_Head", "Swat_Body", "Swat_Legs", "Swat_Feet" }, "polis", true, 1.82f);
+        }
+        if (w != null)
+            for (int i = 0; i < women.Length; i++) if (MakePerson(w, women[i], "kadin_" + i, false, 1.68f)) n++;
+        Log(n + " yaya modeli olusturuldu");
+    }
+
+    static GameObject ImportPeople(string path)
+    {
+        ModelImporter mi = AssetImporter.GetAtPath(path) as ModelImporter;
+        if (mi == null) { Log("Model bulunamadi: " + path); return null; }
+        mi.animationType = ModelImporterAnimationType.Legacy;
+        mi.importAnimation = true;
+        mi.importMaterials = true;
+        mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
+        mi.isReadable = false;
+        mi.animationCompression = ModelImporterAnimationCompression.KeyframeReductionAndCompression;
+        mi.SaveAndReimport();
+        List<ModelImporterClipAnimation> list = new List<ModelImporterClipAnimation>();
+        foreach (ModelImporterClipAnimation c in mi.defaultClipAnimations)
+        {
+            string take = c.takeName ?? c.name;
+            string nm = take.Contains("|") ? take.Substring(take.LastIndexOf('|') + 1) : take;
+            if (Array.IndexOf(Clips, nm) < 0) continue;
+            bool loop = nm == "Idle" || nm == "Walk" || nm == "Run" || nm == "Idle_Gun" || nm == "Run_Shoot" || nm == "Wave" || nm == "Idle_Neutral";
+            c.name = nm;
+            c.loopTime = loop;
+            c.wrapMode = loop ? WrapMode.Loop : (nm == "Death" ? WrapMode.ClampForever : WrapMode.Once);
+            list.Add(c);
+        }
+        Log(path + ": " + list.Count + " animasyon");
+        if (list.Count > 0)
+        {
+            mi.clipAnimations = list.ToArray();
+            mi.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+    }
+
+    static Transform Deep(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        foreach (Transform c in t)
+        {
+            Transform r = Deep(c, name);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    static Bounds RBounds(GameObject g)
+    {
+        Renderer[] rs = g.GetComponentsInChildren<Renderer>();
+        Bounds b = new Bounds(g.transform.position, Vector3.zero);
+        bool first = true;
+        foreach (Renderer r in rs)
+        {
+            if (first) { b = r.bounds; first = false; } else b.Encapsulate(r.bounds);
+        }
+        return b;
+    }
+
+    static bool MakePerson(GameObject model, string[] parts, string name, bool pistol, float height)
+    {
+        GameObject inst = (GameObject)UnityEngine.Object.Instantiate(model);
+        inst.name = "model";
+        HashSet<string> keep = new HashSet<string>(parts);
+        keep.Add("CharacterArmature");
+        if (pistol) keep.Add("Pistol");
+        List<GameObject> kill = new List<GameObject>();
+        int found = 0;
+        foreach (Transform c in inst.transform)
+        {
+            if (!keep.Contains(c.name)) kill.Add(c.gameObject);
+            else if (c.name != "CharacterArmature") found++;
+        }
+        foreach (GameObject k in kill) UnityEngine.Object.DestroyImmediate(k);
+        if (found < 3) { Log("Eksik parca: " + name + " (" + found + ")"); UnityEngine.Object.DestroyImmediate(inst); return false; }
+        GameObject root = new GameObject(name);
+        inst.transform.SetParent(root.transform, false);
+        // yon: diz hedefi (PT) dizin onundedir
+        Transform pt = Deep(inst.transform, "PT.L"), knee = Deep(inst.transform, "LowerLeg.L");
+        Transform foot = Deep(inst.transform, "Foot.L"), toe = Deep(inst.transform, "Foot.L_end");
+        Vector3 d = Vector3.zero;
+        if (pt != null && knee != null) d = pt.position - knee.position;
+        d.y = 0f;
+        if (d.sqrMagnitude < 1e-8f && foot != null && toe != null) { d = toe.position - foot.position; d.y = 0f; }
+        if (d.sqrMagnitude > 1e-8f)
+        {
+            float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            inst.transform.localRotation = Quaternion.Euler(0f, -ang, 0f) * inst.transform.localRotation;
+        }
+        Bounds b = RBounds(inst);
+        if (b.size.y > 0.001f) inst.transform.localScale = inst.transform.localScale * (height / b.size.y);
+        b = RBounds(inst);
+        inst.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        Animation a = inst.GetComponent<Animation>();
+        if (a == null) a = inst.GetComponentInChildren<Animation>();
+        if (a != null)
+        {
+            a.playAutomatically = true;
+            AnimationClip idle = a.GetClip("Idle");
+            if (idle != null) a.clip = idle;
+            a.cullingType = AnimationCullingType.BasedOnRenderers;
+        }
+        else Log("Animasyon bileseni yok: " + name);
+        foreach (SkinnedMeshRenderer r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            r.quality = SkinQuality.Bone2;
+            r.updateWhenOffscreen = false;
+            r.shadowCastingMode = ShadowCastingMode.On;
+        }
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/People/" + name + ".prefab");
+        UnityEngine.Object.DestroyImmediate(root);
+        return true;
+    }
+
     // ---------------------------------------------------------------- sahne
     static void MakeScene()
     {
@@ -348,8 +506,8 @@ public static class KirvanaBuild
     static void Settings()
     {
         PlayerSettings.companyName = "Ceyo";
-        PlayerSettings.productName = "Kirvana City";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.kirvanacity");
+        PlayerSettings.productName = "Ceyo City";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
         PlayerSettings.bundleVersion = "1.0";
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -364,6 +522,7 @@ public static class KirvanaBuild
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.SetMobileMTRendering(BuildTargetGroup.Android, true);
+        PlayerSettings.gpuSkinning = true;
         PlayerSettings.Android.startInFullscreen = true;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.07f, 0.07f, 0.1f);
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/icon.png");
