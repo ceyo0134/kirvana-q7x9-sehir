@@ -256,6 +256,7 @@ public static class KirvanaBuild
         Array.Sort(files);
         foreach (string f in files)
         {
+            if (f.EndsWith(".lod.bytes")) continue;
             try { ImportCar(f.Replace('\\', '/')); }
             catch (Exception e) { Debug.LogError("[KIRVANA] Arac aktarilamadi " + f + ": " + e); }
         }
@@ -442,7 +443,7 @@ public static class KirvanaBuild
                 LODGroup grp = root.AddComponent<LODGroup>();
                 grp.SetLODs(new[]
                 {
-                    new LOD(0.16f, lod0.ToArray()),
+                    new LOD(0.11f, lod0.ToArray()),
                     new LOD(0.012f, new Renderer[] { lr })
                 });
                 grp.RecalculateBounds();
@@ -531,6 +532,35 @@ public static class KirvanaBuild
             lodMat.EnableKeyword("_METALLICGLOSSMAP");
             lodMat.SetFloat("_GlossMapScale", 1f);
         }
+        string lodFile = CarDir + "/" + key + ".lod.bytes";
+        List<Vector3> P = new List<Vector3>(), Nn = new List<Vector3>();
+        List<int> cntL = new List<int>(), matL = new List<int>();
+        List<int> T = new List<int>();
+        bool fromFile = false;
+        if (File.Exists(lodFile))
+        {
+            // tools/make_lods.py: malzeme grubu basina quadric sadelestirme (kenarlar ve camlar korunur)
+            using (BinaryReader lr = new BinaryReader(new MemoryStream(File.ReadAllBytes(lodFile))))
+            {
+                if (new string(lr.ReadChars(4)) == "KLD1")
+                {
+                    int nv = lr.ReadInt32();
+                    for (int k = 0; k < nv; k++) P.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle()));
+                    for (int k = 0; k < nv; k++) { lr.ReadSingle(); lr.ReadSingle(); lr.ReadSingle(); Nn.Add(Vector3.zero); cntL.Add(1); }
+                    for (int k = 0; k < nv; k++) matL.Add(Mathf.Clamp(lr.ReadInt32(), 0, n - 1));
+                    int ni = lr.ReadInt32();
+                    for (int k = 0; k < ni; k++) T.Add(lr.ReadInt32());
+                    fromFile = true;
+                }
+            }
+        }
+        if (!fromFile) BuildClusters(parts, P, Nn, cntL, matL, T);
+        if (T.Count == 0) return null;
+        return FinishLod1(key, mats, texName, P, Nn, cntL, matL, T, fromFile, out triCount);
+    }
+
+    static void BuildClusters(List<CarPart> parts, List<Vector3> P, List<Vector3> Nn, List<int> cntL, List<int> matL, List<int> T)
+    {
         Bounds bb = new Bounds();
         bool first = true;
         foreach (CarPart cp in parts)
@@ -542,9 +572,6 @@ public static class KirvanaBuild
                 }
         float cell = Mathf.Max(bb.size.x, bb.size.z) / 34f;
         Dictionary<long, int> map = new Dictionary<long, int>();
-        List<Vector3> P = new List<Vector3>(), Nn = new List<Vector3>();
-        List<int> cntL = new List<int>(), matL = new List<int>();
-        List<int> T = new List<int>();
         HashSet<long> triSeen = new HashSet<long>();
         foreach (CarPart cp in parts)
             foreach (CarSub sb in cp.subs)
@@ -575,7 +602,11 @@ public static class KirvanaBuild
                     T.Add(a); T.Add(b); T.Add(c);
                 }
             }
-        if (T.Count == 0) return null;
+    }
+
+    static Mesh FinishLod1(string key, Material[] mats, string[] texName, List<Vector3> P, List<Vector3> Nn, List<int> cntL, List<int> matL, List<int> T, bool fromFile, out int triCount)
+    {
+        int n = mats.Length;
         // palet: malzeme basina bir renk (dokuluysa ortalama renk)
         int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(n)));
         Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, false);
@@ -625,6 +656,7 @@ public static class KirvanaBuild
         mesh.normals = outN;
         mesh.uv = outU;
         mesh.SetTriangles(T, 0, false);
+        if (fromFile) mesh.RecalculateNormals();
         mesh.RecalculateBounds();
         MeshUtility.Optimize(mesh);
         triCount = T.Count / 3;
