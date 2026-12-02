@@ -312,16 +312,23 @@ namespace Kirvana
             if (bodyParts == null || bodyParts.Length == 0 || dt <= 0f) return;
             if (!isPlayer && Game.I != null && Game.I.cam != null && (Game.I.cam.transform.position - transform.position).sqrMagnitude > 70f * 70f) return;
             // hedef acilar (derece): ileri ivme -> burun kalkar; fren/geri ivme -> burun egilir; viraj -> dis tarafa yatar
-            float tp = Mathf.Clamp(-accLocal.z * 0.55f, -4.5f, 5.5f);
-            float tr = Mathf.Clamp(accLocal.x * 0.5f, -5f, 5f);
+            // gercek arabalardaki gibi birkac derece: ~0.35 derece / (m/s^2)
+            float tp = Mathf.Clamp(-accLocal.z * 0.35f, -3f, 3.5f);
+            float tr = Mathf.Clamp(accLocal.x * 0.3f, -3.5f, 3.5f);
             if (exploded) { tp = 0f; tr = 0f; }
-            const float w = 10f, z = 0.38f;     // yay: hafif salinimli (durunca bir kez sallanir)
-            pitchV += ((tp - pitch) * w * w - 2f * z * w * pitchV) * dt;
-            rollV += ((tr - roll) * w * w - 2f * z * w * rollV) * dt;
-            pitch += pitchV * dt;
-            roll += rollV * dt;
-            pitch = Mathf.Clamp(pitch, -7f, 7f);
-            roll = Mathf.Clamp(roll, -7f, 7f);
+            const float w = 10f, z = 0.4f;     // yay: hafif salinimli (durunca bir kez sallanir)
+            // kararli olmasi icin kucuk adimlarla (dusuk FPS'te de patlamaz)
+            int n = Mathf.Clamp(Mathf.CeilToInt(dt / 0.008f), 1, 30);
+            float h = Mathf.Min(dt, 0.25f) / n;
+            for (int k2 = 0; k2 < n; k2++)
+            {
+                pitchV += ((tp - pitch) * w * w - 2f * z * w * pitchV) * h;
+                rollV += ((tr - roll) * w * w - 2f * z * w * rollV) * h;
+                pitch += pitchV * h;
+                roll += rollV * h;
+            }
+            pitch = Mathf.Clamp(pitch, -4.5f, 4.5f);
+            roll = Mathf.Clamp(roll, -4.5f, 4.5f);
             Quaternion r = Quaternion.Euler(pitch, 0f, roll);
             for (int i = 0; i < bodyParts.Length; i++)
             {
