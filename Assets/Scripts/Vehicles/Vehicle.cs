@@ -303,8 +303,9 @@ namespace Kirvana
             lastVel = vel;
             groundedCount = g;
             Vector3 al = transform.InverseTransformDirection(acc);
-            if (g == 0 || al.sqrMagnitude > 900f) al = Vector3.zero;   // havada / carpismada ani sicrama yok
-            accLocal = Vector3.Lerp(accLocal, al, 0.25f);
+            al.y = 0f;                                                  // yay titresimi (dikey) hesaba katilmaz
+            if (g == 0 || al.sqrMagnitude > 1600f) al = Vector3.zero;  // havada / carpismada ani sicrama yok
+            accLocal = Vector3.Lerp(accLocal, al, 0.15f);
         }
 
         void BodyMotion(float dt)
