@@ -546,7 +546,7 @@ public static class KirvanaBuild
                 {
                     int nv = lr.ReadInt32();
                     for (int k = 0; k < nv; k++) P.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle()));
-                    for (int k = 0; k < nv; k++) { lr.ReadSingle(); lr.ReadSingle(); lr.ReadSingle(); Nn.Add(Vector3.zero); cntL.Add(1); }
+                    for (int k = 0; k < nv; k++) { Nn.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle())); cntL.Add(1); }
                     for (int k = 0; k < nv; k++) matL.Add(Mathf.Clamp(lr.ReadInt32(), 0, n - 1));
                     int ni = lr.ReadInt32();
                     for (int k = 0; k < ni; k++) T.Add(lr.ReadInt32());
@@ -645,7 +645,12 @@ public static class KirvanaBuild
         for (int i = 0; i < P.Count; i++)
         {
             outP[i] = P[i] / Mathf.Max(1, cntL[i]);
-            outN[i] = Nn[i].sqrMagnitude > 1e-8f ? Nn[i].normalized : Vector3.up;
+            // bozuk (sifir/NaN) normal shader'da NaN/sonsuz parlaklik uretir -> bloom ekrani beyaza boyar
+            Vector3 nn = Nn[i];
+            bool bad = float.IsNaN(nn.x) || float.IsNaN(nn.y) || float.IsNaN(nn.z) || nn.sqrMagnitude < 1e-8f;
+            outN[i] = bad ? Vector3.up : nn.normalized;
+            Vector3 pp = outP[i];
+            if (float.IsNaN(pp.x) || float.IsNaN(pp.y) || float.IsNaN(pp.z)) outP[i] = Vector3.zero;
             int mi = matL[i];
             outU[i] = new Vector2((mi % side + 0.5f) / side, (mi / side + 0.5f) / side);
         }
@@ -656,7 +661,8 @@ public static class KirvanaBuild
         mesh.normals = outN;
         mesh.uv = outU;
         mesh.SetTriangles(T, 0, false);
-        if (fromFile) mesh.RecalculateNormals();
+        // dosyadan gelen normaller make_lods.py'de iki yuzlu parcalar ayrilarak hesaplandi (RecalculateNormals
+        // ust uste binen on/arka yuzleri sifirlayip beyaz leke yapiyordu)
         mesh.RecalculateBounds();
         MeshUtility.Optimize(mesh);
         triCount = T.Count / 3;
@@ -722,6 +728,8 @@ public static class KirvanaBuild
         b.softKnee.Override(0.55f);
         b.diffusion.Override(7.5f);
         b.fastMode.Override(true);
+        // asiri parlak tek piksel (bozuk normal, gunes yansimasi) tum ekrani beyaz lekeyle kaplamasin
+        b.clamp.Override(4f);   // gama biriminde: dogrusal ~21
         ColorGrading cg = prof.AddSettings<ColorGrading>();
         cg.enabled.Override(true);
         cg.gradingMode.Override(GradingMode.HighDefinitionRange);

@@ -128,6 +128,68 @@ def simplify_groups(P, M, I, target, keep_border, keep_mats=()):
         base += len(V)
     return np.vstack(outV), np.concatenate(outM), np.vstack(outF).astype(np.uint32).ravel()
 
+def split_normals(P, M, I, crease_deg=60.0):
+    """Kaynakta (weld) ust uste binen on/arka yuzler ayni koseyi paylasiyor; duz toplamada normal sifirlanip
+    shader'da NaN/sonsuz parlaklik (ekranda beyaz leke) yapiyordu. Her koseyi, yuz normali kume yonune
+    crease_deg'den yakin olan yuzlere gore boler: iki yuzlu parcalar ve keskin kenarlar ayri normal alir."""
+    import math
+    T = np.asarray(I, np.int64).reshape(-1, 3)
+    fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]).astype(np.float64)
+    ar = np.linalg.norm(fn, axis=1)
+    ok = ar > 1e-12
+    T, fn, ar = T[ok], fn[ok], ar[ok]
+    fu = (fn / ar[:, None]).tolist()
+    fnl = fn.tolist()
+    ct = math.cos(math.radians(crease_deg))
+    corners = T.ravel()
+    order = np.argsort(corners, kind='stable')
+    bnd = np.searchsorted(corners[order], np.arange(len(P) + 1)).tolist()
+    order = order.tolist()
+    src, newN = [], []
+    cidx = np.empty(len(corners), np.int64)
+    for v in range(len(P)):
+        a, b = bnd[v], bnd[v + 1]
+        if a == b: continue
+        cl = []
+        for c in order[a:b]:
+            f = c // 3
+            ux, uy, uz = fu[f]
+            hit = None
+            for k in cl:
+                if k[3] * ux + k[4] * uy + k[5] * uz > ct: hit = k; break
+            if hit is None:
+                hit = [0.0, 0.0, 0.0, ux, uy, uz, len(src)]
+                cl.append(hit); src.append(v)
+            w = fnl[f]
+            hit[0] += w[0]; hit[1] += w[1]; hit[2] += w[2]
+            cidx[c] = hit[6]
+        for k in cl:
+            l = math.sqrt(k[0] * k[0] + k[1] * k[1] + k[2] * k[2])
+            newN.append((k[0] / l, k[1] / l, k[2] / l) if l > 1e-12 else (k[3], k[4], k[5]))
+    src = np.array(src, np.int64)
+    return P[src].astype(np.float32), np.array(newN, np.float32), np.asarray(M)[src].astype(np.int32), cidx.astype(np.uint32)
+
+def write_kld(out, sP, sN, mi, sI):
+    with open(out, 'wb') as fo:
+        fo.write(b'KLD1'); fo.write(struct.pack('<i', len(sP)))
+        fo.write(sP.astype('<f4').tobytes()); fo.write(sN.astype('<f4').tobytes()); fo.write(mi.astype('<i4').tobytes())
+        fo.write(struct.pack('<i', len(sI))); fo.write(sI.astype('<i4').tobytes())
+
+def read_kld(path):
+    b = open(path, 'rb').read(); assert b[:4] == b'KLD1'
+    nv = struct.unpack_from('<i', b, 4)[0]; o = 8
+    P = np.frombuffer(b, '<f4', nv * 3, o).reshape(-1, 3).copy(); o += nv * 24
+    M = np.frombuffer(b, '<i4', nv, o).copy(); o += nv * 4
+    ni = struct.unpack_from('<i', b, o)[0]; o += 4
+    return P, M, np.frombuffer(b, '<i4', ni, o).copy()
+
+def fix_normals(cardir):
+    for f in sorted(glob.glob(os.path.join(cardir, '*.lod.bytes'))):
+        P, M, I = read_kld(f)
+        sP, sN, mi, sI = split_normals(P, M, I)
+        write_kld(f, sP, sN, mi, sI)
+        print('%-28s v %6d -> %6d  ucgen %6d' % (os.path.basename(f), len(P), len(sP), len(sI) // 3))
+
 def main(cardir, target=6500):
     for f in sorted(glob.glob(os.path.join(cardir, '*.bytes'))):
         if f.endswith('.lod.bytes'): continue
@@ -138,13 +200,10 @@ def main(cardir, target=6500):
         cols = read_mats(f)
         glass = [i for i, (c, t) in enumerate(cols) if c[3] < 0.95]
         sP, mi, sI = simplify_groups(P, M, I, target, True, glass)
-        sN = np.zeros_like(sP)
-        out = os.path.join(cardir, key + '.lod.bytes')
-        with open(out, 'wb') as fo:
-            fo.write(b'KLD1'); fo.write(struct.pack('<i', len(sP)))
-            fo.write(sP.astype('<f4').tobytes()); fo.write(sN.astype('<f4').tobytes()); fo.write(mi.astype('<i4').tobytes())
-            fo.write(struct.pack('<i', len(sI))); fo.write(sI.astype('<i4').tobytes())
+        sP, sN, mi, sI = split_normals(sP, mi, sI)
+        write_kld(os.path.join(cardir, key + '.lod.bytes'), sP, sN, mi, sI)
         print('%-22s %6d -> %5d ucgen' % (key, tris, len(sI) // 3))
 
 if __name__ == '__main__':
+    if len(sys.argv) > 2 and sys.argv[2] == 'normal': fix_normals(sys.argv[1]); sys.exit()
     main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6500)
