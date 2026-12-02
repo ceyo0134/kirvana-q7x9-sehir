@@ -384,6 +384,19 @@ namespace Kirvana
                     yield return W(0.6f);
                     yield return Shot("18_galeri_lod_" + gi);
                 }
+                foreach (Vehicle v in gal) { LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(0); }
+                for (int bi = 0; bi < defs.Count; bi++)
+                {
+                    if (defs[bi].model != "bavaro_m") continue;
+                    Vector3 bc = gal[bi].transform.position;
+                    Vector3[] offs = { new Vector3(-6f, 1.6f, -6f), new Vector3(6.5f, 1.4f, 5f), new Vector3(0.5f, 1.5f, -7.5f), new Vector3(-7.5f, 1.2f, 0.5f), new Vector3(0f, 7f, 0.1f) };
+                    for (int k = 0; k < offs.Length; k++)
+                    {
+                        Cam(bc + offs[k], bc + Vector3.up * 0.6f);
+                        yield return W(0.5f);
+                        yield return Shot("19_bavaro_" + k);
+                    }
+                }
                 foreach (Vehicle v in gal) if (v != null) Destroy(v.gameObject);
                 g.rig.manual = false;
             }
