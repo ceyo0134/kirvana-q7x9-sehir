@@ -350,6 +350,7 @@ public static class KirvanaBuild
             }
         }
         TuneCarMats(mats, area);
+        FixBavaro(key, mats);
 
         // --- palet sinifi: 0 opak duz, 1 saydam duz, -1 kendi malzemesi (dokulu / isikli)
         int n = mats.Length;
@@ -676,6 +677,27 @@ public static class KirvanaBuild
     /// Arac malzemeleri: en genis opak yuzey = boya (cila gibi parlak), cam/krom parlak, lastik mat.
     /// GTA/Sketchfab modellerinde puruzluluk dokulari kayboldugu icin hepsi 0.4 duz gorunuyordu.
     /// </summary>
+    // Bavaro M-Spor: dis kaplama (malzeme 2) kaynakta ayna gibi (metal .9, parlaklik .93) ve karbon izgara dokusu
+    // govdeye kaplanmis -> gokyuzunu yansitip lekeli/mavi boyali gorunuyordu. Gercek boya + mat ic mekan veriyoruz.
+    static void FixBavaro(string key, Material[] mats)
+    {
+        if (key != "bavaro_m" || mats.Length < 3) return;
+        Material body = mats[2];
+        body.mainTexture = null;
+        body.color = new Color(0.03f, 0.10f, 0.42f, 1f).gamma;
+        body.SetFloat("_Metallic", 0.3f);
+        body.SetFloat("_Glossiness", 0.82f);
+        EditorUtility.SetDirty(body);
+        Material inner = mats[0];
+        inner.SetFloat("_Metallic", 0.05f);
+        inner.SetFloat("_Glossiness", 0.3f);
+        EditorUtility.SetDirty(inner);
+        Material under = mats[1];
+        under.SetFloat("_Metallic", 0.2f);
+        under.SetFloat("_Glossiness", 0.5f);
+        EditorUtility.SetDirty(under);
+    }
+
     static void TuneCarMats(Material[] mats, float[] area)
     {
         int paint = -1;
