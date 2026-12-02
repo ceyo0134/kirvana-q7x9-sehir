@@ -1187,18 +1187,20 @@ public static class KirvanaBuild
         if (found < 3) { Log("Eksik parca: " + name + " (" + found + ")"); UnityEngine.Object.DestroyImmediate(inst); return false; }
         GameObject root = new GameObject(name);
         inst.transform.SetParent(root.transform, false);
-        // yon: diz hedefi (PT) dizin onundedir
-        Transform pt = Deep(inst.transform, "PT.L"), knee = Deep(inst.transform, "LowerLeg.L");
-        Transform foot = Deep(inst.transform, "Foot.L"), toe = Deep(inst.transform, "Foot.L_end");
-        Vector3 d = Vector3.zero;
-        if (pt != null && knee != null) d = pt.position - knee.position;
-        d.y = 0f;
-        if (d.sqrMagnitude < 1e-8f && foot != null && toe != null) { d = toe.position - foot.position; d.y = 0f; }
-        if (d.sqrMagnitude > 1e-8f)
+        // yon: omuz ekseninden (sag omuz - sol omuz) hesaplanir. (Eski diz-hedefi (PT) yontemi karakteri ~50 derece
+        // yana ceviriyordu: karakter yan yan yuruyordu.)
+        Transform sl = Deep(inst.transform, "Shoulder.L") ?? Deep(inst.transform, "UpperArm.L");
+        Transform sr = Deep(inst.transform, "Shoulder.R") ?? Deep(inst.transform, "UpperArm.R");
+        Vector3 fwd = Vector3.zero;
+        if (sl != null && sr != null) fwd = Vector3.Cross(sr.position - sl.position, Vector3.up);
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude > 1e-10f)
         {
-            float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            float ang = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             inst.transform.localRotation = Quaternion.Euler(0f, -ang, 0f) * inst.transform.localRotation;
+            Log(name + " yon duzeltmesi: " + ang.ToString("0.0") + " derece");
         }
+        else Log("UYARI: " + name + " omuz kemikleri bulunamadi, yon duzeltilmedi");
         // Olcu: SkinnedMeshRenderer.bounds kok kemigin 100x olcegini icerdigi icin yaniltici (karakter 100 kat kuculuyordu).
         // Dinlenme pozunda cizilen sekil = renderer.localToWorld * mesh koseleri; olcu buradan alinir.
         foreach (Transform t in inst.GetComponentsInChildren<Transform>(true))

@@ -10,6 +10,7 @@ namespace Kirvana
         public static float steer;
         public static bool gas, brake, handbrake, horn, sprint, nitro, fire;
         public static bool enterTap, jumpTap, punchTap, menuTap, mapTap;
+        public static bool forceWalk;   // test turu
 
         float S, W, H;
         int joyFinger = -1, lookFinger = -1;
@@ -243,6 +244,7 @@ namespace Kirvana
             bool ku = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow), kd = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
             Vector2 km = new Vector2((kr ? 1 : 0) - (kl ? 1 : 0), (ku ? 1 : 0) - (kd ? 1 : 0));
             move = km.sqrMagnitude > 0 ? km : jm;
+            if (forceWalk) move = new Vector2(0f, 1f);
             steer = (right || kr ? 1f : 0f) - (left || kl ? 1f : 0f);
             if (playing)
             {

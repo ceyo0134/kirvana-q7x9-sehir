@@ -140,6 +140,36 @@ namespace Kirvana
             yield return W(0.5f);
             yield return Shot("02_oyuncu_on");
 
+            // yururken yon kontrolu
+            Hud.forceWalk = true;
+            yield return W(1.6f);
+            Transform bsl = null, bsr = null;
+            foreach (Transform t in pt.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Shoulder.L") bsl = t;
+                if (t.name == "Shoulder.R") bsr = t;
+            }
+            if (bsl != null && bsr != null)
+            {
+                Vector3 bf = Vector3.Cross(bsr.position - bsl.position, Vector3.up);
+                bf.y = 0f;
+                L("yon: govde ile hareket arasi aci = " + Vector3.SignedAngle(Util.Flat(pt.forward), bf, Vector3.up).ToString("0.0") + " derece (0 olmali)");
+            }
+            Cam(pt.position + pt.right * 4f + Vector3.up * 1.3f, pt.position + Vector3.up * 1f);
+            yield return W(0.15f);
+            yield return Shot("02b_yuru_yan");
+            Cam(pt.position + Vector3.up * 6f - pt.forward * 0.01f, pt.position);
+            yield return W(0.15f);
+            yield return Shot("02c_yuru_ust");
+            Hud.forceWalk = false;
+            g.rig.manual = false;
+            g.rig.SnapBehind();
+            Hud.forceWalk = true;
+            yield return W(1.2f);
+            yield return Shot("02d_yuru_arka");
+            Hud.forceWalk = false;
+            yield return W(0.3f);
+
             Pedestrian near = null;
             float best = 1e9f;
             foreach (Pedestrian p in Pedestrian.All)
