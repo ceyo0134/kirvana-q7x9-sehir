@@ -59,6 +59,9 @@ namespace Kirvana
         float cruise, stuckT, reverseT, obsT, obstacle = 999f, honkT;
         public bool lost;
         public float lostT;
+        int sigI, sigJ, sigDir;
+        Vector3 sigStop;
+        bool sigActive;
 
         public void Begin(int ti, int tj, int dir, int lane)
         {
@@ -88,6 +91,7 @@ namespace Kirvana
             float off = City.LaneOff(lane);
             Vector3 node = City.Node(ti, tj);
             Vector3 stop = node - f * (City.ROAD_HALF + 2.5f) + r * off;
+            sigI = ti; sigJ = tj; sigDir = dir; sigStop = stop; sigActive = true;
             // seride oturt
             Vector3 start = from;
             if (Mathf.Abs(f.x) > 0.5f) start.z = stop.z; else start.x = stop.x;
@@ -167,6 +171,20 @@ namespace Kirvana
             float target = cruise;
             for (int k = idx; k < path.Count && k < idx + 3; k++)
                 if (slow[k] && Util.FlatDist(pos, path[k]) < 16f) { target = Mathf.Min(target, 6.5f); break; }
+            // trafik isigi
+            if (sigActive)
+            {
+                Vector3 sf = City.Dir(sigDir);
+                float toStop = Vector3.Dot(sigStop - pos, sf);
+                if (toStop < -1.5f) sigActive = false;
+                else if (toStop < 40f)
+                {
+                    int st = Signals.State(sigI, sigJ, sigDir);
+                    float need = 1.1f + v.length * 0.5f;
+                    if (st == 2 || (st == 1 && toStop > need + 5f))
+                        target = Mathf.Min(target, Mathf.Max(0f, (toStop - need) * 0.6f));
+                }
+            }
             obsT -= dt;
             if (obsT <= 0f)
             {

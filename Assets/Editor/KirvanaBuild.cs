@@ -20,13 +20,16 @@ public static class KirvanaBuild
     const string ResCars = "Assets/Resources/Cars";
     const string ResMat = "Assets/Resources/Mat";
     const string ScenePath = "Assets/Scenes/Main.unity";
+    const string PropDir = "Assets/PropData";
+    const string ResProps = "Assets/Resources/Props";
+    const string ResPropMat = "Assets/Resources/PropMat";
 
     [MenuItem("Kirvana/Hazirla")]
     public static void Prepare()
     {
         Log("Hazirlik basladi");
         EditorSettings.serializationMode = SerializationMode.ForceBinary;
-        foreach (string d in new[] { "Assets/Generated", GenMesh, GenMat, "Assets/Resources", ResCars, ResMat, "Assets/Resources/People", "Assets/Scenes" })
+        foreach (string d in new[] { "Assets/Generated", GenMesh, GenMat, "Assets/Resources", ResCars, ResMat, "Assets/Resources/People", ResProps, ResPropMat, "Assets/Scenes" })
             if (!AssetDatabase.IsValidFolder(d))
             {
                 string parent = Path.GetDirectoryName(d).Replace('\\', '/');
@@ -36,6 +39,7 @@ public static class KirvanaBuild
         Textures();
         Templates();
         Cars();
+        Props();
         People();
         MakeScene();
         Settings();
@@ -130,7 +134,7 @@ public static class KirvanaBuild
     // ---------------------------------------------------------------- dokular
     static void Textures()
     {
-        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { CarDir, "Assets/Resources/Tex", "Assets/Icon" }))
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { CarDir, "Assets/Resources/Tex", "Assets/Icon", PropDir }))
         {
             string p = AssetDatabase.GUIDToAssetPath(guid);
             TextureImporter ti = AssetImporter.GetAtPath(p) as TextureImporter;
@@ -138,7 +142,8 @@ public static class KirvanaBuild
             bool city = p.Contains("/Resources/Tex/");
             bool icon = p.Contains("/Icon/");
             bool changed = false;
-            int max = icon ? 512 : (city ? 1024 : 512);
+            bool prop = p.Contains("/PropData/");
+            int max = icon ? 512 : (city ? 1024 : (prop ? 256 : 512));
             if (ti.maxTextureSize != max) { ti.maxTextureSize = max; changed = true; }
             if (!ti.mipmapEnabled && !icon) { ti.mipmapEnabled = true; changed = true; }
             TextureWrapMode wm = city ? TextureWrapMode.Repeat : TextureWrapMode.Repeat;
@@ -352,6 +357,131 @@ public static class KirvanaBuild
     }
 
 
+    // ---------------------------------------------------------------- sehir modelleri (Kenney / KayKit, CC0)
+    static void Props()
+    {
+        Dictionary<string, Material> cache = new Dictionary<string, Material>();
+        string[] files = Directory.GetFiles(PropDir, "*.bytes");
+        Array.Sort(files);
+        int n = 0;
+        foreach (string f in files)
+        {
+            try { ImportProp(f.Replace('\\', '/'), cache); n++; }
+            catch (Exception e) { Debug.LogError("[KIRVANA] Model aktarilamadi " + f + ": " + e); }
+        }
+        int nv = 0;
+        foreach (string png in Directory.GetFiles(PropDir, "var_*.png"))
+        {
+            string nm = Path.GetFileNameWithoutExtension(png);
+            string[] sp = nm.Split('_');
+            if (sp.Length < 3) continue;
+            Material bm;
+            if (!cache.TryGetValue(sp[1], out bm)) continue;
+            Material v = new Material(bm);
+            v.name = "pm_" + sp[1] + "_v" + sp[2];
+            v.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(png.Replace('\\', '/'));
+            Save(v, ResPropMat + "/" + v.name + ".mat");
+            nv++;
+        }
+        Log(n + " sehir modeli, " + cache.Count + " ortak malzeme, " + nv + " renk cesidi");
+    }
+
+    static string Md5(string path)
+    {
+        using (System.Security.Cryptography.MD5 md = System.Security.Cryptography.MD5.Create())
+        {
+            byte[] h = md.ComputeHash(File.ReadAllBytes(path));
+            return BitConverter.ToString(h).Replace("-", "").ToLowerInvariant().Substring(0, 8);
+        }
+    }
+
+    static void ImportProp(string path, Dictionary<string, Material> cache)
+    {
+        string key = Path.GetFileNameWithoutExtension(path);
+        using (BinaryReader br = new BinaryReader(new MemoryStream(File.ReadAllBytes(path))))
+        {
+            string magic = new string(br.ReadChars(4));
+            if (magic != "KCR2") throw new Exception("bicim hatali: " + magic);
+            int nm = br.ReadInt32();
+            Material[] mats = new Material[nm];
+            for (int i = 0; i < nm; i++)
+            {
+                string name = ReadStr(br);
+                Color col = new Color(br.ReadSingle(), br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                br.ReadSingle(); br.ReadSingle();
+                br.ReadSingle(); br.ReadSingle(); br.ReadSingle();
+                br.ReadInt32();
+                string tex = ReadStr(br);
+                string tp = PropDir + "/" + tex + ".png";
+                string ck;
+                if (!string.IsNullOrEmpty(tex) && File.Exists(tp)) ck = Md5(tp);
+                else ck = "c" + ColorUtility.ToHtmlStringRGB(col);
+                Material m;
+                if (!cache.TryGetValue(ck, out m))
+                {
+                    m = NewStd("pm_" + ck);
+                    SetMode(m, 0);
+                    Color g = ck.StartsWith("c") ? col.gamma : Color.white;
+                    g.a = 1f;
+                    m.color = g;
+                    m.SetFloat("_Metallic", 0f);
+                    m.SetFloat("_Glossiness", 0.12f);
+                    if (!ck.StartsWith("c")) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                    Save(m, ResPropMat + "/" + m.name + ".mat");
+                    cache[ck] = m;
+                }
+                mats[i] = m;
+            }
+            int np = br.ReadInt32();
+            List<Vector3> V = new List<Vector3>();
+            List<Vector3> N = new List<Vector3>();
+            List<Vector2> U = new List<Vector2>();
+            Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
+            for (int p = 0; p < np; p++)
+            {
+                ReadStr(br);
+                Vector3 pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                int ns = br.ReadInt32();
+                for (int s = 0; s < ns; s++)
+                {
+                    int mi = br.ReadInt32();
+                    int nv = br.ReadInt32();
+                    int b = V.Count;
+                    for (int k = 0; k < nv; k++) V.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()) + pivot);
+                    for (int k = 0; k < nv; k++) N.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
+                    for (int k = 0; k < nv; k++) U.Add(new Vector2(br.ReadSingle(), br.ReadSingle()));
+                    int ni = br.ReadInt32();
+                    Material m = mi >= 0 && mi < mats.Length ? mats[mi] : mats[0];
+                    List<int> l;
+                    if (!tris.TryGetValue(m, out l)) { l = new List<int>(); tris[m] = l; }
+                    for (int k = 0; k < ni; k++) l.Add(br.ReadInt32() + b);
+                }
+            }
+            Mesh mesh = new Mesh();
+            mesh.name = "prop_" + key;
+            mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(V);
+            mesh.SetNormals(N);
+            mesh.SetUVs(0, U);
+            List<Material> ml = new List<Material>(tris.Keys);
+            mesh.subMeshCount = ml.Count;
+            for (int s = 0; s < ml.Count; s++) mesh.SetTriangles(tris[ml[s]], s, false);
+            mesh.RecalculateBounds();
+            MeshUtility.Optimize(mesh);
+            string mp = GenMesh + "/prop_" + key + ".asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+            AssetDatabase.CreateAsset(mesh, mp);
+            GameObject root = new GameObject(key);
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = root.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = ml.ToArray();
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            PrefabUtility.SaveAsPrefabAsset(root, ResProps + "/" + key + ".prefab");
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     // ---------------------------------------------------------------- insanlar (Quaternius, CC0)
     static readonly string[] Clips = { "Idle", "Walk", "Run", "Punch_Right", "Gun_Shoot", "Idle_Gun", "Run_Shoot", "Death", "HitRecieve", "Wave", "Idle_Neutral", "Kick_Right" };
 
@@ -427,7 +557,47 @@ public static class KirvanaBuild
             mi.clipAnimations = list.ToArray();
             mi.SaveAndReimport();
         }
+        CleanClips(path);
         return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+    }
+
+    static readonly Dictionary<string, AnimationClip[]> cleanClips = new Dictionary<string, AnimationClip[]>();
+
+    /// <summary>
+    /// Quaternius FBX kliplerinde iskelet kokune (CharacterArmature) 100x olcek + -90 derece egriler var;
+    /// Unity birim donusumuyle carpisip karakteri dev boyuta sisiriyordu (kamera icinde kalip gorunmuyordu).
+    /// Kok egrilerini atip yalnizca kemik egrilerini iceren temiz kopyalar olusturur.
+    /// </summary>
+    static void CleanClips(string fbx)
+    {
+        string model = Path.GetFileNameWithoutExtension(fbx);
+        string dir = "Assets/Generated/Anim_" + model;
+        if (!AssetDatabase.IsValidFolder(dir)) AssetDatabase.CreateFolder("Assets/Generated", "Anim_" + model);
+        List<AnimationClip> outl = new List<AnimationClip>();
+        foreach (UnityEngine.Object o in AssetDatabase.LoadAllAssetsAtPath(fbx))
+        {
+            AnimationClip c = o as AnimationClip;
+            if (c == null || c.name.StartsWith("__preview__")) continue;
+            if (Array.IndexOf(Clips, c.name) < 0) continue;
+            AnimationClip n = new AnimationClip();
+            n.legacy = true;
+            n.frameRate = c.frameRate;
+            n.wrapMode = c.wrapMode;
+            int kept = 0, dropped = 0;
+            foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(c))
+            {
+                if (b.path == "CharacterArmature" || b.path == "") { dropped++; continue; }
+                AnimationUtility.SetEditorCurve(n, b, AnimationUtility.GetEditorCurve(c, b));
+                kept++;
+            }
+            n.EnsureQuaternionContinuity();
+            string p = dir + "/" + c.name + ".anim";
+            if (AssetDatabase.LoadAssetAtPath<AnimationClip>(p) != null) AssetDatabase.DeleteAsset(p);
+            AssetDatabase.CreateAsset(n, p);
+            outl.Add(n);
+            if (c.name == "Idle") Log(model + " Idle: " + kept + " egri tutuldu, " + dropped + " kok egrisi atildi");
+        }
+        cleanClips[fbx] = outl.ToArray();
     }
 
     static Transform Deep(Transform t, string name)
@@ -492,6 +662,9 @@ public static class KirvanaBuild
         if (a != null)
         {
             a.playAutomatically = true;
+            AnimationClip[] cc;
+            if (cleanClips.TryGetValue(AssetDatabase.GetAssetPath(model), out cc) && cc.Length > 0)
+                AnimationUtility.SetAnimationClips(a, cc);
             AnimationClip idle = a.GetClip("Idle");
             if (idle != null) a.clip = idle;
             a.cullingType = AnimationCullingType.BasedOnRenderers;
@@ -520,7 +693,16 @@ public static class KirvanaBuild
         sun.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
         GameObject boot = new GameObject("Oyun");
         boot.AddComponent<Kirvana.Game>();
-        RenderSettings.skybox = AssetDatabase.GetBuiltinExtraResource<Material>("Default-Skybox.mat");
+        Material sky = new Material(Shader.Find("Skybox/Procedural"));
+        sky.name = "Gokyuzu";
+        sky.SetFloat("_SunSize", 0.035f);
+        sky.SetFloat("_SunSizeConvergence", 6f);
+        sky.SetFloat("_AtmosphereThickness", 0.85f);
+        sky.SetColor("_SkyTint", new Color(0.46f, 0.6f, 0.82f));
+        sky.SetColor("_GroundColor", new Color(0.62f, 0.68f, 0.74f));
+        sky.SetFloat("_Exposure", 1.2f);
+        Save(sky, "Assets/Generated/Gokyuzu.mat");
+        RenderSettings.skybox = AssetDatabase.LoadAssetAtPath<Material>("Assets/Generated/Gokyuzu.mat");
         RenderSettings.sun = l;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.fog = true;

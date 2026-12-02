@@ -27,6 +27,20 @@ namespace Kirvana
         Vector3 dynTarget;
         Transform dynFollow;
 
+        public class Npc
+        {
+            public string name;
+            public Color color;
+            public Transform root;
+            public Person body;
+            public Vector3 home;
+            public Quaternion homeRot;
+            public float waveCd;
+            public readonly List<GameObject> extras = new List<GameObject>();
+        }
+        public readonly List<Npc> npcs = new List<Npc>();
+        Npc talkNpc;
+
         public const int Count = 8;
         static readonly string[] Titles = { "Yeni Başlangıç", "Paket", "Borç Tahsilatı", "Hırsız", "Gece Yarışı", "Zırhlı Minibüs", "Pusu", "Son Hesap" };
         static readonly string[] Givers = { "B", "S", "K", "B", "S", "K", "D", "B" };
@@ -68,6 +82,116 @@ namespace Kirvana
             giverMarker = Prims.Part(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(2.6f, 1.6f, 2.6f), Mats.Fade(new Color(1f, 1f, 1f, 0.3f)));
             Prims.Part(PrimitiveType.Sphere, giverMarker.transform, new Vector3(0f, 1.4f, 0f), new Vector3(0.3f, 0.45f, 0.3f), Mats.Emit(new Color(1f, 0.85f, 0.3f), 1.6f));
             giverMarker.SetActive(false);
+            SpawnNpcs();
+        }
+
+        // ---------------------------------------------------------------- karakterler
+        void SpawnNpcs()
+        {
+            AddNpc("Baran", Garage, "erkek_3", null);
+            AddNpc("Selin", SelinPos, "kadin_4", null);
+            Npc k = AddNpc("Kemal Reis", KemalPos, "erkek_4", null);
+            AddNpc("Komiser Demir", DemirPos, "erkek_11", null);
+            // Kemal'in korumalari
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject gd = new GameObject("koruma");
+                gd.transform.SetParent(k.root, false);
+                gd.transform.localPosition = new Vector3(i == 0 ? -1.6f : 1.6f, 0f, -0.6f);
+                Person b = Person.CreateNamed(gd.transform, i == 0 ? "erkek_6" : "erkek_9", new System.Random(77 + i));
+                b.armed = true;
+                k.extras.Add(gd);
+            }
+        }
+
+        Npc AddNpc(string name, Vector3 giver, string model, string extra)
+        {
+            int bx = Mathf.Clamp(Mathf.RoundToInt(giver.x / City.PITCH + (City.N - 1) / 2f), 0, City.N - 1);
+            int bz = Mathf.Clamp(Mathf.RoundToInt(giver.z / City.PITCH + (City.N - 1) / 2f), 0, City.N - 1);
+            Vector3 c = new Vector3(City.BC(bx), 0f, City.BC(bz));
+            Vector3 toB = Util.Flat(c - giver);
+            toB = Mathf.Abs(toB.x) > Mathf.Abs(toB.z) ? new Vector3(Mathf.Sign(toB.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(toB.z));
+            Vector3 p = giver + toB * 1.5f;
+            p.y = City.CURB;
+            GameObject go = new GameObject("karakter_" + name);
+            go.transform.position = p;
+            go.transform.rotation = Quaternion.LookRotation(-toB);
+            CapsuleCollider cc = go.AddComponent<CapsuleCollider>();
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.height = 1.8f;
+            cc.radius = 0.3f;
+            Npc n = new Npc { name = name, color = ColorOf(name), root = go.transform, home = p, homeRot = go.transform.rotation };
+            n.body = Person.CreateNamed(go.transform, model, new System.Random(name.GetHashCode()));
+            npcs.Add(n);
+            return n;
+        }
+
+        Npc FindNpc(string who)
+        {
+            if (string.IsNullOrEmpty(who)) return null;
+            foreach (Npc n in npcs) if (who.StartsWith(n.name.Split(' ')[0])) return n;
+            return null;
+        }
+
+        Npc NearestNpc(float r)
+        {
+            Npc best = null;
+            float bd = r;
+            Vector3 pp = Game.I.PlayerPos;
+            foreach (Npc n in npcs)
+            {
+                if (n.root == null || !n.root.gameObject.activeSelf) continue;
+                float d = Util.FlatDist(n.root.position, pp);
+                if (d < bd) { bd = d; best = n; }
+            }
+            return best;
+        }
+
+        void UpdateNpcs()
+        {
+            Game g = Game.I;
+            Vector3 pp = g.PlayerPos;
+            string cur = progress < Count ? Givers[progress] : "";
+            foreach (Npc n in npcs)
+            {
+                if (n.root == null) continue;
+                bool show = !(n.name.StartsWith("Kemal") && progress >= 6);
+                if (n.root.gameObject.activeSelf != show) n.root.gameObject.SetActive(show);
+                if (!show) continue;
+                float d = Util.FlatDist(n.root.position, pp);
+                Quaternion want = n.homeRot;
+                if (d < 12f || (talking && n == talkNpc))
+                {
+                    Vector3 to = Util.Flat(pp - n.root.position);
+                    if (to.sqrMagnitude > 0.01f) want = Quaternion.LookRotation(to);
+                }
+                n.root.rotation = Quaternion.Slerp(n.root.rotation, want, Time.deltaTime * 4f);
+                n.waveCd -= Time.deltaTime;
+                bool giver = n.name.StartsWith(cur == "B" ? "Baran" : cur == "S" ? "Selin" : cur == "K" ? "Kemal" : cur == "D" ? "Komiser" : "#");
+                if (giver && !active && d < 16f && d > 4f && n.waveCd <= 0f && n.body != null)
+                {
+                    n.waveCd = 9f;
+                    n.body.Wave();
+                }
+            }
+        }
+
+        void CineCam(Vector3 look, Vector3 over, bool snap)
+        {
+            Game g = Game.I;
+            Vector3 d = Util.Flat(look - over);
+            if (d.sqrMagnitude < 0.01f) d = Vector3.forward;
+            d.Normalize();
+            Vector3 right = new Vector3(d.z, 0f, -d.x);
+            Vector3 pos = over - d * 1.35f + right * 0.6f + Vector3.up * 0.12f;
+            RaycastHit h;
+            if (Physics.Linecast(look, pos, out h, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && h.rigidbody == null && h.collider.GetComponent<CapsuleCollider>() == null)
+                pos = over - d * 1.35f - right * 0.6f + Vector3.up * 0.12f;
+            Transform ct = g.cam.transform;
+            float k = snap ? 1f : 1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f);
+            ct.position = Vector3.Lerp(ct.position, pos, k);
+            ct.rotation = Quaternion.Slerp(ct.rotation, Quaternion.LookRotation(look - ct.position), k);
+            g.cam.fieldOfView = Mathf.Lerp(g.cam.fieldOfView, 48f, k);
         }
 
         public bool Protected(Vehicle v) { return v != null && prot.Contains(v); }
@@ -76,6 +200,7 @@ namespace Kirvana
         {
             Game g = Game.I;
             if (g == null) return;
+            UpdateNpcs();
             giverVisible = !active && progress < Count && Time.time > cooldown;
             if (giverVisible)
             {
@@ -142,6 +267,17 @@ namespace Kirvana
             talking = true;
             if (g.inCar && g.car != null) { g.car.throttle = 0f; g.car.brake = 1f; g.car.nitroIn = false; }
             g.SetState(GameState.Cutscene);
+            talkNpc = NearestNpc(13f);
+            if (talkNpc != null)
+            {
+                g.rig.manual = true;
+                if (!g.inCar)
+                {
+                    Vector3 to = Util.Flat(talkNpc.root.position - g.player.transform.position);
+                    if (to.sqrMagnitude > 0.01f) g.player.transform.rotation = Quaternion.LookRotation(to);
+                }
+            }
+            bool first = true;
             foreach (string l in lines)
             {
                 int c = l.IndexOf(':');
@@ -149,11 +285,30 @@ namespace Kirvana
                 line = c > 0 ? l.Substring(c + 1).Trim() : l;
                 tapNext = false;
                 float t = 0f, dur = 2.4f + line.Length * 0.055f;
+                bool me = speaker.StartsWith("Ceyo");
+                if (talkNpc != null && first && talkNpc.body != null) talkNpc.body.Wave();
                 yield return null;
-                while (!tapNext && t < dur) { t += Time.unscaledDeltaTime; yield return null; }
+                while (!tapNext && t < dur)
+                {
+                    t += Time.unscaledDeltaTime;
+                    if (talkNpc != null)
+                    {
+                        Vector3 ph = g.PlayerPos + Vector3.up * (g.inCar ? 1.3f : 1.55f);
+                        Vector3 nh = talkNpc.root.position + Vector3.up * 1.55f;
+                        if (me) CineCam(ph, nh, first); else CineCam(nh, ph, first);
+                        first = false;
+                    }
+                    yield return null;
+                }
             }
             speaker = line = "";
             talking = false;
+            if (talkNpc != null)
+            {
+                g.rig.manual = false;
+                g.rig.SnapBehind();
+                talkNpc = null;
+            }
             if (g.state == GameState.Cutscene) g.SetState(GameState.Playing);
         }
 
@@ -255,7 +410,7 @@ namespace Kirvana
             return n;
         }
 
-        Pedestrian Npc(Vector3 p, float yaw)
+        Pedestrian Extra(Vector3 p, float yaw)
         {
             Pedestrian ped = Pedestrian.Spawn(Game.I.rnd, 0, 0, 0, 0f);
             ped.enabled = false;
@@ -319,6 +474,7 @@ namespace Kirvana
 
         void End(bool failed)
         {
+            if (talkNpc != null) { Game.I.rig.manual = false; Game.I.rig.SnapBehind(); talkNpc = null; }
             active = false;
             talking = false;
             speaker = line = "";
@@ -359,18 +515,18 @@ namespace Kirvana
             yield return Say(
                 "Baran: Ceyo! Sonunda geldin be. Kaç yıl oldu?",
                 "Ceyo: Uzun hikâye. İş lazım Baran, cebimde 500 lira var.",
-                "Baran: Bir herif Dominator'ını burada tamir ettirdi, parasını ödemeden kaçırdı.",
+                "Baran: Bir herif Kasırga'sını burada tamir ettirdi, parasını ödemeden kaçırdı.",
                 "Baran: Araba eski otoparkta duruyormuş. Git getir, payını veririm.");
             Vector3 lot = new Vector3(City.BC(2) + 8.5f, City.CURB, City.BC(4) + 14f);
             Vehicle dom = Car("g_dominator", lot, 180f);
-            failCheck = () => dom == null || dom.exploded ? "Dominator hurda oldu!" : null;
-            Obj("Eski otoparka git ve Dominator'a bin", lot, 3f);
+            failCheck = () => dom == null || dom.exploded ? "Kasırga hurda oldu!" : null;
+            Obj("Eski otoparka git ve Kasırga'ya bin", lot, 3f);
             yield return Until(() => InCar(dom));
             Wanted.I.Crime(1.05f, lot);
             yield return Say("Ceyo: Bekçi polisi aradı galiba. Toz olmalıyım!");
             Obj("Polisten kurtul (ya da tamirciye git)");
             yield return Until(() => Wanted.I.stars == 0);
-            Obj("Dominator'ı Baran'ın garajına getir", GarageDrop, 5f);
+            Obj("Kasırga'yı Baran'ın garajına getir", GarageDrop, 5f);
             yield return Until(() => InCar(dom) && Near(GarageDrop, 6f) && dom.Speed < 4f);
             yield return Say(
                 "Baran: İşte bu! Hâlâ eski Ceyo'sun.",
@@ -387,7 +543,7 @@ namespace Kirvana
                 "Ceyo: İçinde ne var?",
                 "Selin: Bilmemen ikimiz için de daha iyi.");
             Vector3 cp = new Vector3(City.R(City.N) + 10f, 0f, City.BC(2));
-            Pedestrian courier = Npc(cp, -90f);
+            Pedestrian courier = Extra(cp, -90f);
             Obj("Kuryeyle buluş", cp, 3f, 170f);
             yield return Until(() => Near(cp, 7f));
             yield return Say("Kurye: Geç kaldın! Polis telsizinde adın geçiyor. Al şunu ve kaybol!");
@@ -445,14 +601,14 @@ namespace Kirvana
         {
             Game g = Game.I;
             yield return Say(
-                "Baran: Ceyo! Garajdan müşterinin Carbonizzare'sini çaldılar!",
+                "Baran: Ceyo! Garajdan müşterinin Fiamma'sını çaldılar!",
                 "Baran: Takip cihazı çalışıyor, hâlâ yakında. Durdur o herifi!");
             Vehicle thief = LaneCar("g_carbonizzare", 70f, 140f);
             TrafficAI ta = thief.GetComponent<TrafficAI>(); if (ta != null) Destroy(ta);
             thief.gameObject.AddComponent<FleeAI>().Begin(0.66f);
             thief.health = 700f;
             failCheck = () => thief == null ? "Hırsız kayboldu!" : null;
-            Follow("Çalıntı Carbonizzare'yi durdur!", thief.transform);
+            Follow("Çalıntı Fiamma'yı durdur!", thief.transform);
             timed = true; timer = 160f;
             float st = 0f;
             yield return Until(() => Stopped(thief, ref st));
@@ -466,11 +622,11 @@ namespace Kirvana
             EjectDriver(thief);
             thief.engineOn = true;
             thief.health = Mathf.Max(thief.health, 450f);
-            failCheck = () => thief == null || thief.exploded ? "Carbonizzare hurda oldu!" : null;
-            Obj("Carbonizzare'ye bin");
+            failCheck = () => thief == null || thief.exploded ? "Fiamma hurda oldu!" : null;
+            Obj("Fiamma'ya bin");
             dynFollow = thief.transform;
             yield return Until(() => InCar(thief));
-            Obj("Carbonizzare'yi garaja geri getir", GarageDrop, 5f);
+            Obj("Fiamma'yı garaja geri getir", GarageDrop, 5f);
             yield return Until(() => InCar(thief) && Near(GarageDrop, 6f) && thief.Speed < 4f);
             yield return Say("Baran: Kardeşim sen var ya... Müşteri sana bayılacak.");
             Complete(8000, "Haritada S işaretine git: Selin");

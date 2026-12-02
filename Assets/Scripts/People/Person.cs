@@ -39,6 +39,25 @@ namespace Kirvana
             else if (kind == "cop") prefab = copPrefab;
             else if (peds.Count > 0) prefab = peds[r.Next(peds.Count)];
             if (prefab == null && peds.Count > 0) prefab = peds[0];
+            return Make(prefab, parent, r, kind);
+        }
+
+        /// <summary>Belirli bir modelle (ornegin hikaye karakterleri) insan olusturur.</summary>
+        public static Person CreateNamed(Transform parent, string prefabName, System.Random r)
+        {
+            Load();
+            GameObject prefab = null;
+            if (prefabName == "polis") prefab = copPrefab;
+            else if (prefabName == "oyuncu") prefab = playerPrefab;
+            else foreach (GameObject g in peds) if (g.name == prefabName) { prefab = g; break; }
+            if (prefab == null && peds.Count > 0) prefab = peds[r.Next(peds.Count)];
+            Person p = Make(prefab, parent, r, "npc");
+            p.transform.localScale = Vector3.one;
+            return p;
+        }
+
+        static Person Make(GameObject prefab, Transform parent, System.Random r, string kind)
+        {
             if (prefab == null)
             {
                 GameObject h = new GameObject("govde");

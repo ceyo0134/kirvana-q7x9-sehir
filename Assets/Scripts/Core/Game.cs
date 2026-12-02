@@ -91,6 +91,7 @@ namespace Kirvana
             armor = PlayerPrefs.GetFloat("zirh", 0f);
             ApplyQuality(PlayerPrefs.GetInt("kalite", 1));
             rig.SnapBehind();
+            Population.I.Warm();
             if (probe != null) probe.RenderProbe();
             if (Story.I.progress == 0) Message("Ceyo City'ye hoş geldin!\nHaritadaki B işaretine git: eski dostun Baran seni bekliyor.", 7f);
             else Message("Ceyo City'ye tekrar hoş geldin!", 3f);
@@ -257,6 +258,13 @@ namespace Kirvana
                 }
                 player.transform.position = car.transform.position;
             }
+            // GPS
+            Vector3? gt = null;
+            bool gmis = false;
+            if (Missions.I != null && Missions.I.hasTarget) { gt = Missions.I.target; gmis = true; }
+            else if (hasWaypoint) gt = waypoint;
+            Vector3 fw = inCar && car != null ? Util.Flat(car.transform.forward) : Util.Flat(player.transform.forward);
+            Gps.Tick(PlayerPos, fw.sqrMagnitude > 0.01f ? fw.normalized : Vector3.forward, inCar && car != null && car.Speed > 3f, gt, gmis);
             if (health < 100f && Time.time - lastHurt > 6f) health = Mathf.Min(100f, health + dt * 2f);
             saveT -= dt;
             if (saveT <= 0f) { saveT = 10f; PlayerPrefs.SetInt("para2", money); SaveGear(); }

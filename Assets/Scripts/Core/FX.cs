@@ -55,13 +55,13 @@ namespace Kirvana
             for (int i = 0; i < 6; i++)
             {
                 Vector3 o = new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(1f, 2.5f), Random.Range(-1.5f, 1.5f));
-                Make(PrimitiveType.Sphere, p + o, Vector3.one * Random.Range(1f, 2f), smoke, Random.Range(1.8f, 3f), 1.2f, Random.Range(2f, 4f));
+                Make(PrimitiveType.Sphere, p + o, Vector3.one * Random.Range(1f, 2f), Mats.Fade(new Color(0.18f, 0.18f, 0.19f, 0.45f)), Random.Range(1.8f, 3f), 1.2f, Random.Range(2f, 4f));
             }
         }
 
         public static void Smoke(Vector3 p)
         {
-            Make(PrimitiveType.Sphere, p, Vector3.one * 0.5f, Mats.Color(new Color(0.25f, 0.25f, 0.27f), 0f, 0f), 1.2f, 1.2f, 2f);
+            Make(PrimitiveType.Sphere, p + Random.insideUnitSphere * 0.2f, Vector3.one * 0.4f, Mats.Fade(new Color(0.32f, 0.32f, 0.34f, 0.32f)), 1.4f, 1.6f, 2.2f);
         }
     }
 }

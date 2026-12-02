@@ -8,10 +8,10 @@ GTA tarzı, telefonda oynanan açık dünya oyunu (Unity 2019.4, Android).
 Ceyo yıllar sonra şehre döner, cebinde 500 lira ve eski dostu Baran'ın garajı vardır.
 Selin, Kemal Reis ve Komiser Demir'le yolları kesişir; 8 bağlantılı görevle şehrin hâkimi olur:
 
-1. Yeni Başlangıç: borçlunun Dominator'ını otoparktan al, polisten kurtul
+1. Yeni Başlangıç: borçlunun Kasırga'sını otoparktan al, polisten kurtul
 2. Paket: kuryeyle buluş, 2 yıldızla kaç, paketi teslim et
 3. Borç Tahsilatı: ilk silah, Liman Çetesi'yle çatışma, para çantası
-4. Hırsız: çalıntı Carbonizzare'yi kovala, durdur, geri getir
+4. Hırsız: çalıntı Fiamma'yı kovala, durdur, geri getir
 5. Gece Yarışı: Tolga ve ekibiyle 10 kontrol noktalı sokak yarışı
 6. Zırhlı Minibüs: minibüsü bul, durdur, 3 yıldızla kaç, depoya teslim et
 7. Pusu: Komiser Demir'in uyarısı, 5 kişilik tuzaktan sağ çık

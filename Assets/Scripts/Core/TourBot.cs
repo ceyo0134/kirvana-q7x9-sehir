@@ -83,6 +83,17 @@ namespace Kirvana
                 if (sk != null) extra = " mesh=" + (sk.sharedMesh != null ? sk.sharedMesh.name + "/" + sk.sharedMesh.vertexCount : "null") + " kemik=" + (sk.bones != null ? sk.bones.Length : 0) + " root=" + (sk.rootBone != null ? sk.rootBone.name : "null");
                 L("   " + r.name + " en=" + r.enabled + " gor=" + r.isVisible + " bounds=" + r.bounds.center + "/" + r.bounds.size + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name + ":" + r.sharedMaterial.shader.name : "null") + extra);
             }
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == "CharacterArmature") L("   iskelet: yerel olcek=" + t.localScale + " dunya olcek=" + t.lossyScale + " rot=" + t.localEulerAngles);
+            foreach (SkinnedMeshRenderer sk in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                Mesh bm = new Mesh();
+                sk.BakeMesh(bm);
+                Bounds bb = bm.bounds;
+                L("   bake " + sk.name + ": merkez=" + sk.transform.TransformPoint(bb.center) + " boyut=" + bb.size + " sk.olcek=" + sk.transform.lossyScale);
+                Destroy(bm);
+                break;
+            }
             Animation an = root.GetComponentInChildren<Animation>();
             if (an != null)
             {
@@ -131,17 +142,26 @@ namespace Kirvana
             yield return W(1f);
             yield return Shot("05_hava_genis");
 
+            L("bina sayisi: " + g.city.buildingRects.Count + "  model var: " + City.HasProps + "  yaya: " + Pedestrian.All.Count + "  trafik: " + TrafficAI.All.Count);
             Vector3[] streets =
             {
-                new Vector3(City.R(3) + 9.5f, 1.7f, City.BC(2)), new Vector3(City.R(3), 1.7f, City.BC(5)),
-                new Vector3(City.BC(1), 1.7f, City.R(2) - 9.5f), new Vector3(City.BC(5), 1.7f, City.R(5) + 10f),
-                new Vector3(City.R(6) + 4f, 1.7f, City.R(1) - 20f)
+                new Vector3(City.R(3) + 9.5f, 1.7f, City.BC(2)),
+                new Vector3(City.R(1) + 2f, 1.7f, City.BC(3) - 25f),
+                new Vector3(City.BC(2) - 20f, 1.7f, City.R(1) + 3f),
+                new Vector3(City.BC(1) - 30f, 1.7f, City.R(5)),
+                new Vector3(City.R(3) - 10f, 1.9f, City.R(3) - 14f),
+                new Vector3(-150f, 70f, 10f),
+                new Vector3(City.BC(4) - 34f, 1.7f, City.BC(1) + 30f)
             };
             Vector3[] looks =
             {
-                new Vector3(City.R(3) + 3f, 2f, City.BC(4)), new Vector3(City.R(3), 6f, City.BC(5) + 60f),
-                new Vector3(City.BC(3), 3f, City.R(2) - 6f), new Vector3(City.BC(5) + 40f, 4f, City.R(5) + 14f),
-                new Vector3(City.R(6) - 30f, 6f, City.R(1) + 30f)
+                new Vector3(City.R(3) + 3f, 2f, City.BC(4)),
+                new Vector3(City.BC(0) + 10f, 3f, City.BC(3)),
+                new Vector3(City.BC(2) + 10f, 4f, City.BC(0) + 10f),
+                new Vector3(City.BC(1) + 20f, 4f, City.BC(4) + 20f),
+                new Vector3(City.R(3), 3.5f, City.R(3)),
+                new Vector3(-210f, 0f, 110f),
+                new Vector3(City.BC(4) - 30f, 1.2f, City.BC(1) + 12f)
             };
             for (int i = 0; i < streets.Length; i++)
             {
@@ -153,6 +173,15 @@ namespace Kirvana
 
             // hikaye: Baran'a git
             Story st = Story.I;
+            if (st != null && st.npcs.Count > 0)
+            {
+                Transform bt = st.npcs[0].root;
+                Diag("Baran", bt);
+                Cam(bt.position + bt.forward * 2.6f + bt.right * 0.8f + Vector3.up * 1.6f, bt.position + Vector3.up * 1.1f);
+                yield return W(0.6f);
+                yield return Shot("06z_baran");
+                g.rig.manual = false;
+            }
             if (st != null)
             {
                 Vector3 gp = st.giverPos;
@@ -189,6 +218,7 @@ namespace Kirvana
                 yield return Shot("10_araba");
                 drive = true;
                 yield return W(4f);
+                L("surus hizi: " + g.car.Speed.ToString("0.0") + " m/s  saglik=" + g.car.health + " motor=" + g.car.engineOn);
                 yield return Shot("11_surus");
                 drive = false;
             }
@@ -196,6 +226,7 @@ namespace Kirvana
             g.waypoint = City.Node(6, 6) + new Vector3(3f, 0f, -30f);
             g.hasWaypoint = true;
             yield return W(1.5f);
+            L("gps aktif=" + Gps.active + " nokta=" + Gps.route.Count + " ipucu=" + Gps.hint + " toplam=" + Gps.total);
             yield return Shot("12_gps");
             g.SetState(GameState.Map);
             yield return W(1f);

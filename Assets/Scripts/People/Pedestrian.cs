@@ -16,6 +16,9 @@ namespace Kirvana
         Vector3 target;
         public bool knocked;
         public bool keep;
+        public bool angry;
+        int hits;
+        float atkT, angryT;
         public float knockT;
         float fleeT;
         Vector3 fleeDir;
@@ -93,6 +96,7 @@ namespace Kirvana
                 knockT += dt;
                 return;
             }
+            if (angry) { AngryUpdate(dt); return; }
             Vector3 p = transform.position;
             Vector3 move;
             float sp;
@@ -121,6 +125,70 @@ namespace Kirvana
             if (move.sqrMagnitude > 0.01f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), dt * 8f);
             body.speed = sp;
+        }
+
+        /// <summary>Oyuncu yumruk atinca: bazi yayalar karsilik verir.</summary>
+        public void Punched(Vector3 dir)
+        {
+            if (knocked) return;
+            Game g = Game.I;
+            if (!angry && body != null && body.legacy == null && g.rnd.NextDouble() < 0.4)
+            {
+                angry = true;
+                hits = 0;
+                angryT = 0f;
+                atkT = 0.6f;
+                fleeT = 0f;
+                body.Hit();
+                Sfx.Play(Sfx.punch, transform.position, 0.8f);
+                Wanted.I.Crime(0.25f, transform.position);
+                foreach (Pedestrian o in All)
+                    if (o != this && !o.knocked && !o.angry && Vector3.Distance(o.transform.position, transform.position) < 14f) o.Flee(transform.position);
+                return;
+            }
+            hits++;
+            if (!angry || hits >= 2) { angry = false; Knock(dir * 5f, true); }
+            else { body.Hit(); Sfx.Play(Sfx.punch, transform.position, 0.8f); }
+        }
+
+        void AngryUpdate(float dt)
+        {
+            Game g = Game.I;
+            Vector3 p = transform.position;
+            Vector3 pp = g.PlayerPos;
+            float d = Util.FlatDist(p, pp);
+            angryT += dt;
+            if (g.inCar || d > 25f || angryT > 30f || g.state != GameState.Playing && g.state != GameState.Cutscene)
+            {
+                angry = false;
+                if (g.state == GameState.Playing) Flee(pp);
+                return;
+            }
+            if (g.state != GameState.Playing) { body.speed = 0f; return; }
+            Vector3 to = Util.Flat(pp - p);
+            if (to.sqrMagnitude > 0.01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), dt * 10f);
+            if (d > 1.15f)
+            {
+                p += to.normalized * 4.4f * dt;
+                RaycastHit h;
+                if (Physics.Raycast(p + Vector3.up * 1.2f, Vector3.down, out h, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && h.rigidbody == null)
+                    groundY = h.point.y;
+                p.y = Mathf.MoveTowards(p.y, groundY, dt * 3f);
+                transform.position = p;
+                body.speed = 4.4f;
+            }
+            else body.speed = 0f;
+            atkT -= dt;
+            if (atkT <= 0f && d < 1.6f)
+            {
+                atkT = 0.95f;
+                body.Punch();
+                if (d < 1.45f)
+                {
+                    g.HurtPlayer(6f);
+                    Sfx.Play(Sfx.punch, pp + Vector3.up, 1f);
+                }
+            }
         }
 
         public void Flee(Vector3 from)

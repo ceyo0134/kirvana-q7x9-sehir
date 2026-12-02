@@ -156,6 +156,9 @@ namespace Kirvana
             hp -= dmg;
             FX.Blood(transform.position + Vector3.up * 1.3f);
             hostile = true;
+            if (faction == Faction.Gang)
+                foreach (Gunman o in All)
+                    if (o != null && o != this && !o.dead && o.faction == Faction.Gang && Vector3.Distance(o.transform.position, transform.position) < 20f) o.hostile = true;
             if (hp <= 0f) Kill(dir * 2f, byPlayer);
             else body.Hit();
         }

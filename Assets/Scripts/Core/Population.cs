@@ -7,7 +7,10 @@ namespace Kirvana
     public class Population : MonoBehaviour
     {
         public static Population I;
-        public int trafficTarget = 16, pedTarget = 22;
+        public int trafficTarget = 24, pedTarget = 36;
+        readonly List<Vector3> gangSpots = new List<Vector3>();
+        readonly Dictionary<int, List<Gunman>> gangs = new Dictionary<int, List<Gunman>>();
+        readonly Dictionary<int, float> gangCd = new Dictionary<int, float>();
         float tick;
         readonly Dictionary<int, Vehicle> parked = new Dictionary<int, Vehicle>();
         readonly Dictionary<int, Vehicle> heroes = new Dictionary<int, Vehicle>();
@@ -44,6 +47,14 @@ namespace Kirvana
                 if (a == null || a.v == null) continue;
                 if (a.v.isPlayer || a.v == g.car) continue;
                 if (Story.I != null && Story.I.Protected(a.v)) continue;
+                // devriye: aranirken kovalamaya gecer
+                if (a.v.isPolice && Wanted.I.stars > 0 && Util.FlatDist(a.transform.position, pp) < 130f)
+                {
+                    Vehicle pv = a.v;
+                    Destroy(a);
+                    pv.gameObject.AddComponent<PoliceAI>().Begin();
+                    continue;
+                }
                 float d = Util.FlatDist(a.transform.position, pp);
                 bool vis = Util.InView(cam, a.transform.position) && d < 170f;
                 if (d > 230f || (d > 150f && !vis) || (a.lost && (!vis || a.lostT > 25f)) || (a.v.transform.up.y < 0.2f && !vis))
@@ -53,7 +64,7 @@ namespace Kirvana
             while (TrafficAI.All.Count < trafficTarget && spawned < 2)
             {
                 spawned++;
-                SpawnTraffic(pp, cam);
+                SpawnTraffic(pp, cam, false);
             }
 
             // ---- polis temizligi
@@ -92,8 +103,9 @@ namespace Kirvana
             while (Pedestrian.All.Count < pedTarget && spawned < 2)
             {
                 spawned++;
-                SpawnPed(pp, cam);
+                SpawnPed(pp, cam, false);
             }
+            Gangs(g, pp);
 
             // ---- park halindeki araclar
             City c = g.city;
@@ -144,7 +156,52 @@ namespace Kirvana
             }
         }
 
-        void SpawnTraffic(Vector3 pp, Camera cam)
+        /// <summary>Oyun basinda cevreyi hemen doldurur (bos sehir gorunmesin).</summary>
+        public void Warm()
+        {
+            Game g = Game.I;
+            Vector3 pp = g.PlayerPos;
+            for (int i = 0; i < 60 && Pedestrian.All.Count < pedTarget; i++) SpawnPed(pp, g.cam, true);
+            for (int i = 0; i < 60 && TrafficAI.All.Count < trafficTarget; i++) SpawnTraffic(pp, g.cam, true);
+        }
+
+        void Gangs(Game g, Vector3 pp)
+        {
+            if (gangSpots.Count == 0)
+            {
+                for (int bx = 1; bx < City.N - 1; bx++)
+                    gangSpots.Add(new Vector3(City.BC(bx) + (bx % 2 == 0 ? 12f : -12f), City.CURB, City.BC(0) + 30.4f));
+                gangSpots.Add(new Vector3(City.BC(4) - 20f, City.CURB, City.BC(2) + 30.4f));
+            }
+            for (int s = 0; s < gangSpots.Count; s++)
+            {
+                List<Gunman> l;
+                bool has = gangs.TryGetValue(s, out l);
+                if (has)
+                {
+                    bool any = false;
+                    foreach (Gunman gm in l) if (gm != null && !gm.dead) any = true;
+                    if (!any) { gangs.Remove(s); gangCd[s] = Time.time + 150f; }
+                    continue;
+                }
+                float cd;
+                if (gangCd.TryGetValue(s, out cd) && Time.time < cd) continue;
+                float d = Util.FlatDist(gangSpots[s], pp);
+                if (d < 45f || d > 115f || (Story.I != null && Story.I.active)) continue;
+                l = new List<Gunman>();
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = i * 2.1f;
+                    Vector3 p = gangSpots[s] + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.3f;
+                    Gunman gm = Gunman.Spawn(p, Faction.Gang, Mathf.Atan2(gangSpots[s].x - p.x, gangSpots[s].z - p.z) * Mathf.Rad2Deg);
+                    gm.hostile = false;
+                    l.Add(gm);
+                }
+                gangs[s] = l;
+            }
+        }
+
+        void SpawnTraffic(Vector3 pp, Camera cam, bool warm)
         {
             Game g = Game.I;
             for (int tries = 0; tries < 12; tries++)
@@ -153,18 +210,20 @@ namespace Kirvana
                 Vector3 pos;
                 City.RandomLane(g.rnd, out ti, out tj, out dir, out lane, out pos);
                 float d = Util.FlatDist(pos, pp);
-                if (d < 55f || d > 160f) continue;
-                if (Util.InView(cam, pos + Vector3.up, 0.05f) && d < 130f) continue;
+                if (d < (warm ? 22f : 55f) || d > 160f) continue;
+                if (!warm && Util.InView(cam, pos + Vector3.up, 0.05f) && d < 130f) continue;
                 if (Physics.CheckSphere(pos + Vector3.up * 1.2f, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 Vector3 f = City.Dir(dir);
-                Vehicle v = CarLib.Spawn(CarLib.RandomTraffic(g.rnd), pos + Vector3.up * 0.35f, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);
-                v.rb.velocity = f * 8f;
+                bool patrol = Wanted.I.stars == 0 && g.rnd.NextDouble() < 0.07;
+                Vehicle v = CarLib.Spawn(patrol ? CarLib.PoliceFor(1, g.rnd) : CarLib.RandomTraffic(g.rnd), pos + Vector3.up * 0.35f, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);
+                if (patrol) v.SetSiren(false);
+                v.rb.velocity = f * (warm ? 0f : 8f);
                 v.gameObject.AddComponent<TrafficAI>().Begin(ti, tj, dir, lane);
                 return;
             }
         }
 
-        void SpawnPed(Vector3 pp, Camera cam)
+        void SpawnPed(Vector3 pp, Camera cam, bool warm)
         {
             Game g = Game.I;
             int pbx = Mathf.Clamp(Mathf.RoundToInt(pp.x / City.PITCH + (City.N - 1) / 2f), 0, City.N - 1);
@@ -177,8 +236,8 @@ namespace Kirvana
                 float sx = (corner == 2 || corner == 3) ? 1f : -1f, sz = (corner == 1 || corner == 2) ? 1f : -1f;
                 Vector3 pos = new Vector3(City.BC(bx) + sx * 29.6f, City.CURB, City.BC(bz) + sz * 29.6f);
                 float d = Util.FlatDist(pos, pp);
-                if (d < 30f || d > 115f) continue;
-                if (Util.InView(cam, pos + Vector3.up, 0f) && d < 70f) continue;
+                if (d < (warm ? 8f : 28f) || d > 115f) continue;
+                if (!warm && Util.InView(cam, pos + Vector3.up, 0f) && d < 48f) continue;
                 Pedestrian.Spawn(g.rnd, bx, bz, corner, t);
                 return;
             }

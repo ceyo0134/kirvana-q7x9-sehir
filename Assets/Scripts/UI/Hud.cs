@@ -357,6 +357,8 @@ namespace Kirvana
             }
             bool car = g.inCar;
             Minimap(g);
+            GpsHint();
+            Names(g);
             Stats(g);
             if (car && g.car != null) CarInfo(g.car);
             Objective(g);
@@ -376,6 +378,24 @@ namespace Kirvana
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
             if (g.state != GameState.Playing) return;
             Controls(g, car);
+        }
+
+        void Names(Game g)
+        {
+            Story st = Story.I;
+            if (st == null) return;
+            GUIStyle ns = new GUIStyle(sCenter) { fontSize = (int)(17 * S), wordWrap = false };
+            foreach (Story.Npc n in st.npcs)
+            {
+                if (n.root == null || !n.root.gameObject.activeInHierarchy) continue;
+                Vector3 hp = n.root.position + Vector3.up * 2.15f;
+                float d = Vector3.Distance(hp, g.cam.transform.position);
+                if (d > 28f) continue;
+                Vector3 sp = g.cam.WorldToScreenPoint(hp);
+                if (sp.z <= 0f) continue;
+                float a = Mathf.Clamp01((28f - d) / 8f);
+                Shadow(new Rect(sp.x - 120 * S, H - sp.y - 16 * S, 240 * S, 28 * S), n.name, ns, new Color(n.color.r, n.color.g, n.color.b, a));
+            }
         }
 
         void Stats(Game g)
@@ -535,8 +555,19 @@ namespace Kirvana
                 GUI.EndGroup();
                 GUI.color = Color.white;
             }
-            // GPS rota noktalari
-            if (g.hasWaypoint && !(Missions.I != null && Missions.I.hasTarget)) RouteDots(g, pp, k);
+            // GPS rotasi (yollar uzerinden)
+            if (Gps.active && Gps.route.Count > 1)
+            {
+                Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.75f, 0.35f, 1f);
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 1; i < Gps.route.Count; i++)
+                    {
+                        Vector2 a = ToMini(Gps.route[i - 1], pp, k), b = ToMini(Gps.route[i], pp, k);
+                        if (ClipSeg(ref a, ref b, miniRect))
+                            Line(a, b, pass == 0 ? 9f * S : 5.5f * S, pass == 0 ? new Color(0f, 0f, 0f, 0.55f) : rc);
+                    }
+                GUI.color = Color.white;
+            }
             foreach (PoliceAI p in PoliceAI.All)
                 if (p != null && !p.leaving) MiniBlip(p.transform.position, pp, k, Mathf.Repeat(Time.time * 3, 1) < 0.5f ? new Color(1f, 0.15f, 0.15f) : new Color(0.2f, 0.4f, 1f), 9, false);
             foreach (Gunman gm in Gunman.All)
@@ -557,6 +588,55 @@ namespace Kirvana
             GUI.DrawTexture(new Rect(r.center.x - 11 * S, r.center.y - 11 * S, 22 * S, 22 * S), tArrow);
             GUI.matrix = old;
             Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), "HARİTA için dokun", new GUIStyle(sCenter) { fontSize = (int)(13 * S) }, new Color(1, 1, 1, 0.6f));
+        }
+
+        void Line(Vector2 a, Vector2 b, float w, Color c)
+        {
+            Vector2 d = b - a;
+            float len = d.magnitude;
+            GUI.color = c;
+            GUI.DrawTexture(new Rect(a.x - w / 2, a.y - w / 2, w, w), tDisc);
+            GUI.DrawTexture(new Rect(b.x - w / 2, b.y - w / 2, w, w), tDisc);
+            if (len < 0.5f) return;
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            GUI.DrawTexture(new Rect(a.x, a.y - w / 2, len, w), tWhite);
+            GUI.matrix = old;
+        }
+
+        /// <summary>Liang-Barsky: parcayi dikdortgene kirpar.</summary>
+        static bool ClipSeg(ref Vector2 a, ref Vector2 b, Rect r)
+        {
+            float t0 = 0f, t1 = 1f;
+            Vector2 d = b - a;
+            float[] p = { -d.x, d.x, -d.y, d.y };
+            float[] q = { a.x - r.xMin, r.xMax - a.x, a.y - r.yMin, r.yMax - a.y };
+            for (int i = 0; i < 4; i++)
+            {
+                if (Mathf.Abs(p[i]) < 1e-6f) { if (q[i] < 0f) return false; continue; }
+                float t = q[i] / p[i];
+                if (p[i] < 0f) { if (t > t1) return false; if (t > t0) t0 = t; }
+                else { if (t < t0) return false; if (t < t1) t1 = t; }
+            }
+            Vector2 na = a + d * t0, nb = a + d * t1;
+            a = na; b = nb;
+            return true;
+        }
+
+        void GpsHint()
+        {
+            if (!Gps.active || string.IsNullOrEmpty(Gps.hint)) return;
+            Rect r = new Rect(miniRect.x - 4 * S, miniRect.yMax + 8 * S, miniRect.width + 8 * S, 46 * S);
+            Box(r, new Color(0f, 0f, 0f, 0.6f));
+            Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.8f, 0.45f, 1f);
+            Vector2 c = new Vector2(r.x + 26 * S, r.center.y);
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Gps.turn * 90f, c);
+            GUI.color = rc;
+            GUI.DrawTexture(new Rect(c.x - 15 * S, c.y - 15 * S, 30 * S, 30 * S), tArrow);
+            GUI.matrix = old;
+            GUI.color = Color.white;
+            Shadow(new Rect(r.x + 50 * S, r.y, r.width - 54 * S, r.height), Gps.hint, new GUIStyle(sLeft) { fontSize = (int)(17 * S), alignment = TextAnchor.MiddleLeft }, Color.white);
         }
 
         void RouteDots(Game g, Vector3 pp, float k)
@@ -607,6 +687,15 @@ namespace Kirvana
             Blip(r, P(g.city.policeSpawn), new Color(0.3f, 0.5f, 1f), 16, "P");
             Blip(r, P(g.city.hospitalSpawn), new Color(1f, 0.35f, 0.35f), 16, "+");
             foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) Blip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
+            if (Gps.active && Gps.route.Count > 1)
+            {
+                Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.75f, 0.35f, 1f);
+                for (int pass = 0; pass < 2; pass++)
+                    for (int i = 1; i < Gps.route.Count; i++)
+                        Line(P(Gps.route[i - 1]), P(Gps.route[i]), pass == 0 ? 8f * S : 4.5f * S, pass == 0 ? new Color(0f, 0f, 0f, 0.6f) : rc);
+                GUI.color = Color.white;
+                Shadow(new Rect(r.x + 8 * S, r.yMax - 34 * S, r.width, 30 * S), "Rota: " + Mathf.RoundToInt(Gps.total) + " m", new GUIStyle(sLeft) { fontSize = (int)(18 * S) }, Color.white);
+            }
             Story st = Story.I;
             if (st != null && st.giverVisible) Blip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
             if (m != null && m.hasTarget) Blip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 20);

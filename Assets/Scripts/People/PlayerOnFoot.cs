@@ -74,7 +74,7 @@ namespace Kirvana
             foreach (Collider h in hits)
             {
                 Pedestrian p = h.GetComponent<Pedestrian>();
-                if (p != null && !p.knocked) { p.Knock(transform.forward * 5f, true); any = true; }
+                if (p != null && !p.knocked) { p.Punched(transform.forward); any = true; }
                 Gunman gm = h.GetComponent<Gunman>();
                 if (gm != null && !gm.dead) { gm.Shot(35f, transform.forward, true); any = true; }
             }

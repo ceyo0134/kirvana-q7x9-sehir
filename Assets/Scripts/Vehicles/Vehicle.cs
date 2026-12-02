@@ -43,6 +43,7 @@ namespace Kirvana
 
         public void Init(CarDef d)
         {
+            bornT = Time.time;
             def = d;
             isPolice = d.role == CarRole.Police;
             string[] names = { "wheel-front-left", "wheel-front-right", "wheel-back-left", "wheel-back-right" };
@@ -345,9 +346,13 @@ namespace Kirvana
             else flipTimer = 0f;
         }
 
+        float bornT = -1f;
+
         public void Damage(float dmg, Vector3 at, bool byPlayer)
         {
             if (exploded) return;
+            if (bornT < 0f) bornT = Time.time;
+            if (Time.time - bornT < 2.5f && !byPlayer) return;
             health -= dmg;
             lastHitTime = Time.time;
             if (health <= 0f && engineOn)

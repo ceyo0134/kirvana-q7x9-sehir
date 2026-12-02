@@ -6,7 +6,7 @@ namespace Kirvana
     public enum BlockKind { Buildings, Park, Parking, Police, Hospital }
 
     /// <summary>Izgara sehir: N x N blok, aralarda 4 serit yol, kaldirimlar, binalar, parklar, otoparklar.</summary>
-    public class City : MonoBehaviour
+    public partial class City : MonoBehaviour
     {
         public const int N = 7;
         public const float PITCH = 78f;
@@ -71,6 +71,7 @@ namespace Kirvana
             rnd = new System.Random(seed);
             root = transform;
             AssignKinds();
+            LoadProps();
             BuildGround();
             BuildRoads();
             for (int bx = 0; bx < N; bx++)
@@ -78,6 +79,7 @@ namespace Kirvana
                     BuildBlock(bx, bz);
             BuildOuterRing();
             BuildLamps();
+            if (HasProps) BuildSignals();
             PlaceCones();
             BuildWalls();
             MakeMap();
@@ -219,7 +221,9 @@ namespace Kirvana
             go.transform.SetParent(Static(), false);
             // kaldirim plakasi
             mb.Box(new Vector3(cx - SLAB_HALF, -0.1f, cz - SLAB_HALF), new Vector3(cx + SLAB_HALF, CURB, cz + SLAB_HALF), 1, -1, 1f, 1f, 0f);
-            if (k == BlockKind.Buildings || k == BlockKind.Police || k == BlockKind.Hospital)
+            District dist = DistrictOf(bx, bz);
+            bool modelOk = HasProps;
+            if ((k == BlockKind.Buildings && !(modelOk && dist == District.Suburb)) || k == BlockKind.Police || k == BlockKind.Hospital)
                 mb.Flat(0, cx - SLAB_HALF, cz - SLAB_HALF, cx + SLAB_HALF, cz + SLAB_HALF, CURB, 0.25f);
             else
             {
@@ -228,14 +232,16 @@ namespace Kirvana
                 mb.Flat(0, cx - SLAB_HALF, cz + LOT_HALF, cx + SLAB_HALF, cz + SLAB_HALF, CURB, 0.25f);
                 mb.Flat(0, cx - SLAB_HALF, cz - LOT_HALF, cx - LOT_HALF, cz + LOT_HALF, CURB, 0.25f);
                 mb.Flat(0, cx + LOT_HALF, cz - LOT_HALF, cx + SLAB_HALF, cz + LOT_HALF, CURB, 0.25f);
-                mb.Flat(k == BlockKind.Park ? 2 : 3, cx - LOT_HALF, cz - LOT_HALF, cx + LOT_HALF, cz + LOT_HALF, CURB, k == BlockKind.Park ? 0.125f : 1f / 7f);
+                bool grass = k == BlockKind.Park || k == BlockKind.Buildings;
+                mb.Flat(grass ? 2 : 3, cx - LOT_HALF, cz - LOT_HALF, cx + LOT_HALF, cz + LOT_HALF, CURB, grass ? 0.125f : 1f / 7f);
             }
             BoxCollider slab = go.AddComponent<BoxCollider>();
             slab.center = new Vector3(cx, (CURB - 0.1f) / 2f, cz);
             slab.size = new Vector3(SLAB_HALF * 2, CURB + 0.1f, SLAB_HALF * 2);
 
-            // kaldirim agaclari
-            for (int side = 0; side < 4; side++)
+            // kaldirim agaclari ve esyalari
+            if (modelOk) StreetFurniture(go, cx, cz, dist, k);
+            else for (int side = 0; side < 4; side++)
                 for (float t = -SLAB_HALF + 8f; t <= SLAB_HALF - 8f; t += 16f)
                 {
                     if (rnd.NextDouble() < 0.25) continue;
@@ -251,7 +257,11 @@ namespace Kirvana
                     tc.size = new Vector3(0.45f, 3f, 0.45f);
                 }
 
-            if (k == BlockKind.Buildings) Buildings(mb, go, cx, cz, -1);
+            if (k == BlockKind.Buildings)
+            {
+                if (!ModelBlock(bx, bz, cx, cz) && !(dist == District.Downtown && DowntownTower(cx, cz)))
+                    Buildings(mb, go, cx, cz, -1);
+            }
             else if (k == BlockKind.Police) Special(mb, go, cx, cz, true);
             else if (k == BlockKind.Hospital) Special(mb, go, cx, cz, false);
             else if (k == BlockKind.Park) Park(mb, go, cx, cz);
@@ -348,7 +358,8 @@ namespace Kirvana
 
         void Park(MeshBuilder mb, GameObject go, float cx, float cz)
         {
-            for (int i = 0; i < 14; i++)
+            if (HasProps) ParkModels(cx, cz);
+            else for (int i = 0; i < 14; i++)
             {
                 Vector3 p = new Vector3(cx + Rf(-24, 24), CURB, cz + Rf(-24, 24));
                 if (Mathf.Abs(p.x - cx) < 10 && Mathf.Abs(p.z - cz) < 14) continue;
