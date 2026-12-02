@@ -1,0 +1,233 @@
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+namespace Kirvana
+{
+    /// <summary>
+    /// Otomatik test turu: oyun "-tour" ile acilinca sehri gezip ekran goruntusu alir ve teshis kaydi yazar.
+    /// Sanal makinede (xvfb) calistirilir; telefonda devreye girmez.
+    /// </summary>
+    [DefaultExecutionOrder(200)]
+    public class TourBot : MonoBehaviour
+    {
+        public static bool Active;
+        string dir;
+        readonly StringBuilder log = new StringBuilder();
+        public bool drive;
+
+        public static void TryStart(GameObject host)
+        {
+            string[] a = System.Environment.GetCommandLineArgs();
+            bool on = false;
+            string d = null;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] == "-tour") on = true;
+                if (a[i] == "-shotdir" && i + 1 < a.Length) d = a[i + 1];
+            }
+            if (!on) return;
+            Active = true;
+            TourBot t = host.AddComponent<TourBot>();
+            t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
+            Directory.CreateDirectory(t.dir);
+        }
+
+        void Start()
+        {
+            PlayerPrefs.DeleteAll();
+            StartCoroutine(Run());
+        }
+
+        void L(string s)
+        {
+            log.AppendLine("[" + Time.realtimeSinceStartup.ToString("0.0") + "] " + s);
+            File.WriteAllText(Path.Combine(dir, "tour.txt"), log.ToString());
+        }
+
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D t = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            t.Apply();
+            File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), t.EncodeToJPG(82));
+            Destroy(t);
+            L("goruntu: " + name + "  fps~" + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("0.0"));
+        }
+
+        IEnumerator W(float s)
+        {
+            float t = 0f;
+            while (t < s) { t += Time.unscaledDeltaTime; yield return null; }
+        }
+
+        void Cam(Vector3 pos, Vector3 look)
+        {
+            Game g = Game.I;
+            g.rig.manual = true;
+            g.cam.transform.position = pos;
+            g.cam.transform.rotation = Quaternion.LookRotation(look - pos);
+        }
+
+        void Diag(string tag, Transform root)
+        {
+            if (root == null) { L(tag + ": YOK"); return; }
+            Renderer[] rs = root.GetComponentsInChildren<Renderer>(true);
+            L(tag + ": " + root.name + " aktif=" + root.gameObject.activeInHierarchy + " pos=" + root.position + " olcek=" + root.lossyScale + " renderer=" + rs.Length);
+            foreach (Renderer r in rs)
+            {
+                string extra = "";
+                SkinnedMeshRenderer sk = r as SkinnedMeshRenderer;
+                if (sk != null) extra = " mesh=" + (sk.sharedMesh != null ? sk.sharedMesh.name + "/" + sk.sharedMesh.vertexCount : "null") + " kemik=" + (sk.bones != null ? sk.bones.Length : 0) + " root=" + (sk.rootBone != null ? sk.rootBone.name : "null");
+                L("   " + r.name + " en=" + r.enabled + " gor=" + r.isVisible + " bounds=" + r.bounds.center + "/" + r.bounds.size + " mat=" + (r.sharedMaterial != null ? r.sharedMaterial.name + ":" + r.sharedMaterial.shader.name : "null") + extra);
+            }
+            Animation an = root.GetComponentInChildren<Animation>();
+            if (an != null)
+            {
+                string clips = "";
+                foreach (AnimationState s in an) clips += s.name + (an.IsPlaying(s.name) ? "*" : "") + " ";
+                L("   anim: " + clips);
+            }
+        }
+
+        IEnumerator Run()
+        {
+            Game g = Game.I;
+            L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
+            yield return W(5f);
+            L("insan prefab sayisi: " + Resources.LoadAll<GameObject>("People").Length + "  araba prefab: " + Resources.LoadAll<GameObject>("Cars").Length);
+            Diag("oyuncu govde", g.player.body != null ? g.player.body.transform : null);
+            L("yaya sayisi: " + Pedestrian.All.Count + "  arac: " + FindObjectsOfType<Vehicle>().Length);
+            yield return Shot("01_baslangic");
+
+            Transform pt = g.player.transform;
+            Cam(pt.position + pt.forward * 3.2f + Vector3.up * 1.5f, pt.position + Vector3.up * 1.0f);
+            yield return W(0.5f);
+            yield return Shot("02_oyuncu_on");
+
+            Pedestrian near = null;
+            float best = 1e9f;
+            foreach (Pedestrian p in Pedestrian.All)
+            {
+                if (p == null) continue;
+                float d = Vector3.Distance(p.transform.position, pt.position);
+                if (d < best) { best = d; near = p; }
+            }
+            if (near != null)
+            {
+                Diag("yaya", near.transform);
+                Transform nt = near.transform;
+                Cam(nt.position + nt.forward * 3f + nt.right * 1f + Vector3.up * 1.6f, nt.position + Vector3.up * 0.9f);
+                yield return W(0.4f);
+                yield return Shot("03_yaya");
+            }
+
+            Cam(new Vector3(City.BC(3) - 60f, 70f, City.BC(3) - 90f), new Vector3(City.BC(3), 0f, City.BC(3)));
+            yield return W(1f);
+            yield return Shot("04_hava");
+            Cam(new Vector3(0f, 260f, -330f), new Vector3(0f, 0f, 0f));
+            yield return W(1f);
+            yield return Shot("05_hava_genis");
+
+            Vector3[] streets =
+            {
+                new Vector3(City.R(3) + 9.5f, 1.7f, City.BC(2)), new Vector3(City.R(3), 1.7f, City.BC(5)),
+                new Vector3(City.BC(1), 1.7f, City.R(2) - 9.5f), new Vector3(City.BC(5), 1.7f, City.R(5) + 10f),
+                new Vector3(City.R(6) + 4f, 1.7f, City.R(1) - 20f)
+            };
+            Vector3[] looks =
+            {
+                new Vector3(City.R(3) + 3f, 2f, City.BC(4)), new Vector3(City.R(3), 6f, City.BC(5) + 60f),
+                new Vector3(City.BC(3), 3f, City.R(2) - 6f), new Vector3(City.BC(5) + 40f, 4f, City.R(5) + 14f),
+                new Vector3(City.R(6) - 30f, 6f, City.R(1) + 30f)
+            };
+            for (int i = 0; i < streets.Length; i++)
+            {
+                Cam(streets[i], looks[i]);
+                yield return W(1.2f);
+                yield return Shot("06_sokak_" + i);
+            }
+            g.rig.manual = false;
+
+            // hikaye: Baran'a git
+            Story st = Story.I;
+            if (st != null)
+            {
+                Vector3 gp = st.giverPos;
+                L("verici " + st.giverLetter + " " + gp + " gorunur=" + st.giverVisible);
+                g.player.Teleport(gp + new Vector3(-4f, 0.2f, 0f), 90f);
+                g.rig.SnapBehind();
+                yield return W(1.2f);
+                yield return Shot("07_verici");
+                g.player.Teleport(gp + new Vector3(-1f, 0.2f, 0f), 90f);
+                yield return W(2.5f);
+                L("hikaye aktif=" + st.active + " konusma=" + st.talking + " durum=" + g.state);
+                yield return Shot("08_diyalog");
+                int guard = 0;
+                while (st.talking && guard++ < 40) { st.tapNext = true; yield return W(0.3f); }
+                yield return W(1f);
+                yield return Shot("09_gorev");
+            }
+
+            // araba
+            Vehicle car = null;
+            best = 1e9f;
+            foreach (Vehicle v in FindObjectsOfType<Vehicle>())
+            {
+                if (v.isPolice) continue;
+                float d = Vector3.Distance(v.transform.position, g.player.transform.position);
+                if (d < best) { best = d; car = v; }
+            }
+            if (car != null)
+            {
+                g.player.Teleport(car.transform.position + car.transform.right * -2.5f, car.transform.eulerAngles.y);
+                yield return W(0.3f);
+                g.EnterCar(car);
+                yield return W(1.5f);
+                yield return Shot("10_araba");
+                drive = true;
+                yield return W(4f);
+                yield return Shot("11_surus");
+                drive = false;
+            }
+
+            g.waypoint = City.Node(6, 6) + new Vector3(3f, 0f, -30f);
+            g.hasWaypoint = true;
+            yield return W(1.5f);
+            yield return Shot("12_gps");
+            g.SetState(GameState.Map);
+            yield return W(1f);
+            yield return Shot("13_harita");
+            g.SetState(GameState.Playing);
+
+            if (Shops.I != null && Shops.I.pos.Count > 0)
+            {
+                Shops.I.open = 0;
+                g.SetState(GameState.Shop);
+                yield return W(1f);
+                yield return Shot("14_galeri");
+                Shops.I.Close();
+            }
+            g.Pause(true);
+            yield return W(1f);
+            yield return Shot("15_menu");
+            g.Pause(false);
+            L("tur bitti");
+            yield return W(0.5f);
+            Application.Quit();
+        }
+
+        void Update()
+        {
+            Game g = Game.I;
+            if (drive && g != null && g.inCar && g.car != null)
+            {
+                g.car.throttle = 1f;
+                g.car.brake = 0f;
+                g.car.handbrake = 0f;
+            }
+        }
+    }
+}

@@ -7,6 +7,7 @@ namespace Kirvana
     {
         public Camera cam;
         public float yaw, pitch = 14f;
+        public bool manual;
         float lookIdle = 10f;
         float dist = 5f;
         Vector3 smoothPivot;
@@ -28,7 +29,7 @@ namespace Kirvana
         void LateUpdate()
         {
             Game g = Game.I;
-            if (g == null || cam == null) return;
+            if (g == null || cam == null || manual) return;
             float dt = Time.deltaTime;
             bool car = g.inCar && g.car != null;
             Vector2 look = Hud.look;

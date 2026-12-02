@@ -80,6 +80,40 @@ public static class KirvanaBuild
         }
     }
 
+    /// <summary>Test icin Linux oyuncusu (sanal makinede xvfb ile calistirilip ekran goruntusu alinir).</summary>
+    public static void Linux()
+    {
+        try
+        {
+            Prepare();
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = false;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.OpenGLCore });
+            string path = Arg("-customBuildPath");
+            if (string.IsNullOrEmpty(path)) path = "build/StandaloneLinux64/CeyoCity";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            BuildReport r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.StandaloneLinux64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.None
+            });
+            Log("Linux derleme: " + r.summary.result + "  " + (r.summary.totalSize / (1024 * 1024)) + " MB");
+            if (r.summary.result != BuildResult.Succeeded) throw new Exception("Linux derleme basarisiz");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("KIRVANA BUILD HATASI: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
     static void Log(string s)
     {
         Debug.Log("[KIRVANA] " + s);

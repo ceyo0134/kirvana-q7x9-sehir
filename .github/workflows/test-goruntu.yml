@@ -1,0 +1,107 @@
+name: Test Goruntuleri
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: test-goruntu
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Disk alanı aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - uses: actions/checkout@v4
+
+      - name: Hazır lisans var mı?
+        run: |
+          if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then echo "HAVE_ULF=1" >> "$GITHUB_ENV"; fi
+
+      - name: Unity Hub kur
+        if: env.HAVE_ULF != '1'
+        run: |
+          wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor | sudo tee /usr/share/keyrings/Unity_Technologies_ApS.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" | sudo tee /etc/apt/sources.list.d/unityhub.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unityhub
+
+      - name: Unity lisansını al (ULF)
+        if: env.HAVE_ULF != '1'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then echo "UNITY_EMAIL / UNITY_PASSWORD secret'ları eksik"; exit 1; fi
+          L=$(dpkg -L unityhub | grep -E '/Unity\.Licensing\.Client$' | head -1)
+          echo "Licensing Client: $L"
+          set +e
+          "$L" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            echo "activate-ulf başarısız ($rc), --activate-all --include-personal deneniyor"
+            "$L" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          fi
+          set -e
+          ULF=$(find "$HOME/.local/share/unity3d" /usr/share/unity3d -name 'Unity_lic.ulf' 2>/dev/null | head -1)
+          echo "ULF: ${ULF:-YOK}"
+          tail -40 "$HOME/.config/unity3d/Unity/Unity.Licensing.Client.log" 2>/dev/null || true
+          [ -n "$ULF" ] || { echo "Lisans dosyası oluşmadı"; exit 1; }
+          { echo 'UNITY_LICENSE<<ULF_EOF'; cat "$ULF"; echo; echo 'ULF_EOF'; } >> "$GITHUB_ENV"
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Linux-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Linux-
+
+      - name: Unity ile Linux test sürümü derle
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ env.UNITY_LICENSE || secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 2019.4.15f1
+          targetPlatform: StandaloneLinux64
+          buildName: CeyoCity
+          buildMethod: KirvanaBuild.Linux
+          versioning: None
+
+      - name: Oyunu sanal ekranda çalıştır
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa mesa-utils > /dev/null
+          sudo chown -R "$USER" build
+          ls -la build/StandaloneLinux64 | head
+          EXE=$(find build/StandaloneLinux64 -maxdepth 1 -type f -name 'CeyoCity*' ! -name '*.so' | head -1)
+          echo "EXE=$EXE"
+          chmod +x "$EXE"
+          mkdir -p shots
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" -tour -shotdir "$PWD/shots" -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
+          ls -la shots
+
+      - name: Görüntüleri shots dalına gönder
+        run: |
+          cd shots
+          tail -c 400000 player.log > player_tail.log 2>/dev/null || true
+          rm -f player.log
+          git init -q
+          git checkout -q -b shots
+          git add -A
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "test ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots

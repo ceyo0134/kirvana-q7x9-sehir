@@ -76,6 +76,7 @@ namespace Kirvana
             gameObject.AddComponent<Shops>().Init();
             gameObject.AddComponent<Story>().Init();
             gameObject.AddComponent<Hud>();
+            TourBot.TryStart(gameObject);
 
             Vehicle first = CarLib.Spawn(CarLib.Starter, new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 24.5f), 90f);
             first.isParked = true;
