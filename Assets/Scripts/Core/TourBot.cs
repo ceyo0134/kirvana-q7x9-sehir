@@ -255,11 +255,13 @@ namespace Kirvana
 
             // araba: sehir disindaki duz cimende engelsiz test (kalkis / fren egimi icin)
             Vector3 tpos = new Vector3(City.R(0) + 1.75f, 0.5f, City.BC(1));
+            g.player.Teleport(tpos + new Vector3(-10f, 0.2f, 0f), 0f);
+            yield return W(0.3f);
             foreach (Vehicle ov in FindObjectsOfType<Vehicle>())
                 if (ov != null && Vector3.Distance(ov.transform.position, tpos) < 90f) Destroy(ov.gameObject);
             yield return null;
             Vehicle car = CarLib.Spawn(CarLib.Starter, tpos, 0f);
-            Population.I.Release(car);
+            L("test arabasi: " + (car != null ? car.def.name : "YOK"));
             yield return W(0.8f);
             best = 0f;
             if (car != null)
