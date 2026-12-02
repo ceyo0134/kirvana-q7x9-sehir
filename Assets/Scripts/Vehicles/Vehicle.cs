@@ -85,6 +85,7 @@ namespace Kirvana
             rb.maxAngularVelocity = 8f;
             float bottom = Mathf.Max(0.32f, radius[0] * 0.95f);
             BoxCollider bc = gameObject.AddComponent<BoxCollider>();
+            bc.sharedMaterial = SlideMat;
             float top = Mathf.Max(bottom + 0.4f, body.max.y * 0.94f);
             bc.center = new Vector3(body.center.x, (bottom + top) * 0.5f, body.center.z);
             bc.size = new Vector3(width * 0.93f, top - bottom, length * 0.97f);
@@ -217,6 +218,7 @@ namespace Kirvana
                 }
             }
             if (!nitroIn) nitro = Mathf.Min(1f, nitro + dt * 0.02f);
+            if (shoveT > 0f) shoveT -= dt;
             int g = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -239,12 +241,15 @@ namespace Kirvana
                     Vector3 wr = Vector3.ProjectOnPlane(sr * transform.right, hit.normal).normalized;
                     Vector3 cv = rb.GetPointVelocity(hit.point);
                     float vLat = Vector3.Dot(cv, wr), vLong = Vector3.Dot(cv, wf);
-                    float grip = def.grip * ((!front[i] && handbrake > 0.5f) ? 0.38f : 1f);
+                    float hbIn = isParked ? 0f : handbrake;
+                    float grip = def.grip * ((!front[i] && hbIn > 0.5f) ? 0.38f : 1f);
+                    if (shoveT > 0f) grip *= 0.35f;                 // carpilan arac kayar (duvar gibi durmaz)
                     float fLat = -vLat * def.mass * 0.25f * 22f;
                     float fLong = 0f;
                     if (driven[i]) fLong += engine / drivenCount;
-                    float brk = brake;
-                    if (!front[i] && handbrake > 0.5f) brk = Mathf.Max(brk, 0.8f);
+                    float brk = isParked ? Mathf.Min(brake, 0.3f) : brake;   // park halindeki araba itilebilir
+                    if (shoveT > 0f) brk = 0f;
+                    if (!front[i] && hbIn > 0.5f) brk = Mathf.Max(brk, 0.8f);
                     if (brk > 0f)
                     {
                         float bf = def.brake * def.mass * 0.25f * brk;
@@ -408,6 +413,26 @@ namespace Kirvana
         }
 
         float bornT = -1f;
+        float shoveT;
+
+        static PhysicMaterial slideMat;
+        /// <summary>Arac govdesi icin kaygan malzeme: arabalar birbirine/duvara "yapisip" takilmaz, siyrilip gecer.</summary>
+        public static PhysicMaterial SlideMat
+        {
+            get
+            {
+                if (slideMat == null)
+                {
+                    slideMat = new PhysicMaterial("arac_kaygan");
+                    slideMat.dynamicFriction = 0.08f;
+                    slideMat.staticFriction = 0.1f;
+                    slideMat.frictionCombine = PhysicMaterialCombine.Minimum;
+                    slideMat.bounciness = 0.08f;
+                    slideMat.bounceCombine = PhysicMaterialCombine.Maximum;
+                }
+                return slideMat;
+            }
+        }
 
         // ---- gorsel govde hareketi: agirlik transferi (kalkista burun kalkar, frende burun egilir, virajda yatar)
         Transform[] bodyParts;
@@ -510,6 +535,17 @@ namespace Kirvana
                     engineOn = false;
                     if (isPlayer) Game.I.Message("Motor bozuldu! Tamirciye götür ya da başka araba bul.", 3f);
                 }
+            }
+            // oyuncunun arabasi carparsa bu arac bir sure kayar ve itilebilir
+            if (!isPlayer && col.rigidbody != null)
+            {
+                Vehicle hitter = col.rigidbody.GetComponent<Vehicle>();
+                if (hitter != null && hitter.isPlayer && imp > 0.8f) shoveT = 1.4f;
+            }
+            if (isPlayer && col.rigidbody != null)
+            {
+                Vehicle hv = col.rigidbody.GetComponent<Vehicle>();
+                if (hv != null) hv.shoveT = Mathf.Max(hv.shoveT, 1.4f);
             }
             PlayerOnFoot pf = col.collider.GetComponent<PlayerOnFoot>();
             if (pf != null && Speed > 5f) pf.HitByCar(rb.velocity, this);

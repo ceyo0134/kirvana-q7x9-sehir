@@ -19,7 +19,7 @@ namespace Kirvana
             I = this;
         }
 
-        public float SearchRadius { get { return 60f + stars * 25f; } }
+        public float SearchRadius { get { return 45f + stars * 20f; } }
 
         public void Crime(float amount, Vector3 where)
         {
@@ -28,7 +28,7 @@ namespace Kirvana
             int s = Mathf.Clamp(Mathf.FloorToInt(heat), 0, 5);
             if (s > stars)
             {
-                if (stars == 0) { lastSeen = where; unseenT = 0f; spawnT = 1.5f; }
+                if (stars == 0) { lastSeen = where; unseenT = 0f; spawnT = 6f; }
                 stars = s;
                 maxStarsThisRun = Mathf.Max(maxStarsThisRun, stars);
                 Game.I.Message(stars == 1 ? "Polis seni ariyor!" : "Aranma seviyesi: " + stars + " yildiz!", 2.5f);
@@ -52,7 +52,7 @@ namespace Kirvana
         {
             if (n <= 0) { Clear(); return; }
             Vector3 pp = Game.I.PlayerPos;
-            if (stars == 0) { lastSeen = pp; unseenT = 0f; spawnT = 1f; }
+            if (stars == 0) { lastSeen = pp; unseenT = 0f; spawnT = 6f; }
             stars = Mathf.Max(stars, n);
             heat = stars + 0.05f;
             maxStarsThisRun = Mathf.Max(maxStarsThisRun, stars);
@@ -87,10 +87,10 @@ namespace Kirvana
             {
                 if (p.leaving || p.v == null) continue;
                 float d = Util.FlatDist(p.transform.position, pp);
-                if ((p.hasLos && d < 70f) || d < 22f) seen = true;
+                if ((p.hasLos && d < 55f) || d < 15f) seen = true;
                 if (d < nearD) { nearD = d; near = p.v; }
                 // yakinda durunca polisler aractan iner
-                if (!p.deployed && !g.inCar && d < 28f && p.v.Speed < 3f && CopsOnFoot() < 6)
+                if (!p.deployed && stars >= 2 && !g.inCar && d < 28f && p.v.Speed < 3f && CopsOnFoot() < 6)
                 {
                     p.deployed = true;
                     for (int k = 0; k < 2; k++)
@@ -106,13 +106,13 @@ namespace Kirvana
             {
                 if (gm == null || gm.dead || gm.faction != Faction.Police) continue;
                 float d = Util.FlatDist(gm.transform.position, pp);
-                if (d < 30f) seen = true;
+                if (d < 22f) seen = true;
                 if (d < footD) footD = d;
             }
             if (seen) { lastSeen = pp; unseenT = 0f; }
             else unseenT += dt;
             bool outside = Util.FlatDist(pp, lastSeen) > SearchRadius;
-            if (unseenT > (outside ? 5f : 13f) + stars * 1.5f)
+            if (unseenT > (outside ? 4f : 9f) + stars * 1f)
             {
                 stars--;
                 heat = stars;
@@ -131,11 +131,11 @@ namespace Kirvana
             // polis sayisini koru
             int alive = 0;
             foreach (PoliceAI p in PoliceAI.All) if (!p.leaving) alive++;
-            int want = Mathf.Min(1 + stars, 6);
+            int want = stars <= 2 ? stars : Mathf.Min(stars + 1, 6);
             spawnT -= dt;
             if (alive < want && spawnT <= 0f)
             {
-                spawnT = 2.2f;
+                spawnT = 4f;
                 SpawnPolice();
             }
             // yakalanma
@@ -177,8 +177,8 @@ namespace Kirvana
                 Vector3 pos;
                 City.RandomLane(g.rnd, out ti, out tj, out dir, out lane, out pos);
                 float d = Util.FlatDist(pos, pp);
-                if (d < 60f || d > 150f) continue;
-                if (Util.InView(g.cam, pos + Vector3.up, 0.05f) && d < 110f) continue;
+                if (d < 85f || d > 170f) continue;
+                if (Util.InView(g.cam, pos + Vector3.up, 0.05f) && d < 140f) continue;
                 if (!Util.Free(pos, 2.4f)) continue;
                 Vector3 to = Util.Flat(pp - pos);
                 float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;

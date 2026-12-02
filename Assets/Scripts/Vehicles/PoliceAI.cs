@@ -60,11 +60,11 @@ namespace Kirvana
             if (losT <= 0f)
             {
                 losT = 0.3f;
-                hasLos = d < 75f && !Blocked(pos + Vector3.up * 1.4f, tp + Vector3.up * 1.0f);
+                hasLos = d < 60f && !Blocked(pos + Vector3.up * 1.4f, tp + Vector3.up * 1.0f);
             }
             Vector3 aim;
             float target;
-            float maxSp = v.def.maxSpeed * (0.62f + 0.07f * Wanted.I.stars);
+            float maxSp = v.def.maxSpeed * (0.55f + 0.06f * Wanted.I.stars);
             if (hasLos || d < 14f)
             {
                 aim = tp + tv * Mathf.Clamp(d / 25f, 0f, 1f);

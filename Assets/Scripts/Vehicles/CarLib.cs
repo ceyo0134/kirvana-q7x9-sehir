@@ -65,9 +65,9 @@ namespace Kirvana
         public static readonly CarDef Taxi = new CarDef("g_stanier_taksi", "Taksi", 9000, 1700, 5.4f, 185, 1.22f, 35, 0, false, CarRole.Taxi, true);
         public static readonly CarDef[] PoliceCars =
         {
-            new CarDef("g_interceptor", "Polis Takip", 0, 1800, 8.6f, 235, 1.45f, 36, 1, false, CarRole.Police, true),
-            new CarDef("g_stanier_polis", "Polis Cruiser", 0, 1750, 8.2f, 225, 1.42f, 36, 1, false, CarRole.Police, true),
-            new CarDef("g_granger_polis", "Polis SUV", 0, 2400, 7.8f, 215, 1.35f, 34, 1, false, CarRole.Police, true),
+            new CarDef("g_interceptor", "Polis Takip", 0, 1800, 6.3f, 195, 1.3f, 36, 1, false, CarRole.Police, true),
+            new CarDef("g_stanier_polis", "Polis Cruiser", 0, 1750, 6.0f, 185, 1.28f, 36, 1, false, CarRole.Police, true),
+            new CarDef("g_granger_polis", "Polis SUV", 0, 2400, 5.6f, 175, 1.22f, 34, 1, false, CarRole.Police, true),
         };
         public static CarDef Police { get { return PoliceCars[0]; } }
         public static CarDef Starter { get { return Civil[0]; } }

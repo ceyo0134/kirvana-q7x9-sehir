@@ -479,6 +479,14 @@ namespace Kirvana
 
         public void OnKill(Gunman g) { }
 
+        /// <summary>Hikaye gorevindeki dusmanlara ates etmek polisi cagirmaz.</summary>
+        public static bool MissionTarget(Transform t)
+        {
+            if (t == null || I == null || !I.active) return false;
+            Gunman gm = t.GetComponentInParent<Gunman>();
+            return gm != null && gm.mission;
+        }
+
         void End(bool failed)
         {
             if (talkNpc != null) { Game.I.rig.manual = false; Game.I.rig.SnapBehind(); talkNpc = null; }
@@ -529,10 +537,6 @@ namespace Kirvana
             failCheck = () => dom == null || dom.exploded ? "Kasırga hurda oldu!" : null;
             Obj("Eski otoparka git ve Kasırga'ya bin", lot, 3f);
             yield return Until(() => InCar(dom));
-            Wanted.I.Crime(1.05f, lot);
-            yield return Say("Ceyo: Bekçi polisi aradı galiba. Toz olmalıyım!");
-            Obj("Polisten kurtul (ya da tamirciye git)");
-            yield return Until(() => Wanted.I.stars == 0);
             Obj("Kasırga'yı Baran'ın garajına getir", GarageDrop, 5f);
             yield return Until(() => InCar(dom) && Near(GarageDrop, 6f) && dom.Speed < 4f);
             yield return Say(
@@ -555,7 +559,7 @@ namespace Kirvana
             yield return Until(() => Near(cp, 7f));
             yield return Say("Kurye: Geç kaldın! Polis telsizinde adın geçiyor. Al şunu ve kaybol!");
             if (courier != null) { courier.enabled = true; courier.keep = false; courier.Flee(g.PlayerPos); }
-            Wanted.I.SetStars(2);
+            Wanted.I.SetStars(1);
             Obj("Polisten kurtul");
             yield return Until(() => Wanted.I.stars == 0);
             Obj("Paketi Selin'e götür", SelinPos, 3f);
@@ -711,7 +715,6 @@ namespace Kirvana
             yield return Until(() => van != null && Util.FlatDist(van.transform.position, g.PlayerPos) < 35f);
             TrafficAI ta = van.GetComponent<TrafficAI>(); if (ta != null) Destroy(ta);
             van.gameObject.AddComponent<FleeAI>().Begin(0.9f);
-            Wanted.I.SetStars(2);
             g.Message("Minibüs kaçıyor! Durdur onu!", 2.5f);
             Follow("Minibüsü durdur!", van.transform);
             float st = 0f;
@@ -726,7 +729,7 @@ namespace Kirvana
             Obj("Minibüse bin");
             dynFollow = van.transform;
             yield return Until(() => InCar(van));
-            Wanted.I.SetStars(3);
+            Wanted.I.SetStars(2);
             Obj("Polisten kurtul");
             yield return Until(() => Wanted.I.stars == 0);
             Obj("Minibüsü Kemal'in deposuna götür", KemalDepot, 6f);
@@ -757,7 +760,6 @@ namespace Kirvana
                 Obj("Pusudan sağ çık (" + (5 - Alive(gang)) + "/5)");
                 yield return null;
             }
-            Wanted.I.SetStars(2);
             Obj("Baran'ın garajına kaç", Garage, 4f);
             yield return Until(() => Near(Garage, 6f) && (!g.inCar || g.car.Speed < 4f));
             yield return Say(
@@ -794,7 +796,6 @@ namespace Kirvana
             kc.isParked = false; kc.handbrake = 0f; kc.brake = 0f;
             kc.health = 900f;
             kc.gameObject.AddComponent<FleeAI>().Begin(0.72f);
-            Wanted.I.SetStars(2);
             g.Big("KEMAL KAÇIYOR!", new Color(1f, 0.35f, 0.25f), 2f);
             Follow("Kemal Reis'in arabasını durdur!", kc.transform);
             float st = 0f;

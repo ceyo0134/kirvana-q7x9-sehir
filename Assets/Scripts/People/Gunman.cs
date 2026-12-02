@@ -173,7 +173,7 @@ namespace Kirvana
             rb.isKinematic = false;
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             rb.velocity = vel * 0.6f + Vector3.up * Mathf.Min(4f, 1.5f + vel.magnitude * 0.1f);
-            if (byPlayer && Wanted.I != null) Wanted.I.Crime(faction == Faction.Police ? 1.5f : 0.4f, transform.position);
+            if (byPlayer && Wanted.I != null && !mission) Wanted.I.Crime(faction == Faction.Police ? 1.5f : 0.4f, transform.position);
             if (byPlayer && Story.I != null) Story.I.OnKill(this);
         }
 

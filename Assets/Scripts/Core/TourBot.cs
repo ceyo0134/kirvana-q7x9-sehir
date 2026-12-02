@@ -313,6 +313,50 @@ namespace Kirvana
                 yield return Shot("14_galeri");
                 Shops.I.Close();
             }
+            // araba galerisi: tum modeller yan yana (hatali model var mi?)
+            {
+                System.Collections.Generic.List<CarDef> defs = new System.Collections.Generic.List<CarDef>();
+                System.Collections.Generic.HashSet<string> seenM = new System.Collections.Generic.HashSet<string>();
+                foreach (CarDef[] arr in new[] { CarLib.Heroes, CarLib.Civil, CarLib.PoliceCars, new[] { CarLib.Bus, CarLib.Taxi } })
+                    foreach (CarDef d in arr) if (d != null && seenM.Add(d.model)) defs.Add(d);
+                float gx = 430f, gz0 = -250f, step = 9.5f;
+                System.Collections.Generic.List<Vehicle> gal = new System.Collections.Generic.List<Vehicle>();
+                for (int i = 0; i < defs.Count; i++)
+                {
+                    Vehicle v = CarLib.Spawn(defs[i], new Vector3(gx, 0.6f, gz0 + i * step), 90f);
+                    v.isParked = true; v.handbrake = 1f; v.brake = 1f;
+                    gal.Add(v);
+                }
+                yield return W(2.5f);
+                for (int i = 0; i < gal.Count; i++)
+                {
+                    Vehicle v = gal[i];
+                    int wn = 0;
+                    foreach (Transform w in v.wheels) if (w != null) wn++;
+                    LODGroup lg = v.GetComponent<LODGroup>();
+                    L("galeri " + i + ": " + defs[i].model + " (" + defs[i].name + ") teker=" + wn + " govde=" + v.body.size + " egim=" + v.transform.eulerAngles + " yer=" + v.transform.position.y.ToString("0.00") + " lod=" + (lg != null ? lg.lodCount.ToString() : "yok"));
+                }
+                int per = 5;
+                for (int gi = 0; gi * per < gal.Count; gi++)
+                {
+                    float zc = gz0 + (gi * per + Mathf.Min(per, gal.Count - gi * per) * 0.5f - 0.5f) * step;
+                    Cam(new Vector3(gx - 15f, 3.2f, zc - 10f), new Vector3(gx, 0.8f, zc));
+                    yield return W(0.6f);
+                    yield return Shot("17_galeri_" + gi);
+                }
+                // uzak gorunum (LOD1) kontrolu
+                foreach (Vehicle v in gal) { LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(1); }
+                for (int gi = 0; gi < 2; gi++)
+                {
+                    float zc = gz0 + (gi * per + 2f) * step;
+                    Cam(new Vector3(gx - 15f, 3.2f, zc - 10f), new Vector3(gx, 0.8f, zc));
+                    yield return W(0.6f);
+                    yield return Shot("18_galeri_lod_" + gi);
+                }
+                foreach (Vehicle v in gal) if (v != null) Destroy(v.gameObject);
+                g.rig.manual = false;
+            }
+
             // yuksek kalite karsilastirma
             g.ApplyQuality(2);
             Cam(streets[3], looks[3]);

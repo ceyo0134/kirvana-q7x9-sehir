@@ -418,7 +418,10 @@ namespace Kirvana
                 Pedestrian d = Pedestrian.Spawn(rnd, bx, bz, 0, 0f);
                 d.transform.position = new Vector3(dp.x, Mathf.Max(0f, dp.y), dp.z);
                 d.Flee(vp);
-                Wanted.I.Crime(v.isPolice ? 1.5f : 0.5f, vp);
+                bool witness = v.isPolice;
+                foreach (Pedestrian wp in Pedestrian.All) if (wp != null && !wp.knocked && Util.FlatDist(wp.transform.position, vp) < 20f) { witness = true; break; }
+                foreach (PoliceAI pw in PoliceAI.All) if (pw != null && Util.FlatDist(pw.transform.position, vp) < 50f) { witness = true; break; }
+                if (witness && !(Story.I != null && Story.I.active)) Wanted.I.Crime(v.isPolice ? 1.5f : 0.4f, vp);
                 if (ai != null) Destroy(ai);
                 if (pai != null) Destroy(pai);
                 Message(v.isPolice ? "Polis aracını çaldın!" : "Arabayı çaldın!", 1.5f);

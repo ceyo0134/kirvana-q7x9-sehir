@@ -146,7 +146,7 @@ namespace Kirvana
             Vector3 muzzle = eye + dir * 0.6f;
             FX.Flash(muzzle);
             Sfx.Play(Sfx.gun, muzzle, 0.9f);
-            Wanted.I.Crime(0.12f, transform.position);
+            if (!Story.MissionTarget(t)) Wanted.I.Crime(0.12f, transform.position);
             Vector3 hitPoint = muzzle + dir * 30f;
             if (t != null)
             {
