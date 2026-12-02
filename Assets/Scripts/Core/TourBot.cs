@@ -293,6 +293,37 @@ namespace Kirvana
                 g.rig.manual = false;
                 yield return W(1.5f);
                 braking = false;
+
+                // carpisma testi: onde yarim ortusen park halinde araba; oyuncu takilmadan siyirip gecmeli, carpilan itilmeli
+                Vector3 op = vt.position + vt.forward * 24f + vt.right * 1.2f;
+                op.y = 0.5f;
+                Vehicle obs = CarLib.Spawn(CarLib.Starter, op, vt.eulerAngles.y);
+                if (obs != null)
+                {
+                    obs.isParked = true;
+                    yield return W(0.8f);
+                    Vector3 o0 = obs.transform.position, p0 = vt.position;
+                    drive = true;
+                    float vMax = 0f, tt = 0f, vHit = -1f;
+                    while (tt < 4.5f)
+                    {
+                        tt += Time.deltaTime;
+                        vMax = Mathf.Max(vMax, g.car.Speed);
+                        if (vHit < 0f && Vector3.Distance(vt.position, obs.transform.position) < 5.2f) vHit = g.car.Speed;
+                        yield return null;
+                    }
+                    drive = false;
+                    float passed = Vector3.Dot(vt.position - obs.transform.position, vt.forward);
+                    L("carpisma: carpma hizi=" + vHit.ToString("0.0") + " m/s  sonra hiz=" + g.car.Speed.ToString("0.0") + " m/s  (en yuksek " + vMax.ToString("0.0") + ")  oyuncu yol=" + Vector3.Distance(p0, vt.position).ToString("0.0") +
+                      " m  carpilan itildi=" + Vector3.Distance(o0, obs.transform.position).ToString("0.0") + " m  gecti=" + (passed > 0f ? "EVET" : "HAYIR") + " (" + passed.ToString("0.0") + " m)  saglik=" + g.car.health.ToString("0"));
+                    Cam(vt.position - vt.forward * 9f + Vector3.up * 3.5f, obs.transform.position + Vector3.up * 0.6f);
+                    yield return null;
+                    yield return Shot("11d_carpisma");
+                    g.rig.manual = false;
+                    braking = true;
+                    yield return W(1f);
+                    braking = false;
+                }
             }
 
             g.waypoint = City.Node(6, 6) + new Vector3(3f, 0f, -30f);
