@@ -15,7 +15,7 @@ namespace Kirvana
         public static bool Active;
         string dir;
         readonly StringBuilder log = new StringBuilder();
-        public bool drive;
+        public bool drive, braking;
 
         public static void TryStart(GameObject host)
         {
@@ -270,11 +270,27 @@ namespace Kirvana
                 yield return W(1.5f);
                 yield return Shot("10_araba");
                 drive = true;
-                yield return W(4f);
+                yield return W(0.9f);
+                Transform vt = g.car.transform;
+                L("kalkis: ivme govde egimi (eksi = burun kalkik) = " + g.car.VisualPitch.ToString("0.0") + " derece");
+                Cam(vt.position + vt.right * 6.5f + vt.forward * 1.5f + Vector3.up * 1.1f, vt.position + Vector3.up * 0.7f);
+                yield return null;
+                yield return Shot("11a_kalkis_yan");
+                g.rig.manual = false;
+                yield return W(3.1f);
                 L("surus hizi: " + g.car.Speed.ToString("0.0") + " m/s  saglik=" + g.car.health + " motor=" + g.car.engineOn);
                 yield return Shot("11_surus");
                 Stats("surus");
                 drive = false;
+                braking = true;
+                yield return W(0.35f);
+                L("fren: govde egimi (arti = burun egik) = " + g.car.VisualPitch.ToString("0.0") + " derece");
+                Cam(vt.position + vt.right * 6.5f + vt.forward * 1.5f + Vector3.up * 1.1f, vt.position + Vector3.up * 0.7f);
+                yield return null;
+                yield return Shot("11c_fren_yan");
+                g.rig.manual = false;
+                yield return W(1.5f);
+                braking = false;
             }
 
             g.waypoint = City.Node(6, 6) + new Vector3(3f, 0f, -30f);
@@ -323,6 +339,11 @@ namespace Kirvana
         void Update()
         {
             Game g = Game.I;
+            if (braking && g != null && g.inCar && g.car != null)
+            {
+                g.car.throttle = 0f;
+                g.car.brake = 1f;
+            }
             if (drive && g != null && g.inCar && g.car != null)
             {
                 g.car.throttle = 1f;

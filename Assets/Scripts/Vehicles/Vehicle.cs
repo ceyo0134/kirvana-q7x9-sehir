@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Kirvana
@@ -92,6 +93,16 @@ namespace Kirvana
             k = d.mass * 32f;
             c = 2f * Mathf.Sqrt(k * d.mass * 0.25f) * 0.38f;
             preload = d.mass * 9.81f * 0.25f;
+
+            List<Transform> bp = new List<Transform>();
+            if (b != null) bp.Add(b);
+            Transform lod = transform.Find("lod1");
+            if (lod != null) bp.Add(lod);
+            bodyParts = bp.ToArray();
+            bodyBasePos = new Vector3[bodyParts.Length];
+            bodyBaseRot = new Quaternion[bodyParts.Length];
+            for (int i = 0; i < bodyParts.Length; i++) { bodyBasePos[i] = bodyParts[i].localPosition; bodyBaseRot[i] = bodyParts[i].localRotation; }
+            bodyPivot = new Vector3(body.center.x, Mathf.Max(0.3f, wheelPos[0].y), body.center.z);
 
             if (d.role == CarRole.Police) DressPolice(d.livery);
             else if (d.role == CarRole.Taxi && !d.livery) DressTaxi();
@@ -229,7 +240,7 @@ namespace Kirvana
                     Vector3 cv = rb.GetPointVelocity(hit.point);
                     float vLat = Vector3.Dot(cv, wr), vLong = Vector3.Dot(cv, wf);
                     float grip = def.grip * ((!front[i] && handbrake > 0.5f) ? 0.38f : 1f);
-                    float fLat = -vLat * def.mass * 0.25f / dt * 0.6f;
+                    float fLat = -vLat * def.mass * 0.25f * 22f;
                     float fLong = 0f;
                     if (driven[i]) fLong += engine / drivenCount;
                     float brk = brake;
@@ -243,7 +254,8 @@ namespace Kirvana
                     float maxF = load * grip;
                     Vector2 f = new Vector2(fLat, fLong);
                     if (f.sqrMagnitude > maxF * maxF) f = f.normalized * maxF;
-                    rb.AddForceAtPosition(wr * f.x + wf * f.y, hit.point + up * 0.3f);
+                    rb.AddForceAtPosition(wr * f.x, hit.point + up * 0.3f);
+                    rb.AddForceAtPosition(wf * f.y, hit.point + up * 0.05f);
                 }
                 else
                 {
@@ -283,7 +295,39 @@ namespace Kirvana
                 Vector3 av = rb.angularVelocity;
                 Vector3 rollAxis = transform.forward;
                 float roll = Vector3.Dot(av, rollAxis);
-                rb.AddTorque(-rollAxis * roll * def.mass * 0.6f);
+                rb.AddTorque(-rollAxis * roll * def.mass * 0.45f);
+            }
+            // govde hareketi icin yerel ivme
+            Vector3 vel = rb.velocity;
+            Vector3 acc = (vel - lastVel) / dt;
+            lastVel = vel;
+            groundedCount = g;
+            Vector3 al = transform.InverseTransformDirection(acc);
+            if (g == 0 || al.sqrMagnitude > 900f) al = Vector3.zero;   // havada / carpismada ani sicrama yok
+            accLocal = Vector3.Lerp(accLocal, al, 0.25f);
+        }
+
+        void BodyMotion(float dt)
+        {
+            if (bodyParts == null || bodyParts.Length == 0 || dt <= 0f) return;
+            if (!isPlayer && Game.I != null && Game.I.cam != null && (Game.I.cam.transform.position - transform.position).sqrMagnitude > 70f * 70f) return;
+            // hedef acilar (derece): ileri ivme -> burun kalkar; fren/geri ivme -> burun egilir; viraj -> dis tarafa yatar
+            float tp = Mathf.Clamp(-accLocal.z * 0.55f, -4.5f, 5.5f);
+            float tr = Mathf.Clamp(accLocal.x * 0.5f, -5f, 5f);
+            if (exploded) { tp = 0f; tr = 0f; }
+            const float w = 10f, z = 0.38f;     // yay: hafif salinimli (durunca bir kez sallanir)
+            pitchV += ((tp - pitch) * w * w - 2f * z * w * pitchV) * dt;
+            rollV += ((tr - roll) * w * w - 2f * z * w * rollV) * dt;
+            pitch += pitchV * dt;
+            roll += rollV * dt;
+            pitch = Mathf.Clamp(pitch, -7f, 7f);
+            roll = Mathf.Clamp(roll, -7f, 7f);
+            Quaternion r = Quaternion.Euler(pitch, 0f, roll);
+            for (int i = 0; i < bodyParts.Length; i++)
+            {
+                if (bodyParts[i] == null) continue;
+                bodyParts[i].localRotation = r * bodyBaseRot[i];
+                bodyParts[i].localPosition = bodyPivot + r * (bodyBasePos[i] - bodyPivot);
             }
         }
 
@@ -291,6 +335,7 @@ namespace Kirvana
         {
             float dt = Time.deltaTime;
             float fwd = ForwardSpeed;
+            BodyMotion(dt);
             for (int i = 0; i < 4; i++)
             {
                 if (wheels[i] == null) continue;
@@ -355,6 +400,17 @@ namespace Kirvana
         }
 
         float bornT = -1f;
+
+        // ---- gorsel govde hareketi: agirlik transferi (kalkista burun kalkar, frende burun egilir, virajda yatar)
+        Transform[] bodyParts;
+        Vector3[] bodyBasePos;
+        Quaternion[] bodyBaseRot;
+        Vector3 bodyPivot;
+        Vector3 lastVel, accLocal;
+        float pitch, pitchV, roll, rollV;
+        int groundedCount;
+        public float VisualPitch { get { return pitch; } }
+        public float VisualRoll { get { return roll; } }
 
         public void Damage(float dmg, Vector3 at, bool byPlayer)
         {
