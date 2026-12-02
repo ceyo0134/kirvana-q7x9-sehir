@@ -257,10 +257,7 @@ namespace Kirvana
             else if (k == BlockKind.Park) Park(mb, go, cx, cz);
             else Parking(mb, cx, cz);
 
-            MeshFilter mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = mb.Build(go.name);
-            MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = BlockMats();
+            mb.Attach(go, BlockMats());
 
             // nakit noktalari (kaldirim koseleri)
             if (rnd.NextDouble() < 0.6) cashSpots.Add(new Vector3(cx + (rnd.NextDouble() < 0.5 ? -1 : 1) * 30f, CURB + 0.7f, cz + Rf(-20, 20)));
@@ -441,8 +438,7 @@ namespace Kirvana
                 float w = Rf(10, 22), d = Rf(10, 22), h = Rf(8, 30);
                 mb.Box(new Vector3(p.x - w / 2, 0, p.z - d / 2), new Vector3(p.x + w / 2, h, p.z + d / 2), 5 + Ri(0, 6), 4, 1f / 6f, 1f / 6.4f, 0.1f);
             }
-            go.AddComponent<MeshFilter>().sharedMesh = mb.Build("dis");
-            go.AddComponent<MeshRenderer>().sharedMaterials = BlockMats();
+            mb.Attach(go, BlockMats());
         }
 
         void BuildLamps()

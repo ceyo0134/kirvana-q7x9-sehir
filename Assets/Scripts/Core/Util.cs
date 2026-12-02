@@ -193,15 +193,37 @@ namespace Kirvana
             return m;
         }
 
+        /// <summary>Bos alt-mesh'leri atarak nesneye MeshFilter/MeshRenderer ekler.</summary>
+        public void Attach(GameObject go, Material[] mats, bool shadows = true)
+        {
+            List<int> keep = new List<int>();
+            for (int i = 0; i < subs.Count; i++) if (subs[i].Count > 0) keep.Add(i);
+            Mesh m = new Mesh();
+            m.name = go.name;
+            if (v.Count > 65000) m.indexFormat = IndexFormat.UInt32;
+            m.SetVertices(v);
+            m.SetNormals(n);
+            m.SetUVs(0, uv);
+            m.subMeshCount = Mathf.Max(1, keep.Count);
+            Material[] used = new Material[Mathf.Max(1, keep.Count)];
+            for (int k = 0; k < keep.Count; k++)
+            {
+                m.SetTriangles(subs[keep[k]], k);
+                used[k] = mats[Mathf.Min(keep[k], mats.Length - 1)];
+            }
+            if (keep.Count == 0) used[0] = mats[0];
+            m.RecalculateBounds();
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            MeshRenderer mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = used;
+            mr.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+        }
+
         public GameObject Make(string name, Transform parent, Material[] mats, bool shadows = true)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            MeshFilter mf = go.AddComponent<MeshFilter>();
-            mf.sharedMesh = Build(name);
-            MeshRenderer mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = mats;
-            mr.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            Attach(go, mats, shadows);
             return go;
         }
     }
