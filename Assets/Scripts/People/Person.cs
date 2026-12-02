@@ -70,6 +70,7 @@ namespace Kirvana
             g.name = "govde";
             g.transform.localPosition = Vector3.zero;
             g.transform.localRotation = Quaternion.identity;
+            foreach (Transform t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = City.LayerPeople;
             Person p = g.AddComponent<Person>();
             p.anim = g.GetComponentInChildren<Animation>();
             foreach (Transform t in g.GetComponentsInChildren<Transform>(true))

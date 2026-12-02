@@ -22,11 +22,15 @@ namespace Kirvana
         GUIStyle sLabel, sBig, sSmall, sBtn, sMoney, sCenter, sLeft;
         Vector2 scroll;
         int quality;
+        bool showFps;
+        float fpsAcc, fpsShown;
+        int fpsN;
         string shopMsg = "";
         float shopMsgT;
 
         void Start()
         {
+            useGUILayout = false;
             tCircle = MakeCircle(128, false);
             tRing = MakeCircle(128, true);
             tDisc = MakeCircle(64, false);
@@ -36,6 +40,7 @@ namespace Kirvana
             tWhite.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white });
             tWhite.Apply();
             quality = PlayerPrefs.GetInt("kalite", 1);
+            showFps = PlayerPrefs.GetInt("fpsgoster", 0) == 1;
         }
 
         // ---------------------------------------------------------------- dokular
@@ -137,6 +142,9 @@ namespace Kirvana
         // ---------------------------------------------------------------- girdi
         void Update()
         {
+            fpsAcc += Time.unscaledDeltaTime;
+            fpsN++;
+            if (fpsAcc >= 0.5f) { fpsShown = fpsN / fpsAcc; fpsAcc = 0f; fpsN = 0; }
             Layout();
             enterTap = jumpTap = punchTap = menuTap = mapTap = false;
             gas = brake = handbrake = horn = sprint = nitro = fire = false;
@@ -266,16 +274,34 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- cizim yardimcilari
+        readonly System.Collections.Generic.Dictionary<long, GUIStyle> stCache = new System.Collections.Generic.Dictionary<long, GUIStyle>();
+
+        /// <summary>Onbellekli stil: her karede yeni GUIStyle uretip cop toplayiciyi yormamak icin.</summary>
+        GUIStyle St(GUIStyle b, float size, int align = -1, int fstyle = -1, int wrap = -1)
+        {
+            int fs = Mathf.Max(1, (int)(size * S));
+            long k = ((((long)b.GetHashCode() * 397L + fs) * 31L + align) * 31L + fstyle) * 31L + wrap;
+            GUIStyle st;
+            if (stCache.TryGetValue(k, out st)) return st;
+            st = new GUIStyle(b) { fontSize = fs };
+            if (align >= 0) st.alignment = (TextAnchor)align;
+            if (fstyle >= 0) st.fontStyle = (FontStyle)fstyle;
+            if (wrap >= 0) st.wordWrap = wrap == 1;
+            stCache[k] = st;
+            return st;
+        }
+
         void Styles()
         {
             if (sLabel != null && sLabel.fontSize == (int)(24 * S)) return;
+            stCache.Clear();
             sLabel = new GUIStyle(GUI.skin.label) { fontSize = (int)(24 * S), fontStyle = FontStyle.Bold };
             sLabel.normal.textColor = Color.white;
-            sSmall = new GUIStyle(sLabel) { fontSize = (int)(17 * S) };
-            sBig = new GUIStyle(sLabel) { fontSize = (int)(60 * S), alignment = TextAnchor.MiddleCenter };
+            sSmall = St(sLabel, 17);
+            sBig = St(sLabel, 60, (int)TextAnchor.MiddleCenter);
             sCenter = new GUIStyle(sLabel) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             sLeft = new GUIStyle(sLabel) { alignment = TextAnchor.UpperLeft, wordWrap = true };
-            sMoney = new GUIStyle(sLabel) { fontSize = (int)(34 * S), alignment = TextAnchor.UpperRight };
+            sMoney = St(sLabel, 34, (int)TextAnchor.UpperRight);
             sBtn = new GUIStyle(GUI.skin.button) { fontSize = (int)(26 * S), fontStyle = FontStyle.Bold };
         }
 
@@ -312,11 +338,11 @@ namespace Kirvana
                 GUI.DrawTexture(new Rect(b.x - b.z * 0.5f, b.y - b.z * 0.5f, b.z, b.z), tArrow);
                 GUI.matrix = old;
                 if (string.IsNullOrEmpty(label)) return;
-                GUIStyle st2 = new GUIStyle(sCenter) { fontSize = (int)(14 * S) };
+                GUIStyle st2 = St(sCenter, 14);
                 Shadow(new Rect(r.x, r.y + r.height * 0.62f, r.width, r.height * 0.35f), label, st2, Color.white);
                 return;
             }
-            GUIStyle st = new GUIStyle(sCenter) { fontSize = (int)(Mathf.Min(22f, b.z / S * 0.36f) * S) };
+            GUIStyle st = St(sCenter, Mathf.Min(22f, b.z / S * 0.36f));
             Shadow(r, label, st, Color.white);
         }
 
@@ -336,7 +362,7 @@ namespace Kirvana
             GUI.color = Color.white;
             if (!string.IsNullOrEmpty(letter))
             {
-                GUIStyle st = new GUIStyle(sCenter) { fontSize = (int)(s * 0.62f), wordWrap = false };
+                GUIStyle st = St(sCenter, s * 0.62f / S, -1, -1, 0);
                 st.normal.textColor = Color.black;
                 GUI.Label(new Rect(p.x - s / 2, p.y - s / 2, s, s), letter, st);
             }
@@ -349,6 +375,8 @@ namespace Kirvana
             if (g == null || g.city == null) return;
             Layout();
             Styles();
+            Event ev = Event.current;
+            if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
                 case GameState.Paused: Menu(g); return;
@@ -384,7 +412,7 @@ namespace Kirvana
         {
             Story st = Story.I;
             if (st == null) return;
-            GUIStyle ns = new GUIStyle(sCenter) { fontSize = (int)(17 * S), wordWrap = false };
+            GUIStyle ns = St(sCenter, 17, -1, -1, 0);
             foreach (Story.Npc n in st.npcs)
             {
                 if (n.root == null || !n.root.gameObject.activeInHierarchy) continue;
@@ -400,10 +428,12 @@ namespace Kirvana
 
         void Stats(Game g)
         {
+            if (showFps)
+                Shadow(new Rect(miniRect.x, H - 34 * S, 200 * S, 30 * S), Mathf.RoundToInt(fpsShown) + " FPS", St(sLeft, 20), fpsShown >= 55f ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.6f, 0.3f));
             float rx = W - 450 * S;
             Shadow(new Rect(rx, 16 * S, 360 * S, 44 * S), Util.Money(g.money), sMoney, new Color(0.45f, 0.95f, 0.45f));
             int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
-            GUIStyle clock = new GUIStyle(sMoney) { fontSize = (int)(22 * S) };
+            GUIStyle clock = St(sMoney, 22);
             Shadow(new Rect(rx, 58 * S, 360 * S, 30 * S), hh.ToString("00") + ":" + mm.ToString("00"), clock, Color.white);
             Bar(new Rect(W - 390 * S, 92 * S, 300 * S, 14 * S), g.health / 100f, g.health > 30 ? new Color(0.35f, 0.85f, 0.35f) : new Color(0.95f, 0.25f, 0.2f));
             float y = 110 * S;
@@ -420,20 +450,20 @@ namespace Kirvana
             }
             GUI.color = Color.white;
             if (g.hasGun && !g.inCar)
-                Shadow(new Rect(rx, y + 46 * S, 360 * S, 30 * S), "TABANCA  " + g.ammo, new GUIStyle(sMoney) { fontSize = (int)(20 * S) }, g.ammo > 0 ? Color.white : new Color(1f, 0.4f, 0.3f));
+                Shadow(new Rect(rx, y + 46 * S, 360 * S, 30 * S), "TABANCA  " + g.ammo, St(sMoney, 20), g.ammo > 0 ? Color.white : new Color(1f, 0.4f, 0.3f));
         }
 
         void CarInfo(Vehicle v)
         {
             int kmh = Mathf.RoundToInt(Mathf.Abs(v.ForwardSpeed) * 3.6f);
-            Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", new GUIStyle(sCenter) { fontSize = (int)(40 * S) }, Color.white);
-            Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, new GUIStyle(sCenter) { fontSize = (int)(19 * S) }, new Color(1, 1, 1, 0.85f));
+            Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", St(sCenter, 40), Color.white);
+            Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, St(sCenter, 19), new Color(1, 1, 1, 0.85f));
             Bar(new Rect(W * 0.5f - 85 * S, H - 22 * S, 80 * S, 9 * S), v.health / 1000f, new Color(0.95f, 0.6f, 0.15f));
             Bar(new Rect(W * 0.5f + 5 * S, H - 22 * S, 80 * S, 9 * S), v.nitro, new Color(0.3f, 0.6f, 1f));
             if (v.driftScore > 12f)
-                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.62f, 400 * S, 50 * S), "DRİFT  " + Mathf.RoundToInt(v.driftScore), new GUIStyle(sCenter) { fontSize = (int)(34 * S) }, new Color(1f, 0.85f, 0.25f));
+                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.62f, 400 * S, 50 * S), "DRİFT  " + Mathf.RoundToInt(v.driftScore), St(sCenter, 34), new Color(1f, 0.85f, 0.25f));
             if (v.airT > 0.6f)
-                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.55f, 400 * S, 50 * S), "HAVADA! " + v.airT.ToString("0.0") + " sn", new GUIStyle(sCenter) { fontSize = (int)(30 * S) }, Color.white);
+                Shadow(new Rect(W * 0.5f - 200 * S, H * 0.55f, 400 * S, 50 * S), "HAVADA! " + v.airT.ToString("0.0") + " sn", St(sCenter, 30), Color.white);
         }
 
         void Objective(Game g)
@@ -461,7 +491,7 @@ namespace Kirvana
             GUI.DrawTexture(new Rect(c.x - 22 * S, c.y - 22 * S, 44 * S, 44 * S), tArrow);
             GUI.matrix = old;
             GUI.color = Color.white;
-            Shadow(new Rect(W * 0.5f - 100 * S, c.y + 20 * S, 200 * S, 30 * S), Mathf.RoundToInt(to.magnitude) + " m", new GUIStyle(sCenter) { fontSize = (int)(20 * S) }, Color.white);
+            Shadow(new Rect(W * 0.5f - 100 * S, c.y + 20 * S, 200 * S, 30 * S), Mathf.RoundToInt(to.magnitude) + " m", St(sCenter, 20), Color.white);
         }
 
         void Dialogue()
@@ -470,9 +500,9 @@ namespace Kirvana
             if (st == null || !st.talking) return;
             Rect r = new Rect(W * 0.5f - 520 * S, H - 210 * S, 1040 * S, 170 * S);
             Box(r, new Color(0, 0, 0, 0.72f));
-            Shadow(new Rect(r.x + 24 * S, r.y + 14 * S, r.width - 48 * S, 36 * S), st.speaker, new GUIStyle(sLeft) { fontSize = (int)(26 * S) }, Story.ColorOf(st.speaker));
-            Shadow(new Rect(r.x + 24 * S, r.y + 54 * S, r.width - 48 * S, 100 * S), st.line, new GUIStyle(sLeft) { fontSize = (int)(25 * S), fontStyle = FontStyle.Normal }, Color.white);
-            Shadow(new Rect(r.xMax - 210 * S, r.yMax - 34 * S, 200 * S, 30 * S), "dokun ›", new GUIStyle(sSmall) { alignment = TextAnchor.MiddleRight }, new Color(1, 1, 1, 0.6f));
+            Shadow(new Rect(r.x + 24 * S, r.y + 14 * S, r.width - 48 * S, 36 * S), st.speaker, St(sLeft, 26), Story.ColorOf(st.speaker));
+            Shadow(new Rect(r.x + 24 * S, r.y + 54 * S, r.width - 48 * S, 100 * S), st.line, St(sLeft, 25, -1, (int)FontStyle.Normal), Color.white);
+            Shadow(new Rect(r.xMax - 210 * S, r.yMax - 34 * S, 200 * S, 30 * S), "dokun ›", St(sSmall, 17, (int)TextAnchor.MiddleRight), new Color(1, 1, 1, 0.6f));
         }
 
         void Controls(Game g, bool car)
@@ -504,7 +534,7 @@ namespace Kirvana
                     GUI.color = new Color(1, 1, 1, 0.12f);
                     GUI.DrawTexture(new Rect(150 * S - R, H - 170 * S - R, 2 * R, 2 * R), tCircle);
                     GUI.color = Color.white;
-                    Shadow(new Rect(150 * S - R, H - 182 * S, 2 * R, 24 * S), "HAREKET", new GUIStyle(sCenter) { fontSize = (int)(15 * S) }, new Color(1, 1, 1, 0.45f));
+                    Shadow(new Rect(150 * S - R, H - 182 * S, 2 * R, 24 * S), "HAREKET", St(sCenter, 15), new Color(1, 1, 1, 0.45f));
                 }
                 Circle(bJump, new Color(0.3f, 0.6f, 1f), "ZIPLA", false);
                 Circle(bPunch, new Color(0.9f, 0.5f, 0.25f), "VUR", false);
@@ -587,7 +617,7 @@ namespace Kirvana
             GUIUtility.RotateAroundPivot(yaw, r.center);
             GUI.DrawTexture(new Rect(r.center.x - 11 * S, r.center.y - 11 * S, 22 * S, 22 * S), tArrow);
             GUI.matrix = old;
-            Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), "HARİTA için dokun", new GUIStyle(sCenter) { fontSize = (int)(13 * S) }, new Color(1, 1, 1, 0.6f));
+            Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), "HARİTA için dokun", St(sCenter, 13), new Color(1, 1, 1, 0.6f));
         }
 
         void Line(Vector2 a, Vector2 b, float w, Color c)
@@ -636,7 +666,7 @@ namespace Kirvana
             GUI.DrawTexture(new Rect(c.x - 15 * S, c.y - 15 * S, 30 * S, 30 * S), tArrow);
             GUI.matrix = old;
             GUI.color = Color.white;
-            Shadow(new Rect(r.x + 50 * S, r.y, r.width - 54 * S, r.height), Gps.hint, new GUIStyle(sLeft) { fontSize = (int)(17 * S), alignment = TextAnchor.MiddleLeft }, Color.white);
+            Shadow(new Rect(r.x + 50 * S, r.y, r.width - 54 * S, r.height), Gps.hint, St(sLeft, 17, (int)TextAnchor.MiddleLeft), Color.white);
         }
 
         void RouteDots(Game g, Vector3 pp, float k)
@@ -694,7 +724,7 @@ namespace Kirvana
                     for (int i = 1; i < Gps.route.Count; i++)
                         Line(P(Gps.route[i - 1]), P(Gps.route[i]), pass == 0 ? 8f * S : 4.5f * S, pass == 0 ? new Color(0f, 0f, 0f, 0.6f) : rc);
                 GUI.color = Color.white;
-                Shadow(new Rect(r.x + 8 * S, r.yMax - 34 * S, r.width, 30 * S), "Rota: " + Mathf.RoundToInt(Gps.total) + " m", new GUIStyle(sLeft) { fontSize = (int)(18 * S) }, Color.white);
+                Shadow(new Rect(r.x + 8 * S, r.yMax - 34 * S, r.width, 30 * S), "Rota: " + Mathf.RoundToInt(Gps.total) + " m", St(sLeft, 18), Color.white);
             }
             Story st = Story.I;
             if (st != null && st.giverVisible) Blip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
@@ -719,9 +749,9 @@ namespace Kirvana
 
             // lejant
             float lx = r.xMax + 24 * S, ly = 30 * S, lw = W - lx - 20 * S;
-            Shadow(new Rect(lx, ly, lw, 44 * S), "CEYO CITY HARİTASI", new GUIStyle(sLeft) { fontSize = (int)(30 * S) }, new Color(1f, 0.85f, 0.25f));
+            Shadow(new Rect(lx, ly, lw, 44 * S), "CEYO CITY HARİTASI", St(sLeft, 30), new Color(1f, 0.85f, 0.25f));
             ly += 56 * S;
-            GUIStyle ls = new GUIStyle(sLeft) { fontSize = (int)(19 * S), fontStyle = FontStyle.Normal };
+            GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
             if (st != null && st.progress < Story.Count)
             {
                 LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
@@ -761,11 +791,11 @@ namespace Kirvana
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
             Rect panel = new Rect(W * 0.5f - 500 * S, 30 * S, 1000 * S, H - 60 * S);
             Box(panel, new Color(0.08f, 0.09f, 0.12f, 0.95f));
-            Shadow(new Rect(panel.x + 24 * S, panel.y + 14 * S, 600 * S, 50 * S), Shops.Names[(int)k], new GUIStyle(sLeft) { fontSize = (int)(38 * S) }, Shops.Colors[(int)k]);
-            Shadow(new Rect(panel.xMax - 400 * S, panel.y + 18 * S, 376 * S, 44 * S), Util.Money(g.money), new GUIStyle(sMoney) { fontSize = (int)(30 * S) }, new Color(0.45f, 0.95f, 0.45f));
+            Shadow(new Rect(panel.x + 24 * S, panel.y + 14 * S, 600 * S, 50 * S), Shops.Names[(int)k], St(sLeft, 38), Shops.Colors[(int)k]);
+            Shadow(new Rect(panel.xMax - 400 * S, panel.y + 18 * S, 376 * S, 44 * S), Util.Money(g.money), St(sMoney, 30), new Color(0.45f, 0.95f, 0.45f));
             float x = panel.x + 24 * S, y = panel.y + 80 * S, w = panel.width - 48 * S;
             float bh = 70 * S;
-            GUIStyle info = new GUIStyle(sLeft) { fontSize = (int)(22 * S), fontStyle = FontStyle.Normal };
+            GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal);
             if (k == ShopKind.Galeri)
             {
                 Rect view = new Rect(x, y, w, panel.yMax - y - 110 * S);
@@ -831,8 +861,8 @@ namespace Kirvana
         void Menu(Game g)
         {
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
-            Shadow(new Rect(0, 26 * S, W, 90 * S), "CEYO CITY", new GUIStyle(sBig) { fontSize = (int)(62 * S) }, new Color(1f, 0.82f, 0.2f));
-            float bw = 440 * S, bh = 72 * S, x = W * 0.5f - bw / 2, y = 135 * S;
+            Shadow(new Rect(0, 26 * S, W, 90 * S), "CEYO CITY", St(sBig, 62), new Color(1f, 0.82f, 0.2f));
+            float bw = 440 * S, bh = 64 * S, x = W * 0.5f - bw / 2, y = 120 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "DEVAM ET", sBtn)) g.Pause(false);
             y += bh + 14 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "HARİTA", sBtn)) g.SetState(GameState.Map);
@@ -844,12 +874,21 @@ namespace Kirvana
                 g.ApplyQuality(quality);
             }
             y += bh + 14 * S;
+            int fps = PlayerPrefs.GetInt("fps", 90);
+            if (GUI.Button(new Rect(x, y, bw * 0.62f, bh), "FPS: " + fps, sBtn))
+                g.ApplyFps(fps == 60 ? 90 : (fps == 90 ? 120 : 60));
+            if (GUI.Button(new Rect(x + bw * 0.65f, y, bw * 0.35f, bh), showFps ? "SAYAÇ ✓" : "SAYAÇ", St(sBtn, 20)))
+            {
+                showFps = !showFps;
+                PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0);
+            }
+            y += bh + 14 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "YENİDEN DOĞ", sBtn)) { g.Pause(false); g.Respawn(g.city.hospitalSpawn, ""); }
             y += bh + 22 * S;
             Story st = Story.I;
             string prog = st != null ? (st.progress >= Story.Count ? "Hikâye: TAMAMLANDI" : "Hikâye: " + st.progress + "/" + Story.Count) : "";
             Shadow(new Rect(0, y, W, 40 * S), prog + "     Para: " + Util.Money(g.money) + "     Görev: " + g.missionsDone, sCenter, Color.white);
-            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", new GUIStyle(sCenter) { fontSize = (int)(14 * S), fontStyle = FontStyle.Normal }, new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
     }
 }

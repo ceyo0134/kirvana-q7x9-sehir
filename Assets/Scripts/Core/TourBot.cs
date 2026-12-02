@@ -57,6 +57,27 @@ namespace Kirvana
             L("goruntu: " + name + "  fps~" + (1f / Mathf.Max(0.001f, Time.smoothDeltaTime)).ToString("0.0"));
         }
 
+        void Stats(string tag)
+        {
+            int vis = 0, draws = 0, statics = 0;
+            long tris = 0;
+            int skinned = 0;
+            foreach (Renderer r in FindObjectsOfType<Renderer>())
+            {
+                if (!r.enabled || !r.isVisible) continue;
+                vis++;
+                draws += r.sharedMaterials.Length;
+                if (r.isPartOfStaticBatch) { statics++; continue; }
+                Mesh m = null;
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf != null) m = mf.sharedMesh;
+                SkinnedMeshRenderer sk = r as SkinnedMeshRenderer;
+                if (sk != null) { m = sk.sharedMesh; skinned++; }
+                if (m != null) for (int i = 0; i < m.subMeshCount; i++) tris += m.GetIndexCount(i) / 3;
+            }
+            L("ISTATISTIK " + tag + ": gorunur renderer=" + vis + " (statik " + statics + ", iskeletli " + skinned + ")  malzeme cizimi~" + draws + "  dinamik ucgen=" + tris);
+        }
+
         IEnumerator W(float s)
         {
             float t = 0f;
@@ -112,6 +133,7 @@ namespace Kirvana
             Diag("oyuncu govde", g.player.body != null ? g.player.body.transform : null);
             L("yaya sayisi: " + Pedestrian.All.Count + "  arac: " + FindObjectsOfType<Vehicle>().Length);
             yield return Shot("01_baslangic");
+            Stats("baslangic");
 
             Transform pt = g.player.transform;
             Cam(pt.position + pt.forward * 3.2f + Vector3.up * 1.5f, pt.position + Vector3.up * 1.0f);
@@ -168,6 +190,7 @@ namespace Kirvana
                 Cam(streets[i], looks[i]);
                 yield return W(1.2f);
                 yield return Shot("06_sokak_" + i);
+                Stats("sokak_" + i);
             }
             g.rig.manual = false;
 
@@ -220,6 +243,7 @@ namespace Kirvana
                 yield return W(4f);
                 L("surus hizi: " + g.car.Speed.ToString("0.0") + " m/s  saglik=" + g.car.health + " motor=" + g.car.engineOn);
                 yield return Shot("11_surus");
+                Stats("surus");
                 drive = false;
             }
 

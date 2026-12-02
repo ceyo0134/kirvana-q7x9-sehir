@@ -33,7 +33,11 @@ namespace Kirvana
         PostProcessLayer ppLayer;
         AmbientOcclusion ppAO;
         Bloom ppBloom;
-        public const int CarLayer = 9;
+        public const int CarLayer = City.LayerCar;
+        Vector3 probePos = new Vector3(0f, -999f, 0f);
+        float probeT;
+        int probeId = -1;
+        int probeRes = 128;
         float downT, lastHurt, hornCd, nearScan, saveT;
         Vector3 respawnAt;
         int nativeW, nativeH;
@@ -48,8 +52,9 @@ namespace Kirvana
 
         void Start()
         {
-            Application.targetFrameRate = 60;
             QualitySettings.vSyncCount = 0;
+            QualitySettings.pixelLightCount = 1;
+            ApplyFps(PlayerPrefs.GetInt("fps", 90));
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             nativeW = Display.main.systemWidth;
             nativeH = Display.main.systemHeight;
@@ -168,8 +173,9 @@ namespace Kirvana
             probe.farClipPlane = 600f;
             probe.importance = 0;
             probe.intensity = 1f;
-            probe.cullingMask = ~(1 << CarLayer);
-            probe.shadowDistance = 60f;
+            probe.cullingMask = 1;   // sadece binalar/yol (Default); araba, insan, agac, esya yok
+            probe.shadowDistance = 0f;
+            probe.hdr = false;
         }
 
         public void ApplyQuality(int q)
@@ -181,76 +187,136 @@ namespace Kirvana
                 QualitySettings.shadows = ShadowQuality.Disable;
                 QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.None;
-                if (pop != null) { pop.trafficTarget = 12; pop.pedTarget = 18; }
+                if (pop != null) { pop.trafficTarget = 12; pop.pedTarget = 16; }
                 cam.farClipPlane = 320f;
                 RenderSettings.fogStartDistance = 90f;
                 RenderSettings.fogEndDistance = 310f;
-                SetRes(0.7f);
+                SetRes(0.5f);
             }
             else if (q == 1)
             {
-                QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 60f;
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowDistance = 40f;
                 QualitySettings.shadowCascades = 1;
-                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
                 QualitySettings.antiAliasing = 0;
-                if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 20; pop.pedTarget = 30; }
-                cam.farClipPlane = 430f;
-                RenderSettings.fogStartDistance = 150f;
-                RenderSettings.fogEndDistance = 420f;
-                SetRes(0.85f);
+                if (sun != null) sun.shadows = LightShadows.Hard;
+                if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 24; }
+                cam.farClipPlane = 330f;
+                RenderSettings.fogStartDistance = 110f;
+                RenderSettings.fogEndDistance = 325f;
+                SetRes(0.65f);
             }
             else
             {
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 95f;
+                QualitySettings.shadowDistance = 55f;
                 QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
                 QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 26; pop.pedTarget = 40; }
-                cam.farClipPlane = 430f;
-                RenderSettings.fogStartDistance = 160f;
-                RenderSettings.fogEndDistance = 430f;
-                SetRes(1f);
+                if (pop != null) { pop.trafficTarget = 22; pop.pedTarget = 30; }
+                cam.farClipPlane = 380f;
+                RenderSettings.fogStartDistance = 130f;
+                RenderSettings.fogEndDistance = 375f;
+                SetRes(0.75f);
             }
         }
 
-        /// <summary>Goruntu efektleri: parlama (bloom), ACES renk, golge (AO), kameraya bagli canli yansima.</summary>
+        /// <summary>Goruntu efektleri ve performans ayarlari (Snapdragon 7 serisinde 60+ FPS hedefi).</summary>
         void ApplyFx(int q)
         {
-            QualitySettings.anisotropicFiltering = q >= 1 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
-            QualitySettings.lodBias = q == 2 ? 2f : 1.2f;
+            QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
+            QualitySettings.lodBias = q == 2 ? 1.3f : (q == 1 ? 1.0f : 0.7f);
+            QualitySettings.shadowProjection = ShadowProjection.CloseFit;
             if (ppLayer != null) ppLayer.enabled = q >= 1;
-            if (cam != null) cam.allowHDR = q >= 1;
-            if (ppAO != null) ppAO.enabled.value = q >= 2;
-            if (ppBloom != null) ppBloom.fastMode.value = q < 2;
+            if (cam != null)
+            {
+                cam.allowHDR = q >= 1;
+                float[] cull = new float[32];
+                float k = q == 2 ? 1f : (q == 1 ? 0.8f : 0.6f);
+                cull[City.LayerCar] = 260f * k;
+                cull[City.LayerFurn] = 85f * k;
+                cull[City.LayerPeople] = 110f * k;
+                cull[City.LayerTree] = 200f * k;
+                cam.layerCullDistances = cull;
+                cam.layerCullSpherical = true;
+            }
+            if (ppAO != null) ppAO.enabled.value = false;
+            if (ppBloom != null) ppBloom.fastMode.value = true;
+            probeRes = q == 2 ? 128 : 64;
             if (probe != null)
             {
-                if (q == 0)
-                {
-                    probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
-                    probe.resolution = 64;
-                }
-                else
-                {
-                    probe.refreshMode = ReflectionProbeRefreshMode.EveryFrame;
-                    probe.timeSlicingMode = q == 2 ? ReflectionProbeTimeSlicingMode.AllFacesAtOnce : ReflectionProbeTimeSlicingMode.IndividualFaces;
-                    probe.resolution = q == 2 ? 256 : 128;
-                    probe.farClipPlane = q == 2 ? 300f : 200f;
-                }
-                probe.RenderProbe();
+                probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+                probe.resolution = probeRes;
+                probe.farClipPlane = q == 2 ? 220f : 160f;
+                probePos = new Vector3(0f, -999f, 0f);
             }
+        }
+
+        public void ApplyFps(int fps)
+        {
+            fps = fps >= 120 ? 120 : (fps >= 90 ? 90 : 60);
+            PlayerPrefs.SetInt("fps", fps);
+            Application.targetFrameRate = fps;
+            RequestRefresh(fps);
+        }
+
+        /// <summary>Android: ekranin yuksek yenileme hizini (90/120 Hz) iste.</summary>
+        static void RequestRefresh(float hz)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                AndroidJavaClass up = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                AndroidJavaObject act = up.GetStatic<AndroidJavaObject>("currentActivity");
+                act.Call("runOnUiThread", new AndroidJavaRunnable(() =>
+                {
+                    try
+                    {
+                        AndroidJavaObject win = act.Call<AndroidJavaObject>("getWindow");
+                        AndroidJavaObject lp = win.Call<AndroidJavaObject>("getAttributes");
+                        try
+                        {
+                            AndroidJavaObject disp = act.Call<AndroidJavaObject>("getWindowManager").Call<AndroidJavaObject>("getDefaultDisplay");
+                            AndroidJavaObject cur = disp.Call<AndroidJavaObject>("getMode");
+                            int cw = cur.Call<int>("getPhysicalWidth"), ch = cur.Call<int>("getPhysicalHeight");
+                            AndroidJavaObject[] modes = disp.Call<AndroidJavaObject[]>("getSupportedModes");
+                            int best = -1;
+                            float bestHz = 0f;
+                            foreach (AndroidJavaObject m in modes)
+                            {
+                                if (m.Call<int>("getPhysicalWidth") != cw || m.Call<int>("getPhysicalHeight") != ch) continue;
+                                float r = m.Call<float>("getRefreshRate");
+                                if (r <= hz + 1f && r > bestHz) { bestHz = r; best = m.Call<int>("getModeId"); }
+                            }
+                            if (best >= 0) lp.Set("preferredDisplayModeId", best);
+                        }
+                        catch (System.Exception) { }
+                        lp.Set("preferredRefreshRate", hz);
+                        win.Call("setAttributes", lp);
+                    }
+                    catch (System.Exception e) { Debug.Log("Yenileme hizi istenemedi: " + e.Message); }
+                }));
+            }
+            catch (System.Exception e) { Debug.Log("Yenileme hizi istenemedi: " + e.Message); }
+#endif
         }
 
         void LateUpdate()
         {
-            // yansima probu kamerayla gezer: arabalar ve camlar etraftaki binalari yansitir
-            if (probe != null && cam != null && probe.refreshMode == ReflectionProbeRefreshMode.EveryFrame)
+            // yansima: oyuncu 35 m ilerleyince ya da 8 sn'de bir, yuzleri karelere bolerek yenilenir
+            if (probe == null || cam == null || state == GameState.Paused) return;
+            if (probeId >= 0 && !probe.IsFinishedRendering(probeId)) return;
+            Vector3 c = PlayerPos;
+            probeT -= Time.unscaledDeltaTime;
+            if (Util.FlatDist(c, probePos) > 35f || probeT <= 0f)
             {
-                Vector3 c = PlayerPos;
+                probeT = 8f;
+                probePos = c;
                 probe.transform.position = new Vector3(c.x, Mathf.Max(2.5f, c.y + 2.5f), c.z);
+                probeId = probe.RenderProbe();
             }
         }
 

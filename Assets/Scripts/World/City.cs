@@ -16,6 +16,8 @@ namespace Kirvana
         public const float SLAB_HALF = 32f;
         public const float CURB = 0.15f;
         public const float EDGE = 300f;
+        /// <summary>Katmanlar: uzakta cizilmeyen kucuk nesneler icin (Camera.layerCullDistances).</summary>
+        public const int LayerCar = 9, LayerFurn = 10, LayerPeople = 11, LayerTree = 12;
 
         public static City I;
         public BlockKind[,] kinds = new BlockKind[N, N];
@@ -483,6 +485,7 @@ namespace Kirvana
                         bc.size = new Vector3(0.3f, 6.4f, 0.3f);
                         bc.isTrigger = true;
                         g.AddComponent<Breakable>().mass = 60f;
+                        g.layer = LayerFurn;
                     }
                 }
         }
@@ -496,6 +499,8 @@ namespace Kirvana
             bc.size = new Vector3(0.45f, 0.6f, 0.45f);
             bc.isTrigger = true;
             g.AddComponent<Breakable>().mass = 4f;
+            foreach (Transform t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = LayerFurn;
+            foreach (Renderer r in g.GetComponentsInChildren<Renderer>(true)) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         void PlaceCones()

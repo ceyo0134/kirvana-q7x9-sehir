@@ -262,16 +262,32 @@ public static class KirvanaBuild
         Log(files.Length + " arac aktarildi");
     }
 
+    class CarSub { public int mi; public Vector3[] V; public Vector3[] N; public Vector2[] U; public int[] I; }
+    class CarPart { public string name; public Vector3 pivot; public readonly List<CarSub> subs = new List<CarSub>(); }
+
+    /// <summary>
+    /// KCR2 -> prefab. Performans: duz renkli malzemeler tek "palet" malzemesinde birlesir (cizim cagrisi 5-10 kat azalir),
+    /// uzak mesafe icin tek malzemeli, sadelestirilmis LOD1 modeli + LODGroup uretilir.
+    /// </summary>
     static void ImportCar(string path)
     {
         string key = Path.GetFileNameWithoutExtension(path);
         byte[] data = File.ReadAllBytes(path);
+        Material[] mats;
+        int[] alphaMode;
+        bool[] emissive;
+        string[] texName;
+        List<CarPart> parts = new List<CarPart>();
+        float[] area;
         using (BinaryReader br = new BinaryReader(new MemoryStream(data)))
         {
             string magic = new string(br.ReadChars(4));
             if (magic != "KCR2") throw new Exception("bicim hatali: " + magic);
             int nm = br.ReadInt32();
-            Material[] mats = new Material[nm];
+            mats = new Material[nm];
+            alphaMode = new int[nm];
+            emissive = new bool[nm];
+            texName = new string[nm];
             for (int i = 0; i < nm; i++)
             {
                 string name = ReadStr(br);
@@ -288,81 +304,335 @@ public static class KirvanaBuild
                 m.color = g;
                 m.SetFloat("_Metallic", Mathf.Clamp(metal, 0f, 0.9f));
                 m.SetFloat("_Glossiness", Mathf.Clamp(smooth, 0.05f, 0.93f));
+                alphaMode[i] = alpha;
+                texName[i] = tex;
                 if (emis.r + emis.g + emis.b > 0.01f)
                 {
                     m.EnableKeyword("_EMISSION");
                     m.SetColor("_EmissionColor", emis.gamma);
                     m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    emissive[i] = true;
                 }
                 if (!string.IsNullOrEmpty(tex))
                 {
                     Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>(CarDir + "/" + tex + ".png");
                     if (t != null) m.mainTexture = t;
                 }
-                Save(m, GenMat + "/" + m.name + ".mat");
                 mats[i] = m;
             }
+            area = new float[Mathf.Max(1, nm)];
             int np = br.ReadInt32();
-            float[] area = new float[Mathf.Max(1, nm)];
-            GameObject root = new GameObject(key);
             for (int p = 0; p < np; p++)
             {
-                string pname = ReadStr(br);
-                Vector3 pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                CarPart cp = new CarPart();
+                cp.name = ReadStr(br);
+                cp.pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
                 int ns = br.ReadInt32();
-                List<Vector3> V = new List<Vector3>();
-                List<Vector3> N = new List<Vector3>();
-                List<Vector2> U = new List<Vector2>();
-                List<int[]> T = new List<int[]>();
-                List<Material> M = new List<Material>();
                 for (int s = 0; s < ns; s++)
                 {
-                    int mi = br.ReadInt32();
+                    CarSub sb = new CarSub();
+                    sb.mi = br.ReadInt32();
                     int nv = br.ReadInt32();
-                    int b = V.Count;
-                    Vector3[] pv = new Vector3[nv];
-                    for (int k = 0; k < nv; k++) pv[k] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                    for (int k = 0; k < nv; k++) N.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
-                    for (int k = 0; k < nv; k++) U.Add(new Vector2(br.ReadSingle(), br.ReadSingle()));
-                    V.AddRange(pv);
+                    sb.V = new Vector3[nv]; sb.N = new Vector3[nv]; sb.U = new Vector2[nv];
+                    for (int k = 0; k < nv; k++) sb.V[k] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    for (int k = 0; k < nv; k++) sb.N[k] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    for (int k = 0; k < nv; k++) sb.U[k] = new Vector2(br.ReadSingle(), br.ReadSingle());
                     int ni = br.ReadInt32();
-                    int[] idx = new int[ni];
-                    for (int k = 0; k < ni; k++) idx[k] = br.ReadInt32() + b;
-                    T.Add(idx);
-                    M.Add(mi >= 0 && mi < mats.Length ? mats[mi] : mats[0]);
-                    int am = mi >= 0 && mi < mats.Length ? mi : 0;
+                    sb.I = new int[ni];
+                    for (int k = 0; k < ni; k++) sb.I[k] = br.ReadInt32();
+                    if (sb.mi < 0 || sb.mi >= nm) sb.mi = 0;
                     for (int k = 0; k + 2 < ni; k += 3)
-                        area[am] += Vector3.Cross(V[idx[k + 1]] - V[idx[k]], V[idx[k + 2]] - V[idx[k]]).magnitude * 0.5f;
+                        area[sb.mi] += Vector3.Cross(sb.V[sb.I[k + 1]] - sb.V[sb.I[k]], sb.V[sb.I[k + 2]] - sb.V[sb.I[k]]).magnitude * 0.5f;
+                    cp.subs.Add(sb);
                 }
-                Mesh mesh = new Mesh();
-                mesh.name = key + "_" + pname;
-                mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-                mesh.SetVertices(V);
-                mesh.SetNormals(N);
-                mesh.SetUVs(0, U);
-                mesh.subMeshCount = T.Count;
-                for (int s = 0; s < T.Count; s++) mesh.SetTriangles(T[s], s, false);
-                mesh.RecalculateBounds();
-                MeshUtility.Optimize(mesh);
-                string mp = GenMesh + "/" + key + "_" + pname + ".asset";
-                if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
-                AssetDatabase.CreateAsset(mesh, mp);
-                GameObject part = new GameObject(pname);
-                part.transform.SetParent(root.transform, false);
-                part.transform.localPosition = pivot;
-                part.AddComponent<MeshFilter>().sharedMesh = mesh;
-                MeshRenderer mr = part.AddComponent<MeshRenderer>();
-                mr.sharedMaterials = M.ToArray();
-                mr.shadowCastingMode = ShadowCastingMode.On;
-                mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                parts.Add(cp);
             }
-            TuneCarMats(mats, area);
-            string pp = ResCars + "/" + key + ".prefab";
-            PrefabUtility.SaveAsPrefabAsset(root, pp);
-            UnityEngine.Object.DestroyImmediate(root);
         }
+        TuneCarMats(mats, area);
+
+        // --- palet sinifi: 0 opak duz, 1 saydam duz, -1 kendi malzemesi (dokulu / isikli)
+        int n = mats.Length;
+        int[] cls = new int[n];
+        List<int> palO = new List<int>(), palT = new List<int>();
+        int[] slot = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            bool tex = mats[i].mainTexture != null;
+            if (tex || emissive[i]) { cls[i] = -1; continue; }
+            if (alphaMode[i] == 2) { cls[i] = 1; slot[i] = palT.Count; palT.Add(i); }
+            else { cls[i] = 0; slot[i] = palO.Count; palO.Add(i); }
+        }
+        Material matO = palO.Count > 0 ? PaletteMat(key + "_paletO", palO, mats, false, 0) : null;
+        Material matT = palT.Count > 0 ? PaletteMat(key + "_paletT", palT, mats, true, 3) : null;
+        for (int i = 0; i < n; i++) if (cls[i] < 0) Save(mats[i], GenMat + "/" + mats[i].name + ".mat");
+        int sideO = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(Mathf.Max(1, palO.Count))));
+        int sideT = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(Mathf.Max(1, palT.Count))));
+
+        GameObject root = new GameObject(key);
+        List<Renderer> lod0 = new List<Renderer>();
+        int drawBefore = 0, drawAfter = 0;
+        foreach (CarPart cp in parts)
+        {
+            // malzemeye gore grupla
+            Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
+            List<Material> order = new List<Material>();
+            List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
+            List<Vector2> U = new List<Vector2>();
+            foreach (CarSub sb in cp.subs)
+            {
+                drawBefore++;
+                int c = cls[sb.mi];
+                Material fm = c == 0 ? matO : c == 1 ? matT : mats[sb.mi];
+                int b = V.Count;
+                V.AddRange(sb.V);
+                N.AddRange(sb.N);
+                if (c < 0) U.AddRange(sb.U);
+                else
+                {
+                    int side = c == 0 ? sideO : sideT;
+                    int sl = slot[sb.mi];
+                    Vector2 uv = new Vector2((sl % side + 0.5f) / side, (sl / side + 0.5f) / side);
+                    for (int k = 0; k < sb.V.Length; k++) U.Add(uv);
+                }
+                List<int> l;
+                if (!tris.TryGetValue(fm, out l)) { l = new List<int>(); tris[fm] = l; order.Add(fm); }
+                for (int k = 0; k < sb.I.Length; k++) l.Add(sb.I[k] + b);
+            }
+            // saydamlar sona
+            order.Sort((x, y) => x.renderQueue.CompareTo(y.renderQueue));
+            Mesh mesh = new Mesh();
+            mesh.name = key + "_" + cp.name;
+            mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.SetVertices(V);
+            mesh.SetNormals(N);
+            mesh.SetUVs(0, U);
+            mesh.subMeshCount = order.Count;
+            for (int s = 0; s < order.Count; s++) mesh.SetTriangles(tris[order[s]], s, false);
+            mesh.RecalculateBounds();
+            MeshUtility.Optimize(mesh);
+            drawAfter += order.Count;
+            string mp = GenMesh + "/" + key + "_" + cp.name + ".asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+            AssetDatabase.CreateAsset(mesh, mp);
+            GameObject part = new GameObject(cp.name);
+            part.transform.SetParent(root.transform, false);
+            part.transform.localPosition = cp.pivot;
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = part.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = order.ToArray();
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+            lod0.Add(mr);
+        }
+
+        // --- LOD1: tum parcalar tek mesh, tek malzeme, sadelestirilmis
+        int lodTris = 0;
+        if (parts.Count > 1 || data.Length > 200000)
+        {
+            Mesh lm = BuildLod1(key, parts, mats, texName, out lodTris);
+            if (lm != null)
+            {
+                GameObject lg = new GameObject("lod1");
+                lg.transform.SetParent(root.transform, false);
+                lg.AddComponent<MeshFilter>().sharedMesh = lm;
+                MeshRenderer lr = lg.AddComponent<MeshRenderer>();
+                lr.sharedMaterial = lodMat;
+                lr.shadowCastingMode = ShadowCastingMode.On;
+                lr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                LODGroup grp = root.AddComponent<LODGroup>();
+                grp.SetLODs(new[]
+                {
+                    new LOD(0.16f, lod0.ToArray()),
+                    new LOD(0.012f, new Renderer[] { lr })
+                });
+                grp.RecalculateBounds();
+            }
+        }
+        Log(key + ": cizim " + drawBefore + " -> " + drawAfter + ", LOD1 ucgen " + lodTris);
+        string pp = ResCars + "/" + key + ".prefab";
+        PrefabUtility.SaveAsPrefabAsset(root, pp);
+        UnityEngine.Object.DestroyImmediate(root);
     }
 
+    static Material lodMat;
+
+    /// <summary>Renk + (metal, puruzsuzluk) paleti dokulu tek malzeme.</summary>
+    static Material PaletteMat(string name, List<int> ids, Material[] mats, bool transparent, int mode)
+    {
+        int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(ids.Count)));
+        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, false);
+        Texture2D mg = new Texture2D(side, side, TextureFormat.RGBA32, false, true);
+        alb.filterMode = FilterMode.Point; mg.filterMode = FilterMode.Point;
+        alb.wrapMode = TextureWrapMode.Clamp; mg.wrapMode = TextureWrapMode.Clamp;
+        Color[] pa = new Color[side * side], pm = new Color[side * side];
+        for (int k = 0; k < pa.Length; k++) { pa[k] = Color.gray; pm[k] = new Color(0, 0, 0, 0.5f); }
+        for (int k = 0; k < ids.Count; k++)
+        {
+            Material m = mats[ids[k]];
+            Color c = m.color;
+            if (!transparent) c.a = 1f;
+            pa[k] = c;
+            pm[k] = new Color(m.GetFloat("_Metallic"), 0f, 0f, m.GetFloat("_Glossiness"));
+        }
+        alb.SetPixels(pa); alb.Apply(false, false);
+        mg.SetPixels(pm); mg.Apply(false, false);
+        string ap = GenMat + "/" + name + "_renk.asset", gp = GenMat + "/" + name + "_metal.asset";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(ap) != null) AssetDatabase.DeleteAsset(ap);
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(gp) != null) AssetDatabase.DeleteAsset(gp);
+        AssetDatabase.CreateAsset(alb, ap);
+        AssetDatabase.CreateAsset(mg, gp);
+        Material pmat = NewStd(name);
+        SetMode(pmat, mode);
+        pmat.color = Color.white;
+        pmat.mainTexture = alb;
+        pmat.SetTexture("_MetallicGlossMap", mg);
+        pmat.EnableKeyword("_METALLICGLOSSMAP");
+        pmat.SetFloat("_GlossMapScale", 1f);
+        pmat.SetFloat("_Metallic", 0f);
+        Save(pmat, GenMat + "/" + name + ".mat");
+        return pmat;
+    }
+
+    static readonly Dictionary<string, Color> texAvg = new Dictionary<string, Color>();
+
+    static Color AvgTex(string tex)
+    {
+        Color c;
+        if (texAvg.TryGetValue(tex, out c)) return c;
+        c = Color.gray;
+        string f = CarDir + "/" + tex + ".png";
+        if (File.Exists(f))
+        {
+            Texture2D t = new Texture2D(2, 2);
+            if (t.LoadImage(File.ReadAllBytes(f)))
+            {
+                Color32[] px = t.GetPixels32();
+                long r = 0, g = 0, b = 0, cnt = 0;
+                for (int i = 0; i < px.Length; i += 7) { r += px[i].r; g += px[i].g; b += px[i].b; cnt++; }
+                if (cnt > 0) c = new Color(r / (255f * cnt), g / (255f * cnt), b / (255f * cnt), 1f);
+            }
+            UnityEngine.Object.DestroyImmediate(t);
+        }
+        texAvg[tex] = c;
+        return c;
+    }
+
+    /// <summary>Uzak gorunum: vertex kumeleme ile sadelestirilmis tek parca, tek malzemeli arac.</summary>
+    static Mesh BuildLod1(string key, List<CarPart> parts, Material[] mats, string[] texName, out int triCount)
+    {
+        triCount = 0;
+        int n = mats.Length;
+        // her malzeme icin LOD rengi
+        if (lodMat == null)
+        {
+            lodMat = NewStd("arac_lod");
+            SetMode(lodMat, 0);
+            lodMat.color = Color.white;
+            lodMat.EnableKeyword("_METALLICGLOSSMAP");
+            lodMat.SetFloat("_GlossMapScale", 1f);
+        }
+        Bounds bb = new Bounds();
+        bool first = true;
+        foreach (CarPart cp in parts)
+            foreach (CarSub sb in cp.subs)
+                foreach (Vector3 v in sb.V)
+                {
+                    Vector3 w = v + cp.pivot;
+                    if (first) { bb = new Bounds(w, Vector3.zero); first = false; } else bb.Encapsulate(w);
+                }
+        float cell = Mathf.Max(bb.size.x, bb.size.z) / 34f;
+        Dictionary<long, int> map = new Dictionary<long, int>();
+        List<Vector3> P = new List<Vector3>(), Nn = new List<Vector3>();
+        List<int> cntL = new List<int>(), matL = new List<int>();
+        List<int> T = new List<int>();
+        HashSet<long> triSeen = new HashSet<long>();
+        foreach (CarPart cp in parts)
+            foreach (CarSub sb in cp.subs)
+            {
+                int[] idmap = new int[sb.V.Length];
+                for (int k = 0; k < sb.V.Length; k++)
+                {
+                    Vector3 w = sb.V[k] + cp.pivot;
+                    long qx = Mathf.FloorToInt((w.x - bb.min.x) / cell), qy = Mathf.FloorToInt((w.y - bb.min.y) / cell), qz = Mathf.FloorToInt((w.z - bb.min.z) / cell);
+                    long kk = ((qx * 256 + qy) * 256 + qz) * 512 + sb.mi;
+                    int id;
+                    if (!map.TryGetValue(kk, out id))
+                    {
+                        id = P.Count;
+                        map[kk] = id;
+                        P.Add(Vector3.zero); Nn.Add(Vector3.zero); cntL.Add(0); matL.Add(sb.mi);
+                    }
+                    P[id] += w; Nn[id] += sb.N[k]; cntL[id]++;
+                    idmap[k] = id;
+                }
+                for (int k = 0; k + 2 < sb.I.Length; k += 3)
+                {
+                    int a = idmap[sb.I[k]], b = idmap[sb.I[k + 1]], c = idmap[sb.I[k + 2]];
+                    if (a == b || b == c || a == c) continue;
+                    int lo = Mathf.Min(a, Mathf.Min(b, c)), hi = Mathf.Max(a, Mathf.Max(b, c)), mid = a + b + c - lo - hi;
+                    long tk = ((long)lo * 200003L + mid) * 200003L + hi;
+                    if (!triSeen.Add(tk)) continue;
+                    T.Add(a); T.Add(b); T.Add(c);
+                }
+            }
+        if (T.Count == 0) return null;
+        // palet: malzeme basina bir renk (dokuluysa ortalama renk)
+        int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(n)));
+        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, false);
+        Texture2D mg = new Texture2D(side, side, TextureFormat.RGBA32, false, true);
+        alb.filterMode = FilterMode.Point; mg.filterMode = FilterMode.Point;
+        alb.wrapMode = TextureWrapMode.Clamp; mg.wrapMode = TextureWrapMode.Clamp;
+        Color[] pa = new Color[side * side], pm = new Color[side * side];
+        for (int i = 0; i < n; i++)
+        {
+            Material m = mats[i];
+            Color c = m.color;
+            if (!string.IsNullOrEmpty(texName[i]) && m.mainTexture != null) { Color t = AvgTex(texName[i]); c = new Color(c.r * t.r, c.g * t.g, c.b * t.b, 1f); }
+            if (m.IsKeywordEnabled("_EMISSION")) c = Color.Lerp(c, m.GetColor("_EmissionColor"), 0.6f);
+            if (c.a < 0.95f) c = new Color(c.r * 0.35f, c.g * 0.38f, c.b * 0.42f, 1f);
+            c.a = 1f;
+            pa[i] = c;
+            pm[i] = new Color(m.GetFloat("_Metallic"), 0f, 0f, m.GetFloat("_Glossiness"));
+        }
+        alb.SetPixels(pa); alb.Apply(false, false);
+        mg.SetPixels(pm); mg.Apply(false, false);
+        // arac basina palet dokusu: ortak malzeme yerine MaterialPropertyBlock kullanmamak icin her araca kendi LOD malzemesi
+        string ap = GenMat + "/" + key + "_lod_renk.asset", gp = GenMat + "/" + key + "_lod_metal.asset";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(ap) != null) AssetDatabase.DeleteAsset(ap);
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(gp) != null) AssetDatabase.DeleteAsset(gp);
+        AssetDatabase.CreateAsset(alb, ap);
+        AssetDatabase.CreateAsset(mg, gp);
+        Material lm = new Material(lodMat);
+        lm.name = key + "_lod";
+        lm.mainTexture = alb;
+        lm.SetTexture("_MetallicGlossMap", mg);
+        Save(lm, GenMat + "/" + lm.name + ".mat");
+        lodMat = lm;   // cagiran bu araca bunu atar (bir sonraki arac yeni kopya olusturur)
+        Vector3[] outP = new Vector3[P.Count];
+        Vector3[] outN = new Vector3[P.Count];
+        Vector2[] outU = new Vector2[P.Count];
+        for (int i = 0; i < P.Count; i++)
+        {
+            outP[i] = P[i] / Mathf.Max(1, cntL[i]);
+            outN[i] = Nn[i].sqrMagnitude > 1e-8f ? Nn[i].normalized : Vector3.up;
+            int mi = matL[i];
+            outU[i] = new Vector2((mi % side + 0.5f) / side, (mi / side + 0.5f) / side);
+        }
+        Mesh mesh = new Mesh();
+        mesh.name = key + "_lod1";
+        mesh.indexFormat = P.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+        mesh.vertices = outP;
+        mesh.normals = outN;
+        mesh.uv = outU;
+        mesh.SetTriangles(T, 0, false);
+        mesh.RecalculateBounds();
+        MeshUtility.Optimize(mesh);
+        triCount = T.Count / 3;
+        string mp = GenMesh + "/" + key + "_lod1.asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+        AssetDatabase.CreateAsset(mesh, mp);
+        return mesh;
+    }
 
     /// <summary>
     /// Arac malzemeleri: en genis opak yuzey = boya (cila gibi parlak), cam/krom parlak, lastik mat.
@@ -457,7 +727,7 @@ public static class KirvanaBuild
                 TierSettings ts = EditorGraphicsSettings.GetTierSettings(g, t);
                 ts.hdr = true;
                 ts.hdrMode = CameraHDRMode.R11G11B10;
-                ts.standardShaderQuality = ShaderQuality.High;
+                ts.standardShaderQuality = g == BuildTargetGroup.Android ? ShaderQuality.Medium : ShaderQuality.High;
                 ts.reflectionProbeBoxProjection = true;
                 ts.reflectionProbeBlending = true;
                 ts.cascadedShadowMaps = true;
@@ -625,6 +895,20 @@ public static class KirvanaBuild
         };
         GameObject m = ImportPeople("Assets/People/erkek.fbx");
         GameObject w = ImportPeople("Assets/People/kadin.fbx");
+        palColors.Clear();
+        palTex = new Texture2D(16, 16, TextureFormat.RGBA32, false, false);
+        palTex.filterMode = FilterMode.Point;
+        palTex.wrapMode = TextureWrapMode.Clamp;
+        string ptp = GenMat + "/insan_palet.asset";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(ptp) != null) AssetDatabase.DeleteAsset(ptp);
+        AssetDatabase.CreateAsset(palTex, ptp);
+        palMat = NewStd("insan_palet");
+        SetMode(palMat, 0);
+        palMat.color = Color.white;
+        palMat.mainTexture = palTex;
+        palMat.SetFloat("_Glossiness", 0.22f);
+        palMat.SetFloat("_Metallic", 0f);
+        Save(palMat, GenMat + "/insan_palet.mat");
         int n = 0;
         if (m != null)
         {
@@ -634,7 +918,142 @@ public static class KirvanaBuild
         }
         if (w != null)
             for (int i = 0; i < women.Length; i++) if (MakePerson(w, women[i], "kadin_" + i, false, 1.68f)) n++;
-        Log(n + " yaya modeli olusturuldu");
+        Color[] pc = new Color[256];
+        for (int i = 0; i < 256; i++) pc[i] = i < palColors.Count ? palColors[i] : Color.gray;
+        palTex.SetPixels(pc);
+        palTex.Apply(false, false);
+        EditorUtility.SetDirty(palTex);
+        Log(n + " yaya modeli olusturuldu, palet renk: " + palColors.Count);
+    }
+
+    static readonly List<Color> palColors = new List<Color>();
+    static Texture2D palTex;
+    static Material palMat;
+
+    static int PalIndex(Material m)
+    {
+        Color c = m != null ? m.color : Color.gray;
+        if (m != null && m.mainTexture != null)
+        {
+            string tp = AssetDatabase.GetAssetPath(m.mainTexture);
+            if (!string.IsNullOrEmpty(tp) && File.Exists(tp))
+            {
+                Texture2D t = new Texture2D(2, 2);
+                if (t.LoadImage(File.ReadAllBytes(tp)))
+                {
+                    Color32[] px = t.GetPixels32();
+                    long r = 0, g = 0, b = 0, k = 0;
+                    for (int i = 0; i < px.Length; i += 5) { r += px[i].r; g += px[i].g; b += px[i].b; k++; }
+                    if (k > 0) c = new Color(c.r * r / (255f * k), c.g * g / (255f * k), c.b * b / (255f * k), 1f);
+                }
+                UnityEngine.Object.DestroyImmediate(t);
+            }
+        }
+        c.a = 1f;
+        for (int i = 0; i < palColors.Count; i++)
+        {
+            Color o = palColors[i];
+            if (Mathf.Abs(o.r - c.r) + Mathf.Abs(o.g - c.g) + Mathf.Abs(o.b - c.b) < 0.01f) return i;
+        }
+        if (palColors.Count >= 256) return 0;
+        palColors.Add(c);
+        return palColors.Count - 1;
+    }
+
+    /// <summary>
+    /// Performans: karakterin 4-5 parcasi (bas, govde, bacak, ayak) ve 6-8 malzemesi tek SkinnedMeshRenderer +
+    /// tek ortak palet malzemesinde birlestirilir. Yaya basina cizim cagrisi ~8 -> 1.
+    /// </summary>
+    static void MergeSkinned(GameObject inst, string name)
+    {
+        List<SkinnedMeshRenderer> rs = new List<SkinnedMeshRenderer>();
+        foreach (SkinnedMeshRenderer r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (r.name != "Pistol" && r.sharedMesh != null) rs.Add(r);
+        if (rs.Count == 0) return;
+        Transform space = rs[0].transform;
+        List<Transform> bones = new List<Transform>();
+        List<Matrix4x4> binds = new List<Matrix4x4>();
+        Dictionary<Transform, int> bix = new Dictionary<Transform, int>();
+        List<Vector3> V = new List<Vector3>(), N = new List<Vector3>();
+        List<Vector2> U = new List<Vector2>();
+        List<BoneWeight> W = new List<BoneWeight>();
+        List<int> T = new List<int>();
+        foreach (SkinnedMeshRenderer r in rs)
+        {
+            Mesh m = r.sharedMesh;
+            Matrix4x4 toSpace = space.worldToLocalMatrix * r.transform.localToWorldMatrix;
+            Matrix4x4 fromSpace = toSpace.inverse;
+            Transform[] rb = r.bones;
+            Matrix4x4[] bp = m.bindposes;
+            int[] remap = new int[rb.Length];
+            for (int j = 0; j < rb.Length; j++)
+            {
+                Transform t = rb[j];
+                int id;
+                if (t == null) { remap[j] = 0; continue; }
+                if (!bix.TryGetValue(t, out id))
+                {
+                    id = bones.Count;
+                    bix[t] = id;
+                    bones.Add(t);
+                    binds.Add(j < bp.Length ? bp[j] * fromSpace : t.worldToLocalMatrix * space.localToWorldMatrix);
+                }
+                remap[j] = id;
+            }
+            Vector3[] mv = m.vertices, mn = m.normals;
+            BoneWeight[] mw = m.boneWeights;
+            Material[] mm = r.sharedMaterials;
+            for (int sub = 0; sub < m.subMeshCount; sub++)
+            {
+                int pi = PalIndex(sub < mm.Length ? mm[sub] : null);
+                Vector2 uv = new Vector2((pi % 16 + 0.5f) / 16f, (pi / 16 + 0.5f) / 16f);
+                Dictionary<int, int> vmap = new Dictionary<int, int>();
+                int[] tri = m.GetTriangles(sub);
+                foreach (int oi in tri)
+                {
+                    int ni;
+                    if (!vmap.TryGetValue(oi, out ni))
+                    {
+                        ni = V.Count;
+                        vmap[oi] = ni;
+                        V.Add(toSpace.MultiplyPoint3x4(mv[oi]));
+                        N.Add(mn != null && mn.Length > oi ? toSpace.MultiplyVector(mn[oi]).normalized : Vector3.up);
+                        U.Add(uv);
+                        BoneWeight w = mw != null && mw.Length > oi ? mw[oi] : new BoneWeight { weight0 = 1f };
+                        w.boneIndex0 = remap[Mathf.Clamp(w.boneIndex0, 0, remap.Length - 1)];
+                        w.boneIndex1 = remap[Mathf.Clamp(w.boneIndex1, 0, remap.Length - 1)];
+                        w.boneIndex2 = remap[Mathf.Clamp(w.boneIndex2, 0, remap.Length - 1)];
+                        w.boneIndex3 = remap[Mathf.Clamp(w.boneIndex3, 0, remap.Length - 1)];
+                        W.Add(w);
+                    }
+                    T.Add(ni);
+                }
+            }
+        }
+        Mesh merged = new Mesh();
+        merged.name = name + "_govde";
+        merged.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+        merged.SetVertices(V);
+        merged.SetNormals(N);
+        merged.SetUVs(0, U);
+        merged.boneWeights = W.ToArray();
+        merged.bindposes = binds.ToArray();
+        merged.SetTriangles(T, 0, false);
+        merged.RecalculateBounds();
+        string mp = GenMesh + "/insan_" + name + ".asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+        AssetDatabase.CreateAsset(merged, mp);
+        GameObject go = new GameObject("govde_mesh");
+        go.transform.SetParent(space.parent, false);
+        go.transform.localPosition = space.localPosition;
+        go.transform.localRotation = space.localRotation;
+        go.transform.localScale = space.localScale;
+        SkinnedMeshRenderer smr = go.AddComponent<SkinnedMeshRenderer>();
+        smr.bones = bones.ToArray();
+        smr.rootBone = rs[0].rootBone;
+        smr.sharedMesh = merged;
+        smr.sharedMaterial = palMat;
+        foreach (SkinnedMeshRenderer r in rs) UnityEngine.Object.DestroyImmediate(r.gameObject);
     }
 
     static GameObject ImportPeople(string path)
@@ -645,7 +1064,7 @@ public static class KirvanaBuild
         mi.importAnimation = true;
         mi.importMaterials = true;
         mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
-        mi.isReadable = false;
+        mi.isReadable = true;
         mi.animationCompression = ModelImporterAnimationCompression.KeyframeReductionAndCompression;
         mi.SaveAndReimport();
         List<ModelImporterClipAnimation> list = new List<ModelImporterClipAnimation>();
@@ -804,6 +1223,7 @@ public static class KirvanaBuild
         else Log("Animasyon bileseni yok: " + name);
         Bounds wb = BindBounds(inst);
         wb.Expand(new Vector3(0.6f, 0.3f, 0.6f));
+        MergeSkinned(inst, name);
         foreach (SkinnedMeshRenderer r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             r.quality = SkinQuality.Bone2;
@@ -904,6 +1324,9 @@ public static class KirvanaBuild
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.SetMobileMTRendering(BuildTargetGroup.Android, true);
         PlayerSettings.gpuSkinning = true;
+        // Optimized Frame Pacing (Swappy) varsa ac: titremeyen, kararli kare hizi
+        System.Reflection.PropertyInfo ofp = typeof(PlayerSettings.Android).GetProperty("optimizedFramePacing", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
+        if (ofp != null) { ofp.SetValue(null, true, null); Log("Optimized Frame Pacing acik"); }
         PlayerSettings.Android.startInFullscreen = true;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.07f, 0.07f, 0.1f);
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/icon.png");

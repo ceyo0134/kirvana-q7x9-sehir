@@ -97,6 +97,11 @@ namespace Kirvana
             if (propPf == null || !propPf.TryGetValue(key, out pf)) return null;
             GameObject g = Instantiate(pf, pos, Quaternion.Euler(0, yaw, 0), parent != null ? parent : Static());
             g.transform.localScale = Vector3.one * scale;
+            if (key.StartsWith("p_tree") || key.StartsWith("p_bush") || key == "p_planter")
+            {
+                g.layer = LayerTree;
+                if (key.StartsWith("p_bush")) g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             if (variant != -1)
             {
                 MeshRenderer mr = g.GetComponent<MeshRenderer>();
@@ -144,6 +149,8 @@ namespace Kirvana
             bc.size = new Vector3(Mathf.Max(0.3f, b.size.x), Mathf.Max(0.3f, b.size.y), Mathf.Max(0.3f, b.size.z));
             bc.isTrigger = true;
             g.AddComponent<Breakable>().mass = mass;
+            g.layer = LayerFurn;
+            g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return g;
         }
 
@@ -378,6 +385,7 @@ namespace Kirvana
         Renderer Lamp(Transform parent, Vector3 p, Material m)
         {
             GameObject g = Prims.Part(PrimitiveType.Sphere, parent, p, Vector3.one * 0.26f, m);
+            g.layer = LayerFurn;
             MeshRenderer mr = g.GetComponent<MeshRenderer>();
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;

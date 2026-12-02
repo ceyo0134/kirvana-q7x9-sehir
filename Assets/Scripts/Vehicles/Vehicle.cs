@@ -44,7 +44,7 @@ namespace Kirvana
         void Start()
         {
             // yansima probunda arac kendini gormesin
-            foreach (Transform t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Game.CarLayer;
+            foreach (Transform t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = City.LayerCar;
         }
 
         public void Init(CarDef d)
@@ -140,6 +140,8 @@ namespace Kirvana
         {
             isPlayer = p;
             isParked = false;
+            LODGroup lg = GetComponent<LODGroup>();
+            if (lg != null) lg.ForceLOD(p ? 0 : -1);
             rb.interpolation = p ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             rb.collisionDetectionMode = p ? CollisionDetectionMode.ContinuousDynamic : CollisionDetectionMode.Discrete;
             if (p && engineSrc == null)
