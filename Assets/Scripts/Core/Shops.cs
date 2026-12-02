@@ -94,7 +94,7 @@ namespace Kirvana
                 Sfx.UI(Sfx.cash, 0.9f);
             }
             Vector3 sp = spawnPos[open];
-            if (Physics.CheckSphere(sp + Vector3.up * 1.2f, 2.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) sp += Vector3.right * 9f;
+            if (!Util.Free(sp, 2.4f)) sp += Vector3.right * 9f;
             Vehicle v = CarLib.Spawn(d, sp, spawnYaw[open]);
             Population.I.Release(v);
             Close();

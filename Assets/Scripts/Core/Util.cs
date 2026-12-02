@@ -330,6 +330,15 @@ namespace Kirvana
 
     public static class Util
     {
+        /// <summary>
+        /// Dogma noktasi bos mu? (Eski CheckSphere zemine/kaldirima degip HER ZAMAN dolu diyordu: trafik, polis ve park araclari hic dogmuyordu.)
+        /// Zeminin ustunde kalan bir kutuyla bakar.
+        /// </summary>
+        public static bool Free(Vector3 p, float r)
+        {
+            return !Physics.CheckBox(new Vector3(p.x, p.y + 1.35f, p.z), new Vector3(r, 0.9f, r), Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        }
+
         public static Vector3 Flat(Vector3 v)
         {
             v.y = 0f;

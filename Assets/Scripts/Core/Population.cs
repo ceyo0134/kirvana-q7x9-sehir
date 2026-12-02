@@ -117,7 +117,7 @@ namespace Kirvana
                 if (has && v == null) { parked.Remove(s); has = false; }
                 if (!has && d < 130f && d > 25f && g.rnd.NextDouble() < 0.6)
                 {
-                    if (Physics.CheckSphere(c.parkSpots[s] + Vector3.up * 1.2f, 1.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Util.Free(c.parkSpots[s], 1.6f)) continue;
                     CarDef def = CarLib.RandomParked(g.rnd);
                     Vehicle nv = CarLib.Spawn(def, c.parkSpots[s] + Vector3.up * 0.3f, c.parkYaw[s] + (g.rnd.NextDouble() < 0.5 ? 0f : 180f));
                     nv.isParked = true;
@@ -137,7 +137,7 @@ namespace Kirvana
                 {
                     heroCooldown[s] = Time.time + 240f;
                     if (g.rnd.NextDouble() > 0.3) continue;
-                    if (Physics.CheckSphere(c.heroSpots[s] + Vector3.up * 1.2f, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Util.Free(c.heroSpots[s], 2f)) continue;
                     CarDef def = CarLib.Heroes[g.rnd.Next(CarLib.Heroes.Length)];
                     Vehicle nv = CarLib.Spawn(def, c.heroSpots[s] + Vector3.up * 0.3f, c.heroYaw[s]);
                     nv.isParked = true;
@@ -212,7 +212,7 @@ namespace Kirvana
                 float d = Util.FlatDist(pos, pp);
                 if (d < (warm ? 22f : 55f) || d > 160f) continue;
                 if (!warm && Util.InView(cam, pos + Vector3.up, 0.05f) && d < 130f) continue;
-                if (Physics.CheckSphere(pos + Vector3.up * 1.2f, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (!Util.Free(pos, 2.4f)) continue;
                 Vector3 f = City.Dir(dir);
                 bool patrol = Wanted.I.stars == 0 && g.rnd.NextDouble() < 0.07;
                 Vehicle v = CarLib.Spawn(patrol ? CarLib.PoliceFor(1, g.rnd) : CarLib.RandomTraffic(g.rnd), pos + Vector3.up * 0.35f, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);

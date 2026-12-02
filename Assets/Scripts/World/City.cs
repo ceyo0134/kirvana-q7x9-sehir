@@ -555,7 +555,7 @@ namespace Kirvana
             float k = S / (2 * MAP_RANGE);
             Color32[] px = new Color32[S * S];
             Color32 outside = new Color32(56, 84, 52, 255), road = new Color32(60, 63, 70, 255), walk = new Color32(150, 150, 146, 255),
-                lot = new Color32(118, 122, 130, 255), bld = new Color32(86, 90, 102, 255), park = new Color32(78, 138, 62, 255), parking = new Color32(96, 100, 108, 255),
+                lot = new Color32(118, 122, 130, 255), bld = new Color32(82, 86, 100, 255), park = new Color32(78, 138, 62, 255), parking = new Color32(96, 100, 108, 255),
                 pol = new Color32(60, 90, 200, 255), hos = new Color32(220, 80, 80, 255);
             for (int i = 0; i < px.Length; i++) px[i] = outside;
             System.Action<float, float, float, float, Color32> fill = (x0, z0, x1, z1, c) =>
@@ -576,6 +576,12 @@ namespace Kirvana
                     fill(cx - SLAB_HALF, cz - SLAB_HALF, cx + SLAB_HALF, cz + SLAB_HALF, walk);
                     BlockKind kd = kinds[bx, bz];
                     Color32 c = kd == BlockKind.Park ? park : kd == BlockKind.Parking ? parking : lot;
+                    if (kd == BlockKind.Buildings && HasProps)
+                    {
+                        District dd = DistrictOf(bx, bz);
+                        if (dd == District.Suburb) c = new Color32(96, 140, 78, 255);
+                        else if (dd == District.Industrial) c = new Color32(110, 106, 96, 255);
+                    }
                     fill(cx - LOT_HALF, cz - LOT_HALF, cx + LOT_HALF, cz + LOT_HALF, c);
                 }
             foreach (Rect r in buildingRects) fill(r.xMin, r.yMin, r.xMax, r.yMax, bld);

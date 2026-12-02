@@ -120,6 +120,13 @@ namespace Kirvana
             cc.center = new Vector3(0f, 0.9f, 0f);
             cc.height = 1.8f;
             cc.radius = 0.3f;
+            // konusma kamerasi icin cevreyi ac: yakin agac/bank/cop kutularini gizle
+            foreach (Collider c2 in Physics.OverlapSphere(p, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                string nm = c2.gameObject.name;
+                if (nm.StartsWith("p_tree") || nm.StartsWith("p_bench") || nm.StartsWith("p_trash") || nm.StartsWith("p_firehydrant"))
+                    c2.gameObject.SetActive(false);
+            }
             Npc n = new Npc { name = name, color = ColorOf(name), root = go.transform, home = p, homeRot = go.transform.rotation };
             n.body = Person.CreateNamed(go.transform, model, new System.Random(name.GetHashCode()));
             npcs.Add(n);
@@ -183,10 +190,10 @@ namespace Kirvana
             if (d.sqrMagnitude < 0.01f) d = Vector3.forward;
             d.Normalize();
             Vector3 right = new Vector3(d.z, 0f, -d.x);
-            Vector3 pos = over - d * 1.35f + right * 0.6f + Vector3.up * 0.12f;
+            Vector3 pos = over - d * 1.15f + right * 0.5f + Vector3.up * 0.1f;
             RaycastHit h;
             if (Physics.Linecast(look, pos, out h, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && h.rigidbody == null && h.collider.GetComponent<CapsuleCollider>() == null)
-                pos = over - d * 1.35f - right * 0.6f + Vector3.up * 0.12f;
+                pos = over - d * 1.15f - right * 0.5f + Vector3.up * 0.1f;
             Transform ct = g.cam.transform;
             float k = snap ? 1f : 1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f);
             ct.position = Vector3.Lerp(ct.position, pos, k);
@@ -376,7 +383,7 @@ namespace Kirvana
                 City.RandomLane(g.rnd, out ti, out tj, out dir, out lane, out pos);
                 float d = Util.FlatDist(pos, g.PlayerPos);
                 if (d < minD || d > maxD) continue;
-                if (Physics.CheckSphere(pos + Vector3.up * 1.2f, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (!Util.Free(pos, 2.4f)) continue;
                 Vector3 f = City.Dir(dir);
                 Vehicle v = Car(model, pos, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);
                 v.isParked = false; v.handbrake = 0f; v.brake = 0f;

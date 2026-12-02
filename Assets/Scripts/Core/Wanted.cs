@@ -179,7 +179,7 @@ namespace Kirvana
                 float d = Util.FlatDist(pos, pp);
                 if (d < 60f || d > 150f) continue;
                 if (Util.InView(g.cam, pos + Vector3.up, 0.05f) && d < 110f) continue;
-                if (Physics.CheckSphere(pos + Vector3.up * 1.2f, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                if (!Util.Free(pos, 2.4f)) continue;
                 Vector3 to = Util.Flat(pp - pos);
                 float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                 // yol yonune hizala

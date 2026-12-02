@@ -623,6 +623,24 @@ public static class KirvanaBuild
         return b;
     }
 
+    static Bounds BindBounds(GameObject g)
+    {
+        bool first = true;
+        Bounds b = new Bounds(g.transform.position, Vector3.zero);
+        foreach (SkinnedMeshRenderer r in g.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (r.sharedMesh == null) continue;
+            Bounds mb = r.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = new Vector3((i & 1) == 0 ? mb.min.x : mb.max.x, (i & 2) == 0 ? mb.min.y : mb.max.y, (i & 4) == 0 ? mb.min.z : mb.max.z);
+                Vector3 w = r.transform.TransformPoint(c);
+                if (first) { b = new Bounds(w, Vector3.zero); first = false; } else b.Encapsulate(w);
+            }
+        }
+        return b;
+    }
+
     static bool MakePerson(GameObject model, string[] parts, string name, bool pistol, float height)
     {
         GameObject inst = (GameObject)UnityEngine.Object.Instantiate(model);
@@ -653,9 +671,14 @@ public static class KirvanaBuild
             float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
             inst.transform.localRotation = Quaternion.Euler(0f, -ang, 0f) * inst.transform.localRotation;
         }
-        Bounds b = RBounds(inst);
-        if (b.size.y > 0.001f) inst.transform.localScale = inst.transform.localScale * (height / b.size.y);
-        b = RBounds(inst);
+        // Olcu: SkinnedMeshRenderer.bounds kok kemigin 100x olcegini icerdigi icin yaniltici (karakter 100 kat kuculuyordu).
+        // Dinlenme pozunda cizilen sekil = renderer.localToWorld * mesh koseleri; olcu buradan alinir.
+        foreach (Transform t in inst.GetComponentsInChildren<Transform>(true))
+            if (t != null && (t.name == "Sword" || (t.name == "Pistol" && !pistol))) UnityEngine.Object.DestroyImmediate(t.gameObject);
+        Bounds b = BindBounds(inst);
+        Log(name + " dinlenme boyu: " + b.size.y.ToString("0.000"));
+        if (b.size.y > 0.0001f) inst.transform.localScale = inst.transform.localScale * (height / b.size.y);
+        b = BindBounds(inst);
         inst.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
         Animation a = inst.GetComponent<Animation>();
         if (a == null) a = inst.GetComponentInChildren<Animation>();
@@ -670,11 +693,23 @@ public static class KirvanaBuild
             a.cullingType = AnimationCullingType.BasedOnRenderers;
         }
         else Log("Animasyon bileseni yok: " + name);
+        Bounds wb = BindBounds(inst);
+        wb.Expand(new Vector3(0.6f, 0.3f, 0.6f));
         foreach (SkinnedMeshRenderer r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
         {
             r.quality = SkinQuality.Bone2;
             r.updateWhenOffscreen = false;
             r.shadowCastingMode = ShadowCastingMode.On;
+            Transform rb = r.rootBone != null ? r.rootBone : r.transform;
+            bool f2 = true;
+            Bounds lb = new Bounds();
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = new Vector3((i & 1) == 0 ? wb.min.x : wb.max.x, (i & 2) == 0 ? wb.min.y : wb.max.y, (i & 4) == 0 ? wb.min.z : wb.max.z);
+                Vector3 l = rb.InverseTransformPoint(c);
+                if (f2) { lb = new Bounds(l, Vector3.zero); f2 = false; } else lb.Encapsulate(l);
+            }
+            r.localBounds = lb;
         }
         PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/People/" + name + ".prefab");
         UnityEngine.Object.DestroyImmediate(root);
