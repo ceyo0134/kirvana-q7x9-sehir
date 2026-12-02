@@ -2,6 +2,8 @@
 
 GTA tarzı, telefonda oynanan açık dünya oyunu (Unity 2019.4, Android).
 
+**Geliştirici:** ceyo0134
+
 **APK indir:** [Releases → CeyoCity.apk](../../releases/latest/download/CeyoCity.apk)
 
 ## Hikâye

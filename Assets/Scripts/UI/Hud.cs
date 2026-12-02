@@ -890,7 +890,7 @@ namespace Kirvana
             Story st = Story.I;
             string prog = st != null ? (st.progress >= Story.Count ? "Hikâye: TAMAMLANDI" : "Hikâye: " + st.progress + "/" + Story.Count) : "";
             Shadow(new Rect(0, y, W, 40 * S), prog + "     Para: " + Util.Money(g.money) + "     Görev: " + g.missionsDone, sCenter, Color.white);
-            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "Geliştirici: ceyo0134   •   İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
     }
 }

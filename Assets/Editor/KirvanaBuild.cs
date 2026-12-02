@@ -1308,7 +1308,7 @@ public static class KirvanaBuild
     // ---------------------------------------------------------------- oyuncu ayarlari
     static void Settings()
     {
-        PlayerSettings.companyName = "Ceyo";
+        PlayerSettings.companyName = "ceyo0134";
         PlayerSettings.productName = "Ceyo City";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
         PlayerSettings.bundleVersion = "1.0";
