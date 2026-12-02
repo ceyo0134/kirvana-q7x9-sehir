@@ -41,6 +41,12 @@ namespace Kirvana
         public float Speed { get { return rb != null ? rb.velocity.magnitude : 0f; } }
         public float ForwardSpeed { get { return rb != null ? Vector3.Dot(rb.velocity, transform.forward) : 0f; } }
 
+        void Start()
+        {
+            // yansima probunda arac kendini gormesin
+            foreach (Transform t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Game.CarLayer;
+        }
+
         public void Init(CarDef d)
         {
             bornT = Time.time;
@@ -317,7 +323,7 @@ namespace Kirvana
                     flameR.localScale = new Vector3(0.12f, 0.12f, k2);
                 }
             }
-            if (health < 250f && !exploded)
+            if (health < 200f && !exploded)
             {
                 smokeT -= dt;
                 if (smokeT <= 0f && Util.InView(Game.I != null ? Game.I.cam : null, transform.position))
@@ -421,15 +427,22 @@ namespace Kirvana
         {
             float imp = col.impulse.magnitude / Mathf.Max(1f, rb.mass);
             Vector3 p = col.contactCount > 0 ? col.GetContact(0).point : transform.position;
-            if (imp > 2.5f)
+            Vector3 nrm = col.contactCount > 0 ? col.GetContact(0).normal : Vector3.up;
+            // hasar: kucuk surtunmeler ve inisler motoru bozmaz; sadece ciddi carpismalar
+            float dmg = 0f;
+            if (Mathf.Abs(nrm.y) > 0.65f) dmg = Mathf.Max(0f, imp - 9f) * 9f;            // zemine/rampadan inis
+            else dmg = Mathf.Max(0f, imp - 5f) * 13f;                                     // yan/on carpisma
+            if (col.rigidbody != null && col.rigidbody.mass < 200f) dmg *= 0.2f;           // hafif nesneler
+            if (Time.time - lastHitTime < 0.25f) dmg *= 0.3f;                               // ayni carpismanin tekrarlari
+            if (imp > 3f) Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 14f));
+            if (dmg > 0f && (bornT < 0f || Time.time - bornT > 2.5f))
             {
-                health -= (imp - 2.5f) * 40f;
+                health -= dmg;
                 lastHitTime = Time.time;
-                Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 12f));
                 if (health <= 0f && engineOn)
                 {
                     engineOn = false;
-                    if (isPlayer) Game.I.Message("Motor bozuldu! Baska bir araba bul.", 3f);
+                    if (isPlayer) Game.I.Message("Motor bozuldu! Tamirciye götür ya da başka araba bul.", 3f);
                 }
             }
             PlayerOnFoot pf = col.collider.GetComponent<PlayerOnFoot>();
@@ -438,7 +451,7 @@ namespace Kirvana
             if (of != null && Speed > 4f) of.Kill(rb.velocity, isPlayer);
             if (isPlayer)
             {
-                if (imp > 10f) Game.I.HurtPlayer((imp - 10f) * 2.5f);
+                if (imp > 14f) Game.I.HurtPlayer((imp - 14f) * 2f);
                 Rigidbody orb = col.rigidbody;
                 Vehicle ov = orb != null ? orb.GetComponent<Vehicle>() : null;
                 if (ov != null && ov.isPolice && imp > 2f) Wanted.I.Crime(0.7f, transform.position);

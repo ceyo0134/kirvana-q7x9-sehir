@@ -241,6 +241,22 @@ namespace Kirvana
                 yield return Shot("14_galeri");
                 Shops.I.Close();
             }
+            // yuksek kalite karsilastirma
+            g.ApplyQuality(2);
+            Cam(streets[3], looks[3]);
+            yield return W(2f);
+            yield return Shot("16_yuksek_cadde");
+            Cam(streets[4], looks[4]);
+            yield return W(2f);
+            yield return Shot("16_yuksek_kavsak");
+            if (car != null)
+            {
+                Transform ct = car.transform;
+                Cam(ct.position + ct.forward * 4.5f + ct.right * 2.5f + Vector3.up * 1.4f, ct.position + Vector3.up * 0.7f);
+                yield return W(2f);
+                yield return Shot("16_yuksek_araba");
+            }
+            g.rig.manual = false;
             g.Pause(true);
             yield return W(1f);
             yield return Shot("15_menu");

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.Rendering;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.PostProcessing;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -301,6 +303,7 @@ public static class KirvanaBuild
                 mats[i] = m;
             }
             int np = br.ReadInt32();
+            float[] area = new float[Mathf.Max(1, nm)];
             GameObject root = new GameObject(key);
             for (int p = 0; p < np; p++)
             {
@@ -327,6 +330,9 @@ public static class KirvanaBuild
                     for (int k = 0; k < ni; k++) idx[k] = br.ReadInt32() + b;
                     T.Add(idx);
                     M.Add(mi >= 0 && mi < mats.Length ? mats[mi] : mats[0]);
+                    int am = mi >= 0 && mi < mats.Length ? mi : 0;
+                    for (int k = 0; k + 2 < ni; k += 3)
+                        area[am] += Vector3.Cross(V[idx[k + 1]] - V[idx[k]], V[idx[k + 2]] - V[idx[k]]).magnitude * 0.5f;
                 }
                 Mesh mesh = new Mesh();
                 mesh.name = key + "_" + pname;
@@ -350,12 +356,115 @@ public static class KirvanaBuild
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
             }
+            TuneCarMats(mats, area);
             string pp = ResCars + "/" + key + ".prefab";
             PrefabUtility.SaveAsPrefabAsset(root, pp);
             UnityEngine.Object.DestroyImmediate(root);
         }
     }
 
+
+    /// <summary>
+    /// Arac malzemeleri: en genis opak yuzey = boya (cila gibi parlak), cam/krom parlak, lastik mat.
+    /// GTA/Sketchfab modellerinde puruzluluk dokulari kayboldugu icin hepsi 0.4 duz gorunuyordu.
+    /// </summary>
+    static void TuneCarMats(Material[] mats, float[] area)
+    {
+        int paint = -1;
+        float best = 0f;
+        for (int i = 0; i < mats.Length; i++)
+        {
+            Material m = mats[i];
+            if (m == null) continue;
+            string n = m.name.ToLowerInvariant();
+            bool glass = n.Contains("glass") || n.Contains("window") || n.Contains("lens") || n.Contains("optic");
+            if (glass || n.Contains("logo") || n.Contains("tire") || n.Contains("tyre") || n.Contains("wheel") || n.Contains("light")) continue;
+            if (m.color.a < 0.95f) continue;
+            float a = area[i];
+            if (n.Contains("paint") || n.Contains("body") || n.Contains("clr")) a *= 3f;
+            if (a > best) { best = a; paint = i; }
+        }
+        for (int i = 0; i < mats.Length; i++)
+        {
+            Material m = mats[i];
+            if (m == null) continue;
+            string n = m.name.ToLowerInvariant();
+            float met = m.GetFloat("_Metallic"), sm = m.GetFloat("_Glossiness");
+            Color c = m.color;
+            float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            bool glass = n.Contains("glass") || n.Contains("window") || n.Contains("lens") || n.Contains("optic");
+            if (met > 0.7f && sm < 0.1f) { met = 0.3f; sm = 0.6f; }
+            if (glass) { sm = 0.96f; }
+            else if (n.Contains("chrome") || n.Contains("rim") || n.Contains("alumin") || n.Contains("exhaust")) { met = Mathf.Max(met, 0.85f); sm = Mathf.Max(sm, 0.8f); }
+            else if (i == paint) { sm = Mathf.Max(sm, m.mainTexture != null ? 0.78f : 0.88f); met = Mathf.Clamp(met, 0.15f, 0.4f); }
+            else if (n.Contains("tire") || n.Contains("tyre") || n.Contains("rubber")) { sm = 0.25f; met = 0f; }
+            else if (lum < 0.04f) { sm = Mathf.Min(Mathf.Max(sm, 0.3f), 0.45f); }
+            else if (Mathf.Abs(sm - 0.4f) < 0.02f) { sm = 0.62f; }
+            m.SetFloat("_Metallic", met);
+            m.SetFloat("_Glossiness", sm);
+            EditorUtility.SetDirty(m);
+        }
+    }
+
+    // ---------------------------------------------------------------- goruntu efektleri
+    static PostProcessProfile MakeProfile()
+    {
+        string p = "Assets/Generated/Efekt.asset";
+        if (AssetDatabase.LoadAssetAtPath<PostProcessProfile>(p) != null) AssetDatabase.DeleteAsset(p);
+        PostProcessProfile prof = ScriptableObject.CreateInstance<PostProcessProfile>();
+        AssetDatabase.CreateAsset(prof, p);
+        Bloom b = prof.AddSettings<Bloom>();
+        b.enabled.Override(true);
+        b.intensity.Override(1.35f);
+        b.threshold.Override(1.0f);
+        b.softKnee.Override(0.55f);
+        b.diffusion.Override(7.5f);
+        b.fastMode.Override(true);
+        ColorGrading cg = prof.AddSettings<ColorGrading>();
+        cg.enabled.Override(true);
+        cg.gradingMode.Override(GradingMode.HighDefinitionRange);
+        cg.tonemapper.Override(Tonemapper.ACES);
+        cg.postExposure.Override(0.55f);
+        cg.temperature.Override(5f);
+        cg.saturation.Override(14f);
+        cg.contrast.Override(12f);
+        Vignette v = prof.AddSettings<Vignette>();
+        v.enabled.Override(true);
+        v.intensity.Override(0.28f);
+        v.smoothness.Override(0.45f);
+        AmbientOcclusion ao = prof.AddSettings<AmbientOcclusion>();
+        ao.enabled.Override(true);
+        ao.mode.Override(AmbientOcclusionMode.ScalableAmbientObscurance);
+        ao.intensity.Override(0.65f);
+        ao.radius.Override(0.7f);
+        ao.quality.Override(AmbientOcclusionQuality.Low);
+        foreach (PostProcessEffectSettings e in prof.settings)
+        {
+            e.name = e.GetType().Name;
+            e.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy;
+            AssetDatabase.AddObjectToAsset(e, prof);
+        }
+        EditorUtility.SetDirty(prof);
+        AssetDatabase.SaveAssets();
+        return AssetDatabase.LoadAssetAtPath<PostProcessProfile>(p);
+    }
+
+    static void GraphicsTiers()
+    {
+        foreach (BuildTargetGroup g in new[] { BuildTargetGroup.Android, BuildTargetGroup.Standalone })
+            foreach (GraphicsTier t in new[] { GraphicsTier.Tier1, GraphicsTier.Tier2, GraphicsTier.Tier3 })
+            {
+                TierSettings ts = EditorGraphicsSettings.GetTierSettings(g, t);
+                ts.hdr = true;
+                ts.hdrMode = CameraHDRMode.R11G11B10;
+                ts.standardShaderQuality = ShaderQuality.High;
+                ts.reflectionProbeBoxProjection = true;
+                ts.reflectionProbeBlending = true;
+                ts.cascadedShadowMaps = true;
+                ts.renderingPath = RenderingPath.Forward;
+                EditorGraphicsSettings.SetTierSettings(g, t, ts);
+            }
+    }
 
     // ---------------------------------------------------------------- sehir modelleri (Kenney / KayKit, CC0)
     static void Props()
@@ -425,7 +534,7 @@ public static class KirvanaBuild
                     g.a = 1f;
                     m.color = g;
                     m.SetFloat("_Metallic", 0f);
-                    m.SetFloat("_Glossiness", 0.12f);
+                    m.SetFloat("_Glossiness", 0.24f);
                     if (!ck.StartsWith("c")) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
                     Save(m, ResPropMat + "/" + m.name + ".mat");
                     cache[ck] = m;
@@ -726,6 +835,26 @@ public static class KirvanaBuild
         l.shadows = LightShadows.Soft;
         l.intensity = 1.25f;
         sun.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
+        GraphicsTiers();
+        GameObject camGo = new GameObject("Kamera");
+        camGo.tag = "MainCamera";
+        Camera cam = camGo.AddComponent<Camera>();
+        cam.allowHDR = true;
+        cam.allowMSAA = false;
+        camGo.AddComponent<AudioListener>();
+        PostProcessLayer ppl = camGo.AddComponent<PostProcessLayer>();
+        PostProcessResources res = AssetDatabase.LoadAssetAtPath<PostProcessResources>("Packages/com.unity.postprocessing/PostProcessing/PostProcessResources.asset");
+        if (res == null) Log("UYARI: PostProcessResources bulunamadi");
+        ppl.Init(res);
+        ppl.volumeTrigger = camGo.transform;
+        ppl.volumeLayer = 1;
+        ppl.antialiasingMode = PostProcessLayer.Antialiasing.FastApproximateAntialiasing;
+        ppl.fastApproximateAntialiasing.fastMode = true;
+        GameObject vol = new GameObject("Efekt");
+        PostProcessVolume pv = vol.AddComponent<PostProcessVolume>();
+        pv.isGlobal = true;
+        pv.priority = 1f;
+        pv.sharedProfile = MakeProfile();
         GameObject boot = new GameObject("Oyun");
         boot.AddComponent<Kirvana.Game>();
         Material sky = new Material(Shader.Find("Skybox/Procedural"));
@@ -739,7 +868,8 @@ public static class KirvanaBuild
         Save(sky, "Assets/Generated/Gokyuzu.mat");
         RenderSettings.skybox = AssetDatabase.LoadAssetAtPath<Material>("Assets/Generated/Gokyuzu.mat");
         RenderSettings.sun = l;
-        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientMode = AmbientMode.Skybox;
+        RenderSettings.ambientIntensity = 1.05f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = new Color(0.7f, 0.78f, 0.88f);

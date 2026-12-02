@@ -126,6 +126,27 @@ namespace Kirvana
 
         string TreeKey() { return Trees[Ri(0, Trees.Length)]; }
 
+        Transform furnRoot;
+
+        /// <summary>Arac carpinca devrilen sokak esyasi (bank, cop kutusu, musluk...). Statik birlestirmeye girmez.</summary>
+        GameObject Furn(string key, Vector3 pos, float yaw, float scale, float mass)
+        {
+            if (furnRoot == null)
+            {
+                furnRoot = new GameObject("sokak_esyalari").transform;
+                furnRoot.SetParent(root, false);
+            }
+            GameObject g = Prop(key, pos, yaw, scale, 0, -1, furnRoot);
+            if (g == null) return null;
+            Bounds b = g.GetComponent<MeshFilter>().sharedMesh.bounds;
+            BoxCollider bc = g.AddComponent<BoxCollider>();
+            bc.center = b.center;
+            bc.size = new Vector3(Mathf.Max(0.3f, b.size.x), Mathf.Max(0.3f, b.size.y), Mathf.Max(0.3f, b.size.z));
+            bc.isTrigger = true;
+            g.AddComponent<Breakable>().mass = mass;
+            return g;
+        }
+
         public static District DistrictOf(int bx, int bz)
         {
             int r = Mathf.Max(Mathf.Abs(bx - 3), Mathf.Abs(bz - 3));
@@ -178,7 +199,7 @@ namespace Kirvana
                         Vector3 front = new Vector3(cx, CURB, cz) + nrm * (L - setback * 0.5f);
                         double q = rnd.NextDouble();
                         if (q < 0.45) Prop(TreeKey(), front + tan * (pos + Rf(0.5f, 1.5f)), Rf(0, 360), Rf(0.75f, 1.0f), 2, -1);
-                        else if (q < 0.7) Prop("p_planter", front + tan * along, yaw, 0.9f, 3, -1);
+                        else if (q < 0.7) Furn("p_planter", front + tan * along, yaw, 0.9f, 120f);
                         if (rnd.NextDouble() < 0.5) Prop("p_bush_" + "abc"[Ri(0, 3)], front + tan * (along + sz.x * 0.35f), Rf(0, 360), Rf(0.8f, 1.2f), 0, -1);
                     }
                     pos += sz.x + Rf(gapMin, gapMax);
@@ -198,8 +219,8 @@ namespace Kirvana
                 {
                     double q = rnd.NextDouble();
                     if (q < 0.35) Prop("p_watertower", p, Rf(0, 360), Rf(0.9f, 1.2f), 1, -1);
-                    else if (q < 0.7) Prop("p_dumpster", p, Ri(0, 4) * 90f, 1f, 1, -1);
-                    else Prop("p_box_" + "ab"[Ri(0, 2)], p, Rf(0, 360), Rf(1.5f, 2.5f), 1, -1);
+                    else if (q < 0.7) Furn("p_dumpster", p, Ri(0, 4) * 90f, 1f, 250f);
+                    else Furn("p_box_" + "ab"[Ri(0, 2)], p, Rf(0, 360), Rf(1.5f, 2.5f), 40f);
                 }
                 else
                 {
@@ -273,9 +294,9 @@ namespace Kirvana
                         if (q < (d == District.Industrial ? 0.35 : 0.8)) Prop(TreeKey(), curb, Rf(0, 360), Rf(0.7f, 0.9f), 2, -1);
                         continue;
                     }
-                    if (q < 0.16) Prop("p_bench", curb - nrm * 0.3f, yawOut + 180f, 1f, 3, -1);
-                    else if (q < 0.30) Prop("p_trash_" + "ab"[Ri(0, 2)], curb + tan * 0.8f, Rf(0, 360), 1f, 3, -1);
-                    else if (q < 0.38) Prop("p_firehydrant", curb + nrm * 0.4f, yawOut, 1f, 3, -1);
+                    if (q < 0.16) Furn("p_bench", curb - nrm * 0.3f, yawOut + 180f, 1f, 60f);
+                    else if (q < 0.30) Furn("p_trash_" + "ab"[Ri(0, 2)], curb + tan * 0.8f, Rf(0, 360), 1f, 15f);
+                    else if (q < 0.38) Furn("p_firehydrant", curb + nrm * 0.4f, yawOut, 1f, 50f);
                 }
             }
         }
@@ -298,8 +319,8 @@ namespace Kirvana
                 Vector3 dir = Quaternion.Euler(0, a, 0) * Vector3.forward;
                 Vector3 side = Quaternion.Euler(0, a + 90f, 0) * Vector3.forward;
                 Vector3 c = new Vector3(cx, CURB, cz) + dir * 18f;
-                Prop("p_bench", c + side * 2.5f, a + 90f, 1f, 3, -1);
-                Prop("p_streetlight_old_double", c - side * 2.5f, a, 1f, 2, -1);
+                Furn("p_bench", c + side * 2.5f, a + 90f, 1f, 60f);
+                Furn("p_streetlight_old_double", c - side * 2.5f, a, 1f, 80f);
             }
         }
 

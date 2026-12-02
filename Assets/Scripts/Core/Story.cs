@@ -121,7 +121,7 @@ namespace Kirvana
             cc.height = 1.8f;
             cc.radius = 0.3f;
             // konusma kamerasi icin cevreyi ac: yakin agac/bank/cop kutularini gizle
-            foreach (Collider c2 in Physics.OverlapSphere(p, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            foreach (Collider c2 in Physics.OverlapSphere(p, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
                 string nm = c2.gameObject.name;
                 if (nm.StartsWith("p_tree") || nm.StartsWith("p_bench") || nm.StartsWith("p_trash") || nm.StartsWith("p_firehydrant"))

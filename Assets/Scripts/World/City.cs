@@ -177,7 +177,7 @@ namespace Kirvana
                     }
                 }
             mb.Make("yollar", Static(), new[] {
-                Mats.Tex("road", Color.white, 0.18f), Mats.Tex("asphalt", Color.white, 0.15f),
+                Mats.Tex("road", Color.white, 0.34f), Mats.Tex("asphalt", Color.white, 0.3f),
                 Mats.Color(new Color(0.92f, 0.92f, 0.9f), 0f, 0.3f), Mats.Color(new Color(0.95f, 0.75f, 0.1f), 0f, 0.3f) }, false);
         }
 
@@ -194,7 +194,7 @@ namespace Kirvana
             l.Add(Mats.Tex("grass", Color.white));
             l.Add(Mats.Tex("asphalt", new Color(0.85f, 0.85f, 0.85f)));
             l.Add(Mats.Tex("roof", Color.white));
-            foreach (string f in facades) l.Add(Mats.Tex(f, Color.white, 0.35f));
+            foreach (string f in facades) l.Add(Mats.Tex(f, Color.white, 0.55f));
             l.Add(Mats.Color(new Color(0.36f, 0.25f, 0.16f)));
             l.Add(Mats.Color(new Color(0.22f, 0.45f, 0.18f), 0f, 0.1f));
             l.Add(Mats.Color(new Color(0.92f, 0.92f, 0.9f)));

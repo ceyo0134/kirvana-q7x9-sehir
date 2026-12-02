@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 using UnityEngine.Rendering;
 
 namespace Kirvana
@@ -29,6 +30,10 @@ namespace Kirvana
         public Color bigColor = Color.white;
         Light sun;
         ReflectionProbe probe;
+        PostProcessLayer ppLayer;
+        AmbientOcclusion ppAO;
+        Bloom ppBloom;
+        public const int CarLayer = 9;
         float downT, lastHurt, hornCd, nearScan, saveT;
         Vector3 respawnAt;
         int nativeW, nativeH;
@@ -50,13 +55,26 @@ namespace Kirvana
             nativeH = Display.main.systemHeight;
             Sfx.Init(gameObject);
 
-            GameObject cgo = new GameObject("Kamera");
-            cgo.tag = "MainCamera";
-            cam = cgo.AddComponent<Camera>();
-            cgo.AddComponent<AudioListener>();
+            GameObject cgo = GameObject.Find("Kamera");
+            if (cgo == null)
+            {
+                cgo = new GameObject("Kamera");
+                cgo.tag = "MainCamera";
+                cgo.AddComponent<Camera>();
+                cgo.AddComponent<AudioListener>();
+            }
+            cam = cgo.GetComponent<Camera>();
+            ppLayer = cgo.GetComponent<PostProcessLayer>();
+            PostProcessVolume vol = FindObjectOfType<PostProcessVolume>();
+            if (vol != null && vol.sharedProfile != null)
+            {
+                vol.sharedProfile.TryGetSettings(out ppAO);
+                vol.sharedProfile.TryGetSettings(out ppBloom);
+            }
             cam.nearClipPlane = 0.25f;
             cam.farClipPlane = 430f;
-            cam.allowHDR = false;
+            cam.allowHDR = true;
+            cam.allowMSAA = false;
             cam.fieldOfView = 60f;
 
             SetupEnvironment();
@@ -104,20 +122,29 @@ namespace Kirvana
             sun = sg.GetComponent<Light>();
             if (sun == null) sun = sg.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.intensity = 1.25f;
-            sun.color = new Color(1f, 0.95f, 0.86f);
+            sun.intensity = 1.45f;
+            sun.color = new Color(1f, 0.93f, 0.82f);
             sun.shadowStrength = 0.8f;
             sun.shadowBias = 0.06f;
             sun.shadowNormalBias = 0.5f;
             sg.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
             RenderSettings.sun = sun;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f);
-            RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.58f);
-            RenderSettings.ambientGroundColor = new Color(0.3f, 0.29f, 0.27f);
+            if (RenderSettings.skybox != null)
+            {
+                RenderSettings.ambientMode = AmbientMode.Skybox;
+                RenderSettings.ambientIntensity = 1.05f;
+            }
+            else
+            {
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f);
+                RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.58f);
+                RenderSettings.ambientGroundColor = new Color(0.3f, 0.29f, 0.27f);
+            }
+            RenderSettings.reflectionIntensity = 1f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.7f, 0.78f, 0.88f);
+            RenderSettings.fogColor = new Color(0.68f, 0.77f, 0.89f);
             RenderSettings.fogStartDistance = 150f;
             RenderSettings.fogEndDistance = 420f;
             if (RenderSettings.skybox == null)
@@ -141,17 +168,20 @@ namespace Kirvana
             probe.farClipPlane = 600f;
             probe.importance = 0;
             probe.intensity = 1f;
+            probe.cullingMask = ~(1 << CarLayer);
+            probe.shadowDistance = 60f;
         }
 
         public void ApplyQuality(int q)
         {
             Population pop = Population.I;
+            ApplyFx(q);
             if (q == 0)
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
                 QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.None;
-                if (pop != null) { pop.trafficTarget = 9; pop.pedTarget = 12; }
+                if (pop != null) { pop.trafficTarget = 12; pop.pedTarget = 18; }
                 cam.farClipPlane = 320f;
                 RenderSettings.fogStartDistance = 90f;
                 RenderSettings.fogEndDistance = 310f;
@@ -159,13 +189,13 @@ namespace Kirvana
             }
             else if (q == 1)
             {
-                QualitySettings.shadows = ShadowQuality.HardOnly;
-                QualitySettings.shadowDistance = 50f;
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowDistance = 60f;
                 QualitySettings.shadowCascades = 1;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.shadowResolution = ShadowResolution.High;
                 QualitySettings.antiAliasing = 0;
-                if (sun != null) sun.shadows = LightShadows.Hard;
-                if (pop != null) { pop.trafficTarget = 14; pop.pedTarget = 18; }
+                if (sun != null) sun.shadows = LightShadows.Soft;
+                if (pop != null) { pop.trafficTarget = 20; pop.pedTarget = 30; }
                 cam.farClipPlane = 430f;
                 RenderSettings.fogStartDistance = 150f;
                 RenderSettings.fogEndDistance = 420f;
@@ -174,16 +204,53 @@ namespace Kirvana
             else
             {
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 85f;
+                QualitySettings.shadowDistance = 95f;
                 QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.High;
-                QualitySettings.antiAliasing = 2;
+                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+                QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 20; pop.pedTarget = 26; }
+                if (pop != null) { pop.trafficTarget = 26; pop.pedTarget = 40; }
                 cam.farClipPlane = 430f;
                 RenderSettings.fogStartDistance = 160f;
                 RenderSettings.fogEndDistance = 430f;
                 SetRes(1f);
+            }
+        }
+
+        /// <summary>Goruntu efektleri: parlama (bloom), ACES renk, golge (AO), kameraya bagli canli yansima.</summary>
+        void ApplyFx(int q)
+        {
+            QualitySettings.anisotropicFiltering = q >= 1 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
+            QualitySettings.lodBias = q == 2 ? 2f : 1.2f;
+            if (ppLayer != null) ppLayer.enabled = q >= 1;
+            if (cam != null) cam.allowHDR = q >= 1;
+            if (ppAO != null) ppAO.enabled.value = q >= 2;
+            if (ppBloom != null) ppBloom.fastMode.value = q < 2;
+            if (probe != null)
+            {
+                if (q == 0)
+                {
+                    probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+                    probe.resolution = 64;
+                }
+                else
+                {
+                    probe.refreshMode = ReflectionProbeRefreshMode.EveryFrame;
+                    probe.timeSlicingMode = q == 2 ? ReflectionProbeTimeSlicingMode.AllFacesAtOnce : ReflectionProbeTimeSlicingMode.IndividualFaces;
+                    probe.resolution = q == 2 ? 256 : 128;
+                    probe.farClipPlane = q == 2 ? 300f : 200f;
+                }
+                probe.RenderProbe();
+            }
+        }
+
+        void LateUpdate()
+        {
+            // yansima probu kamerayla gezer: arabalar ve camlar etraftaki binalari yansitir
+            if (probe != null && cam != null && probe.refreshMode == ReflectionProbeRefreshMode.EveryFrame)
+            {
+                Vector3 c = PlayerPos;
+                probe.transform.position = new Vector3(c.x, Mathf.Max(2.5f, c.y + 2.5f), c.z);
             }
         }
 
