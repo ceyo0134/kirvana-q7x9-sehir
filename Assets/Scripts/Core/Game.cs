@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Kirvana
 {
-    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene }
+    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi }
 
     /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
     public class Game : MonoBehaviour
@@ -105,8 +105,9 @@ namespace Kirvana
             first.isParked = true;
             first.handbrake = 1f;
             first.brake = 1f;
-            first.health = 650f;
+            first.health = 1000f;
             Population.I.Release(first);
+            if (Shops.I != null) Shops.I.Track(first);
 
             money = PlayerPrefs.GetInt("para2", 500);
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
@@ -338,7 +339,9 @@ namespace Kirvana
                 if (downT <= 0f) Respawn(respawnAt, "");
                 return;
             }
+            if (state == GameState.Taxi) { TaxiTick(dt); return; }
             if (state != GameState.Playing) return;
+            if (Hud.phoneTap) { Hud.phonePage = 0; SetState(GameState.Phone); return; }
             if (Hud.menuTap) { Pause(true); return; }
             if (Hud.mapTap) { SetState(GameState.Map); return; }
             if (hasWaypoint && Util.FlatDist(PlayerPos, waypoint) < 15f) { hasWaypoint = false; Message("Hedefe vardın.", 1.5f); }
@@ -476,6 +479,50 @@ namespace Kirvana
         {
             money = Mathf.Max(0, money + a);
             PlayerPrefs.SetInt("para2", money);
+            PlayerPrefs.Save();
+        }
+
+        // ---------------------------------------------------------------- telefon: taksi
+        public float rideT, rideDur;
+        Vector3 rideDest;
+        public string rideName = "";
+        bool rideMoved;
+
+        /// <summary>Bedava taksi: ekran kararir, oyuncu hedefe birakilir. Hata varsa mesaji dondurur.</summary>
+        public string StartTaxi(Vector3 dest, string name)
+        {
+            if (state != GameState.Phone && state != GameState.Playing) return "Şimdi olmaz.";
+            if (Wanted.I != null && Wanted.I.stars > 0) return "Polis seni arıyor, taksi gelmez! Önce onları atlat.";
+            if (Util.FlatDist(PlayerPos, dest) < 30f) return "Zaten oradasın.";
+            RaycastHit h;
+            if (Physics.Raycast(dest + Vector3.up * 4f, Vector3.down, out h, 12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) dest.y = h.point.y + 0.3f;
+            else dest.y = City.CURB + 0.4f;
+            rideDest = dest;
+            rideName = name;
+            rideDur = Mathf.Clamp(Util.FlatDist(PlayerPos, dest) / 140f, 2f, 5f);
+            rideT = 0f;
+            rideMoved = false;
+            SetState(GameState.Taxi);
+            Sfx.UI(Sfx.pickup, 0.6f);
+            return null;
+        }
+
+        void TaxiTick(float dt)
+        {
+            rideT += dt;
+            if (!rideMoved && rideT >= rideDur * 0.5f)
+            {
+                rideMoved = true;
+                if (inCar && car != null) ExitCar(true);
+                Vector3 look = Vector3.zero - rideDest;
+                player.Teleport(rideDest, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
+                rig.SnapBehind();
+            }
+            if (rideT >= rideDur)
+            {
+                SetState(GameState.Playing);
+                Message("Taksi seni bıraktı: " + rideName + "\n(Ücretsiz)", 3.5f);
+            }
         }
 
         void Wasted()
@@ -533,7 +580,7 @@ namespace Kirvana
         public void SetState(GameState s)
         {
             state = s;
-            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map;
+            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map || s == GameState.Phone;
             Time.timeScale = frozen ? 0f : 1f;
             AudioListener.pause = s == GameState.Paused;
         }
@@ -580,6 +627,16 @@ namespace Kirvana
         {
             if (paused) { PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save(); }
             if (paused && state == GameState.Playing) Pause(true);
+        }
+
+        void OnApplicationQuit()
+        {
+            PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save();
+        }
+
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus) { PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save(); }
         }
     }
 }

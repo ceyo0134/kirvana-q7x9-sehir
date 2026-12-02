@@ -326,6 +326,41 @@ namespace Kirvana
                 }
             }
 
+            // telefon: menu goruntuleri, cekici ile araba cagirma, taksi yolculugu
+            {
+                Hud.phonePage = 1; g.SetState(GameState.Phone);
+                yield return W(0.4f);
+                yield return Shot("20_telefon_taksi");
+                Hud.phonePage = 2;
+                yield return W(0.3f);
+                yield return Shot("21_telefon_cekici");
+                g.SetState(GameState.Playing);
+                yield return W(0.3f);
+                string cr = Shops.I.CallCar(CarLib.Find("g_stanier"));
+                L("cekici: sonuc=" + (cr ?? "tamam"));
+                yield return W(1.5f);
+                Vehicle called = null;
+                foreach (Vehicle cv in FindObjectsOfType<Vehicle>())
+                    if (cv != null && cv.def != null && cv.def.model == "g_stanier" && !cv.isPlayer && Vector3.Distance(cv.transform.position, g.PlayerPos) < 70f) called = cv;
+                if (called != null)
+                {
+                    L("cekici: araba " + Vector3.Distance(called.transform.position, g.PlayerPos).ToString("0.0") + " m uzakta, yolda=" + City.OnRoad(called.transform.position));
+                    Cam(called.transform.position + new Vector3(8f, 3f, -8f), called.transform.position + Vector3.up * 0.8f);
+                    yield return W(0.4f);
+                    yield return Shot("22_cekici_araba");
+                    g.rig.manual = false;
+                }
+                else L("cekici: araba bulunamadi");
+                Vector3 td = Shops.I.pos[3];
+                string tr = g.StartTaxi(td, "TEST");
+                L("taksi: sonuc=" + (tr ?? "basladi") + " durum=" + g.state);
+                yield return W(0.5f);
+                yield return Shot("23_taksi_kararma");
+                yield return W(7f);
+                L("taksi: bitti durum=" + g.state + " hedefe uzaklik=" + Util.FlatDist(g.PlayerPos, td).ToString("0.0") + " m  arabada=" + g.inCar);
+                yield return Shot("24_taksi_varis");
+            }
+
             g.waypoint = City.Node(6, 6) + new Vector3(3f, 0f, -30f);
             g.hasWaypoint = true;
             yield return W(1.5f);

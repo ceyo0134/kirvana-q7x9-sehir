@@ -70,7 +70,7 @@ namespace Kirvana
             new CarDef("g_granger_polis", "Polis SUV", 0, 2400, 5.6f, 175, 1.22f, 34, 1, false, CarRole.Police, true),
         };
         public static CarDef Police { get { return PoliceCars[0]; } }
-        public static CarDef Starter { get { return Civil[0]; } }
+        public static CarDef Starter { get { return Find("bavaro_m") ?? Civil[0]; } }
 
         static readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
 

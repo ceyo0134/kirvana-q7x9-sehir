@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Kirvana
 {
-    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci }
+    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci, Cekici }
 
     /// <summary>Para harcanan yerler: galeri, tamirci (polisi sifirlar), silahci, hurdaci (araba sat).</summary>
     public class Shops : MonoBehaviour
@@ -16,8 +16,8 @@ namespace Kirvana
         public int open = -1;
         int lastClosed = -1;
         float sellCd;
-        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI" };
-        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f) };
+        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI", "ÇEKİCİ" };
+        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f), new Color(1f, 0.85f, 0.15f) };
 
         void Awake() { I = this; }
 
@@ -36,6 +36,8 @@ namespace Kirvana
             Add(ShopKind.Silahci, new Vector3(City.BC(5) + 30.3f, c, City.BC(1) + 8f), Vector3.zero, 0f);
             // Hurdaci: blok (6,3) dogu yolu
             Add(ShopKind.Hurdaci, new Vector3(City.R(6) + 5.25f, 0f, City.BC(3) + 10f), Vector3.zero, 0f);
+            // Cekici: baslangic yakini kaldirim; satin alinan arabalar burada listelenir, secince yanina gelir
+            Add(ShopKind.Cekici, new Vector3(City.BC(3) + 16f, c, City.BC(3) - 30.3f), Vector3.zero, 0f);
         }
 
         void Add(ShopKind k, Vector3 p, Vector3 sp, float yaw)
@@ -81,7 +83,85 @@ namespace Kirvana
 
         public ShopKind OpenKind { get { return kinds[Mathf.Max(0, open)]; } }
 
-        public static bool Owned(string model) { return PlayerPrefs.GetInt("own_" + model, model == CarLib.Starter.model ? 1 : 0) == 1; }
+        public static bool Owned(string model) { return PlayerPrefs.GetInt("own_" + model, (model == CarLib.Starter.model || model == "g_stanier") ? 1 : 0) == 1; }
+
+        /// <summary>Sahip olunan arabalar (liste: fiyata gore).</summary>
+        public static List<CarDef> OwnedCars()
+        {
+            List<CarDef> l = new List<CarDef>();
+            foreach (CarDef d in CarLib.Heroes) if (Owned(d.model)) l.Add(d);
+            foreach (CarDef d in CarLib.Civil) if (Owned(d.model)) l.Add(d);
+            l.Sort((a, b) => b.price.CompareTo(a.price));
+            return l;
+        }
+
+        public void Track(Vehicle v) { if (v != null && v.def != null) called[v.def.model] = v; }
+
+        readonly Dictionary<string, Vehicle> called = new Dictionary<string, Vehicle>();
+
+        // oyuncunun yakininda, yolun kenarinda bos bir park yeri bul
+        bool FindSpot(out Vector3 spot, out float yaw)
+        {
+            Game g = Game.I;
+            Vector3 pp = g.PlayerPos;
+            Vector3 f = g.inCar && g.car != null ? Util.Flat(g.car.transform.forward) : Util.Flat(g.player.transform.forward);
+            if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+            f.Normalize();
+            float[] dists = { 10f, 15f, 22f, 30f, 40f, 55f };
+            float[] angs = { 0f, 40f, -40f, 80f, -80f, 120f, -120f, 180f };
+            foreach (float dist in dists)
+                foreach (float a in angs)
+                {
+                    Vector3 c = pp + Quaternion.Euler(0, a, 0) * f * dist;
+                    if (!City.OnRoad(c)) continue;
+                    int ix = City.NearestIndex(c.x), iz = City.NearestIndex(c.z);
+                    float dx = c.x - City.R(ix), dz = c.z - City.R(iz);
+                    bool alongZ = Mathf.Abs(dx) < Mathf.Abs(dz);
+                    // kavsakta degil, duz yol kesitinde olmali
+                    float other = alongZ ? Mathf.Abs(dz) : Mathf.Abs(dx);
+                    if (other < City.ROAD_HALF + 6f) continue;
+                    Vector3 p;
+                    Vector3 dir;
+                    if (alongZ) { p = new Vector3(City.R(ix) + (dx >= 0 ? 5.25f : -5.25f), 0.5f, c.z); dir = Vector3.forward; }
+                    else { p = new Vector3(c.x, 0.5f, City.R(iz) + (dz >= 0 ? 5.25f : -5.25f)); dir = Vector3.right; }
+                    if (Vector3.Dot(dir, f) < 0f) dir = -dir;
+                    if (!Util.Free(p, 2.8f)) continue;
+                    spot = p;
+                    yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                    return true;
+                }
+            spot = Vector3.zero; yaw = 0f;
+            return false;
+        }
+
+        /// <summary>Cekici / telefon: sahip olunan arabayi oyuncunun yanina getirir (ucretsiz).</summary>
+        public string CallCar(CarDef d)
+        {
+            Game g = Game.I;
+            if (!Owned(d.model)) return "Bu araba senin değil.";
+            if (g.inCar && g.car != null && g.car.def.model == d.model) return "Zaten bu arabadasın.";
+            Vector3 sp; float yaw;
+            if (!FindSpot(out sp, out yaw)) return "Yakında park yeri yok, biraz ilerleyip tekrar dene.";
+            Vehicle old;
+            if (called.TryGetValue(d.model, out old) && old != null && old != g.car)
+            {
+                // eski kopyayi (hasarli haliyle) yeni yere tasi
+                old.transform.SetPositionAndRotation(sp, Quaternion.Euler(0, yaw, 0));
+                Rigidbody orb = old.GetComponent<Rigidbody>();
+                if (orb != null) { orb.velocity = Vector3.zero; orb.angularVelocity = Vector3.zero; }
+                Population.I.Release(old);
+            }
+            else
+            {
+                Vehicle v = CarLib.Spawn(d, sp, yaw);
+                Population.I.Release(v);
+                called[d.model] = v;
+            }
+            Sfx.UI(Sfx.pickup, 0.8f);
+            if (open >= 0) Close(); else g.SetState(GameState.Playing);
+            g.Message(d.name + " çekiciyle yanına getirildi.\n(Ücretsiz)", 3.5f);
+            return null;
+        }
 
         public string BuyCar(CarDef d)
         {
@@ -97,6 +177,7 @@ namespace Kirvana
             if (!Util.Free(sp, 2.4f)) sp += Vector3.right * 9f;
             Vehicle v = CarLib.Spawn(d, sp, spawnYaw[open]);
             Population.I.Release(v);
+            Track(v);
             Close();
             g.EnterCar(v);
             g.Big(d.name.ToUpper(), new Color(0.4f, 0.9f, 1f), 2.5f);

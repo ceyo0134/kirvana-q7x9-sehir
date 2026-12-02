@@ -9,7 +9,9 @@ namespace Kirvana
         public static Vector2 move, look;
         public static float steer;
         public static bool gas, brake, handbrake, horn, sprint, nitro, fire;
-        public static bool enterTap, jumpTap, punchTap, menuTap, mapTap;
+        public static bool enterTap, jumpTap, punchTap, menuTap, mapTap, phoneTap;
+        public static int phonePage;
+        Vector2 scrollP;
         public static bool forceWalk;   // test turu
 
         float S, W, H;
@@ -17,7 +19,7 @@ namespace Kirvana
         Vector2 joyBase, joyPos;
         Vector3 lastMouse;
         bool mouseLook;
-        Vector3 bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu;
+        Vector3 bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu, bPhone;
         Rect miniRect;
         Texture2D tCircle, tRing, tStar, tArrow, tWhite, tDisc;
         GUIStyle sLabel, sBig, sSmall, sBtn, sMoney, sCenter, sLeft;
@@ -128,6 +130,7 @@ namespace Kirvana
             bSprint = new Vector3(W - 130 * S, H - 330 * S, 52 * S);
             bEnter = new Vector3(W - 130 * S, H - 470 * S, 58 * S);
             bMenu = new Vector3(W - 55 * S, 55 * S, 38 * S);
+            bPhone = new Vector3(W - 55 * S, 150 * S, 34 * S);
             miniRect = new Rect(18 * S, 18 * S, 230 * S, 230 * S);
         }
 
@@ -135,7 +138,7 @@ namespace Kirvana
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu) || miniRect.Contains(p)) return true;
+            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p)) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
         }
@@ -147,7 +150,7 @@ namespace Kirvana
             fpsN++;
             if (fpsAcc >= 0.5f) { fpsShown = fpsN / fpsAcc; fpsAcc = 0f; fpsN = 0; }
             Layout();
-            enterTap = jumpTap = punchTap = menuTap = mapTap = false;
+            enterTap = jumpTap = punchTap = menuTap = mapTap = phoneTap = false;
             gas = brake = handbrake = horn = sprint = nitro = fire = false;
             look = Vector2.zero;
             steer = 0f;
@@ -178,6 +181,7 @@ namespace Kirvana
                     {
                         if (In(p, bEnter)) enterTap = true;
                         else if (In(p, bMenu)) menuTap = true;
+                        else if (In(p, bPhone)) phoneTap = true;
                         else if (miniRect.Contains(p)) mapTap = true;
                         else if (!car && In(p, bJump)) jumpTap = true;
                         else if (!car && In(p, bPunch)) punchTap = true;
@@ -251,6 +255,7 @@ namespace Kirvana
                 if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.E)) enterTap = true;
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) menuTap = true;
                 if (Input.GetKeyDown(KeyCode.M)) mapTap = true;
+                if (Input.GetKeyDown(KeyCode.T)) phoneTap = true;
                 if (!car && Input.GetKeyDown(KeyCode.Space)) jumpTap = true;
                 if (!car && Input.GetKeyDown(KeyCode.Q)) punchTap = true;
                 if (!car && Input.GetKey(KeyCode.R)) fire = true;
@@ -378,12 +383,14 @@ namespace Kirvana
             Layout();
             Styles();
             Event ev = Event.current;
-            if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted) && ev.type != EventType.Repaint) return;
+            if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
                 case GameState.Paused: Menu(g); return;
                 case GameState.Map: BigMap(g); return;
                 case GameState.Shop: ShopMenu(g); return;
+                case GameState.Phone: PhoneMenu(g); return;
+                case GameState.Taxi: TaxiFade(g); return;
             }
             bool car = g.inCar;
             Minimap(g);
@@ -546,6 +553,7 @@ namespace Kirvana
             if (car || g.nearCar != null)
                 Circle(bEnter, new Color(0.95f, 0.85f, 0.2f), car ? "İN" : "BİN", false);
             Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
+            Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
         }
 
         // ---------------------------------------------------------------- mini harita
@@ -760,7 +768,7 @@ namespace Kirvana
             }
             else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
             LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "$", "Yan görevler (taksi, teslimat, yarış)", ls);
-            for (int i = 0; i < 4; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
+            for (int i = 0; i < Shops.Names.Length; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
             LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
             LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
             LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
@@ -826,6 +834,12 @@ namespace Kirvana
                 }
                 GUI.EndScrollView();
             }
+            else if (k == ShopKind.Cekici)
+            {
+                Shadow(new Rect(x, y, w, 40 * S), "Satın aldığın arabalar. Seç, çekici yanına getirsin (ücretsiz).", info, new Color(1, 1, 1, 0.85f));
+                CarDef pick = OwnedList(g, new Rect(x, y + 50 * S, w, panel.yMax - y - 170 * S));
+                if (pick != null) Msg(sh.CallCar(pick));
+            }
             else if (k == ShopKind.Tamirci)
             {
                 Vehicle v = g.car;
@@ -855,6 +869,125 @@ namespace Kirvana
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
                 Shadow(new Rect(panel.x, panel.yMax - 170 * S, panel.width, 50 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
             if (Shops.I.open >= 0 && GUI.Button(new Rect(panel.x + panel.width * 0.5f - 160 * S, panel.yMax - 96 * S, 320 * S, 76 * S), "ÇIK", sBtn)) sh.Close();
+        }
+
+        // sahip olunan arabalar listesi (cekici + telefon); secilen CarDef doner
+        CarDef OwnedList(Game g, Rect view)
+        {
+            System.Collections.Generic.List<CarDef> l = Shops.OwnedCars();
+            float rowH = 64 * S;
+            GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal);
+            Rect content = new Rect(0, 0, view.width - 30 * S, Mathf.Max(1, l.Count) * rowH);
+            CarDef picked = null;
+            scrollP = GUI.BeginScrollView(view, scrollP, content);
+            for (int i = 0; i < l.Count; i++)
+            {
+                CarDef d = l[i];
+                Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.05f) : new Color(1, 1, 1, 0.02f));
+                bool here = g.inCar && g.car != null && g.car.def.model == d.model;
+                Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.5f, 40 * S), d.name, info, Color.white);
+                Shadow(new Rect(row.x + row.width * 0.5f, row.y + 12 * S, row.width * 0.2f, 40 * S), Mathf.RoundToInt(d.maxSpeed * 3.6f) + " km/h", info, new Color(1, 1, 1, 0.7f));
+                if (here) Shadow(new Rect(row.xMax - 190 * S, row.y + 12 * S, 180 * S, 40 * S), "İÇİNDESİN", info, new Color(0.5f, 1f, 0.5f));
+                else if (GUI.Button(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), "GETİR", sBtn)) picked = d;
+            }
+            GUI.EndScrollView();
+            return picked;
+        }
+
+        // ---------------------------------------------------------------- telefon
+        struct Dest { public string name; public Vector3 pos; }
+
+        System.Collections.Generic.List<Dest> TaxiDests(Game g)
+        {
+            System.Collections.Generic.List<Dest> l = new System.Collections.Generic.List<Dest>();
+            if (g.hasWaypoint) l.Add(new Dest { name = "Haritada işaretlediğim yer", pos = g.waypoint });
+            Shops sh = Shops.I;
+            int[] cnt = new int[Shops.Names.Length];
+            int[] tot = new int[Shops.Names.Length];
+            if (sh != null) for (int i = 0; i < sh.pos.Count; i++) tot[(int)sh.kinds[i]]++;
+            if (sh != null)
+                for (int i = 0; i < sh.pos.Count; i++)
+                {
+                    int k = (int)sh.kinds[i];
+                    cnt[k]++;
+                    string n = Shops.Names[k] + (tot[k] > 1 ? " " + cnt[k] : "");
+                    if (sh.kinds[i] == ShopKind.Tamirci && cnt[k] == 1) n += " (Baran'ın garajı)";
+                    l.Add(new Dest { name = n, pos = sh.pos[i] });
+                }
+            l.Add(new Dest { name = "HASTANE", pos = g.city.hospitalSpawn });
+            l.Add(new Dest { name = "POLİS KARAKOLU", pos = g.city.policeSpawn });
+            Missions m = Missions.I;
+            if (m != null && !m.external)
+                for (int i = 0; i < m.startPoints.Count; i++) l.Add(new Dest { name = "GÖREV NOKTASI " + (i + 1) + " ($)", pos = m.startPoints[i] });
+            return l;
+        }
+
+        void PhoneMenu(Game g)
+        {
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
+            Rect panel = new Rect(W * 0.5f - 420 * S, 24 * S, 840 * S, H - 48 * S);
+            Box(panel, new Color(0.07f, 0.1f, 0.09f, 0.97f));
+            string[] titles = { "TELEFON", "TAKSİ ÇAĞIR  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)" };
+            Shadow(new Rect(panel.x + 24 * S, panel.y + 12 * S, 600 * S, 50 * S), titles[Mathf.Clamp(phonePage, 0, 2)], St(sLeft, 34), new Color(0.4f, 1f, 0.6f));
+            float x = panel.x + 24 * S, y = panel.y + 76 * S, w = panel.width - 48 * S;
+            float bh = 78 * S;
+            GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal);
+            string res = null;
+            if (phonePage == 0)
+            {
+                if (GUI.Button(new Rect(x, y, w, bh), "TAKSİ ÇAĞIR  (istediğin yere, bedava)", sBtn)) { phonePage = 1; scrollP = Vector2.zero; }
+                y += bh + 16 * S;
+                if (GUI.Button(new Rect(x, y, w, bh), "ÇEKİCİ ÇAĞIR  (arabanı yanına getirsin)", sBtn)) { phonePage = 2; scrollP = Vector2.zero; }
+                y += bh + 24 * S;
+                Shadow(new Rect(x, y, w, 120 * S), "Haritaya dokunup bir yer işaretlersen taksiyle oraya da gidebilirsin.\nArabana taksi ile gidersen araban orada kalır; çekici ile geri çağırabilirsin.", info, new Color(1, 1, 1, 0.7f));
+            }
+            else if (phonePage == 1)
+            {
+                System.Collections.Generic.List<Dest> ds = TaxiDests(g);
+                Rect view = new Rect(x, y, w, panel.yMax - y - 120 * S);
+                float rowH = 64 * S;
+                Rect content = new Rect(0, 0, w - 30 * S, ds.Count * rowH);
+                scrollP = GUI.BeginScrollView(view, scrollP, content);
+                for (int i = 0; i < ds.Count; i++)
+                {
+                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.05f) : new Color(1, 1, 1, 0.02f));
+                    Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.55f, 40 * S), ds[i].name, info, Color.white);
+                    Shadow(new Rect(row.x + row.width * 0.55f, row.y + 12 * S, row.width * 0.17f, 40 * S), Mathf.RoundToInt(Util.FlatDist(g.PlayerPos, ds[i].pos)) + " m", info, new Color(1, 1, 1, 0.65f));
+                    if (GUI.Button(new Rect(row.xMax - 170 * S, row.y + 4 * S, 160 * S, row.height - 8 * S), "GİT", sBtn))
+                    {
+                        res = g.StartTaxi(ds[i].pos, ds[i].name);
+                        if (res == null) { GUI.EndScrollView(); return; }
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            else
+            {
+                Shadow(new Rect(x, y - 6 * S, w, 36 * S), "Seç, çekici arabanı yakındaki yola bıraksın (ücretsiz).", info, new Color(1, 1, 1, 0.8f));
+                CarDef pick = OwnedList(g, new Rect(x, y + 36 * S, w, panel.yMax - y - 156 * S));
+                if (pick != null)
+                {
+                    if (Shops.I != null) res = Shops.I.CallCar(pick);
+                    if (res == null) return;
+                }
+            }
+            if (res != null) Msg(res);
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(panel.x, panel.yMax - 168 * S, panel.width, 44 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
+            float by = panel.yMax - 92 * S;
+            if (phonePage != 0 && GUI.Button(new Rect(panel.x + 24 * S, by, 300 * S, 72 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
+            if (GUI.Button(new Rect(panel.xMax - 324 * S, by, 300 * S, 72 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+        }
+
+        void TaxiFade(Game g)
+        {
+            float u = g.rideDur > 0f ? Mathf.Clamp01(g.rideT / g.rideDur) : 1f;
+            float a = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f);
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, a));
+            Shadow(new Rect(0, H * 0.4f, W, 80 * S), "TAKSİ YOLDA...", St(sBig, 48), new Color(1f, 0.85f, 0.2f, a));
+            Shadow(new Rect(0, H * 0.4f + 80 * S, W, 50 * S), "Hedef: " + g.rideName, sCenter, new Color(1, 1, 1, a));
         }
 
         // ---------------------------------------------------------------- menu
