@@ -171,6 +171,7 @@ namespace Kirvana
                 if (g.money < d.price) return "Yetersiz para!";
                 g.AddMoney(-d.price);
                 PlayerPrefs.SetInt("own_" + d.model, 1);
+                PlayerPrefs.Save();
                 Sfx.UI(Sfx.cash, 0.9f);
             }
             Vector3 sp = spawnPos[open];

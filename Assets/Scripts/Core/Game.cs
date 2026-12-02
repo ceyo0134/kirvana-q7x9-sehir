@@ -113,6 +113,7 @@ namespace Kirvana
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
             ammo = PlayerPrefs.GetInt("mermi", 0);
             armor = PlayerPrefs.GetFloat("zirh", 0f);
+            loaded = true;
             ApplyQuality(PlayerPrefs.GetInt("kalite", 1));
             rig.SnapBehind();
             Population.I.Warm();
@@ -403,7 +404,7 @@ namespace Kirvana
             Gps.Tick(PlayerPos, fw.sqrMagnitude > 0.01f ? fw.normalized : Vector3.forward, inCar && car != null && car.Speed > 3f, gt, gmis);
             if (health < 100f && Time.time - lastHurt > 6f) health = Mathf.Min(100f, health + dt * 2f);
             saveT -= dt;
-            if (saveT <= 0f) { saveT = 10f; PlayerPrefs.SetInt("para2", money); SaveGear(); }
+            if (saveT <= 0f) { saveT = 10f; SaveAll(); }
         }
 
         public void EnterCar(Vehicle v)
@@ -478,6 +479,7 @@ namespace Kirvana
         public void AddMoney(int a)
         {
             money = Mathf.Max(0, money + a);
+            if (!loaded) return;
             PlayerPrefs.SetInt("para2", money);
             PlayerPrefs.Save();
         }
@@ -494,6 +496,15 @@ namespace Kirvana
             if (state != GameState.Phone && state != GameState.Playing) return "Şimdi olmaz.";
             if (Wanted.I != null && Wanted.I.stars > 0) return "Polis seni arıyor, taksi gelmez! Önce onları atlat.";
             if (Util.FlatDist(PlayerPos, dest) < 30f) return "Zaten oradasın.";
+            // dukkan isaretine tam birakma: menu kendiliginden acilmasin, biraz onunde dursun
+            if (Shops.I != null)
+                foreach (Vector3 sp in Shops.I.pos)
+                    if (Util.FlatDist(sp, dest) < 3f)
+                    {
+                        Vector3 toC = Util.Flat(-dest);
+                        dest += (toC.sqrMagnitude > 1f ? toC.normalized : Vector3.right) * 6f;
+                        break;
+                    }
             RaycastHit h;
             if (Physics.Raycast(dest + Vector3.up * 4f, Vector3.down, out h, 12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) dest.y = h.point.y + 0.3f;
             else dest.y = City.CURB + 0.4f;
@@ -585,11 +596,24 @@ namespace Kirvana
             AudioListener.pause = s == GameState.Paused;
         }
 
+        bool loaded;
+
+        /// <summary>Kayit: yukleme bitmeden yazmaz (acilista odak/duraklatma olayi parayi 0'a ezmesin).</summary>
+        public void SaveAll()
+        {
+            if (!loaded) return;
+            PlayerPrefs.SetInt("para2", money);
+            SaveGear();
+            PlayerPrefs.Save();
+        }
+
         public void SaveGear()
         {
+            if (!loaded) return;
             PlayerPrefs.SetInt("silah", hasGun ? 1 : 0);
             PlayerPrefs.SetInt("mermi", ammo);
             PlayerPrefs.SetFloat("zirh", armor);
+            PlayerPrefs.Save();
         }
 
         public void StuntLanded(float air, bool clean)
@@ -625,18 +649,18 @@ namespace Kirvana
 
         void OnApplicationPause(bool paused)
         {
-            if (paused) { PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save(); }
+            if (paused) { SaveAll(); }
             if (paused && state == GameState.Playing) Pause(true);
         }
 
         void OnApplicationQuit()
         {
-            PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save();
+            SaveAll();
         }
 
         void OnApplicationFocus(bool focus)
         {
-            if (!focus) { PlayerPrefs.SetInt("para2", money); SaveGear(); PlayerPrefs.Save(); }
+            if (!focus) { SaveAll(); }
         }
     }
 }
