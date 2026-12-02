@@ -1,0 +1,302 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Kirvana
+{
+    /// <summary>Gorevler (teslimat, sokak yarisi, taksi, polisten kacis) ve yerdeki paralar.</summary>
+    public class Missions : MonoBehaviour
+    {
+        public static Missions I;
+        public string objective = "";
+        public float timeLeft;
+        public bool hasTarget;
+        public Vector3 target;
+        public readonly List<Vector3> startPoints = new List<Vector3>();
+
+        enum Kind { None, Delivery, Race, Taxi, Escape }
+        static readonly string[] kindNames = { "", "TESLİMAT", "SOKAK YARIŞI", "TAKSİ", "POLİSTEN KAÇIŞ" };
+        readonly List<Kind> startKinds = new List<Kind>();
+        readonly List<GameObject> startMarkers = new List<GameObject>();
+        readonly List<float> startCooldown = new List<float>();
+        Kind active = Kind.None;
+        int step, reward;
+        readonly List<Vector3> cps = new List<Vector3>();
+        GameObject marker;
+        Pedestrian passenger;
+        float offCarT;
+        readonly List<GameObject> cash = new List<GameObject>();
+        readonly List<Vector3> cashPos = new List<Vector3>();
+        readonly List<float> cashRespawn = new List<float>();
+
+        void Awake()
+        {
+            I = this;
+        }
+
+        public void Init(City c)
+        {
+            AddStart(new Vector3(City.BC(2), City.CURB, City.BC(2) - 30f), Kind.Delivery);
+            AddStart(new Vector3(City.BC(4) + 30f, City.CURB, City.BC(4)), Kind.Race);
+            AddStart(new Vector3(City.BC(3) - 30f, City.CURB, City.BC(1)), Kind.Taxi);
+            AddStart(new Vector3(City.BC(1), City.CURB, City.BC(5) + 30f), Kind.Escape);
+            AddStart(new Vector3(City.BC(5), City.CURB, City.BC(2) - 30f), Kind.Race);
+            AddStart(new Vector3(City.BC(1) + 30f, City.CURB, City.BC(0)), Kind.Delivery);
+            marker = Prims.Part(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(8f, 3.5f, 8f), Mats.Fade(new Color(1f, 0.85f, 0.1f, 0.33f)));
+            marker.SetActive(false);
+            Material cm = Mats.Emit(new Color(0.2f, 0.9f, 0.3f), 1.1f);
+            foreach (Vector3 p in c.cashSpots)
+            {
+                GameObject g = Prims.Part(PrimitiveType.Cube, transform, p, new Vector3(0.55f, 0.28f, 0.32f), cm);
+                cash.Add(g);
+                cashPos.Add(p);
+                cashRespawn.Add(0f);
+            }
+        }
+
+        void AddStart(Vector3 p, Kind k)
+        {
+            startPoints.Add(p);
+            startKinds.Add(k);
+            startCooldown.Add(0f);
+            GameObject g = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.5f, new Vector3(2.4f, 1.5f, 2.4f), Mats.Fade(new Color(1f, 0.75f, 0.05f, 0.35f)));
+            Prims.Part(PrimitiveType.Sphere, g.transform, new Vector3(0, 1.6f, 0), new Vector3(0.35f, 0.5f, 0.35f), Mats.Emit(new Color(1f, 0.8f, 0.1f), 1.5f));
+            startMarkers.Add(g);
+        }
+
+        void Update()
+        {
+            Game g = Game.I;
+            if (g == null || g.state != GameState.Playing) return;
+            float dt = Time.deltaTime;
+            Vector3 pp = g.PlayerPos;
+            // paralar
+            for (int i = 0; i < cash.Count; i++)
+            {
+                GameObject c = cash[i];
+                if (c.activeSelf)
+                {
+                    c.transform.Rotate(0, 140f * dt, 0, Space.World);
+                    c.transform.position = cashPos[i] + Vector3.up * (0.15f * Mathf.Sin(Time.time * 3f + i));
+                    if (Vector3.Distance(c.transform.position, pp + Vector3.up * 0.8f) < (g.inCar ? 3.2f : 1.7f))
+                    {
+                        int amt = 50 + g.rnd.Next(0, 5) * 50;
+                        g.AddMoney(amt);
+                        g.Message("+" + Util.Money(amt), 1.2f);
+                        Sfx.UI(Sfx.pickup, 0.8f);
+                        c.SetActive(false);
+                        cashRespawn[i] = Time.time + 120f;
+                    }
+                }
+                else if (Time.time > cashRespawn[i] && Util.FlatDist(cashPos[i], pp) > 60f) c.SetActive(true);
+            }
+            // isaretci animasyonu
+            for (int i = 0; i < startMarkers.Count; i++)
+            {
+                bool on = active == Kind.None && Time.time > startCooldown[i];
+                if (startMarkers[i].activeSelf != on) startMarkers[i].SetActive(on);
+                if (on && Util.FlatDist(startPoints[i], pp) < 3.2f)
+                {
+                    Begin(startKinds[i]);
+                    startCooldown[i] = Time.time + 45f;
+                }
+            }
+            if (active == Kind.None) { objective = ""; hasTarget = false; marker.SetActive(false); return; }
+            Run(dt, pp);
+        }
+
+        void SetTarget(Vector3 p, float radius)
+        {
+            target = p;
+            hasTarget = true;
+            marker.SetActive(true);
+            marker.transform.position = new Vector3(p.x, 3.2f, p.z);
+            marker.transform.localScale = new Vector3(radius * 2f, 3.5f, radius * 2f);
+        }
+
+        Vector3 RandomSidewalkFar(Vector3 from, float minD, float maxD)
+        {
+            Game g = Game.I;
+            for (int t = 0; t < 40; t++)
+            {
+                int bx = g.rnd.Next(0, City.N), bz = g.rnd.Next(0, City.N);
+                int side = g.rnd.Next(0, 4);
+                float u = ((float)g.rnd.NextDouble() - 0.5f) * 40f;
+                Vector3 c = new Vector3(City.BC(bx), City.CURB, City.BC(bz));
+                Vector3 p = side == 0 ? c + new Vector3(u, 0, 30.5f) : side == 1 ? c + new Vector3(u, 0, -30.5f) : side == 2 ? c + new Vector3(30.5f, 0, u) : c + new Vector3(-30.5f, 0, u);
+                float d = Util.FlatDist(p, from);
+                if (d >= minD && d <= maxD) return p;
+            }
+            return new Vector3(City.BC(3), City.CURB, City.BC(3) + 30.5f);
+        }
+
+        void Begin(Kind k)
+        {
+            Game g = Game.I;
+            active = k;
+            step = 0;
+            offCarT = 0f;
+            cps.Clear();
+            Vector3 pp = g.PlayerPos;
+            Sfx.UI(Sfx.pickup, 0.7f);
+            g.Big(kindNames[(int)k], new Color(1f, 0.85f, 0.2f), 2.2f);
+            switch (k)
+            {
+                case Kind.Delivery:
+                    {
+                        Vector3 t = RandomSidewalkFar(pp, 220f, 420f);
+                        float d = Util.FlatDist(pp, t);
+                        reward = 300 + Mathf.RoundToInt(d * 1.5f / 10f) * 10;
+                        timeLeft = d / 11f + 25f;
+                        objective = "Paketi hedefe götür! (Araba gerekli)";
+                        SetTarget(t, 4f);
+                        break;
+                    }
+                case Kind.Race:
+                    {
+                        int ni, nj;
+                        City.NearestNode(pp, out ni, out nj);
+                        int prevDir = -1;
+                        float len = 0f;
+                        Vector3 last = pp;
+                        for (int s = 0; s < 8; s++)
+                        {
+                            int d, di = 0, dj = 0, guard = 0;
+                            do
+                            {
+                                d = g.rnd.Next(0, 4);
+                                City.Step(d, out di, out dj);
+                                guard++;
+                            } while (guard < 20 && (!City.ValidNode(ni + di, nj + dj) || (prevDir >= 0 && ((d + 2) & 3) == prevDir)));
+                            ni += di; nj += dj; prevDir = d;
+                            Vector3 n = City.Node(ni, nj);
+                            len += Util.FlatDist(last, n);
+                            last = n;
+                            cps.Add(n);
+                        }
+                        reward = 800 + Mathf.RoundToInt(len / 10f) * 10;
+                        timeLeft = len / 17f + 18f;
+                        objective = "Kontrol noktalarından geç! 1/" + cps.Count;
+                        SetTarget(cps[0], 7f);
+                        break;
+                    }
+                case Kind.Taxi:
+                    {
+                        Vector3 pick = RandomSidewalkFar(pp, 90f, 220f);
+                        passenger = Pedestrian.Spawn(g.rnd, 0, 0, 0, 0f);
+                        passenger.enabled = false;
+                        passenger.keep = true;
+                        passenger.transform.position = pick;
+                        objective = "Yolcuyu al! (Araba gerekli)";
+                        timeLeft = Util.FlatDist(pp, pick) / 10f + 30f;
+                        SetTarget(pick, 4f);
+                        break;
+                    }
+                case Kind.Escape:
+                    {
+                        objective = "3 yıldızla aranıyorsun: polisten kurtul!";
+                        timeLeft = 0f;
+                        hasTarget = false;
+                        marker.SetActive(false);
+                        reward = 2000;
+                        Wanted.I.Crime(3.05f, pp);
+                        break;
+                    }
+            }
+        }
+
+        void Run(float dt, Vector3 pp)
+        {
+            Game g = Game.I;
+            if (timeLeft > 0f)
+            {
+                timeLeft -= dt;
+                if (timeLeft <= 0f) { Fail("Süre doldu!"); return; }
+            }
+            bool needCar = active == Kind.Delivery || active == Kind.Race || active == Kind.Taxi;
+            if (needCar && !g.inCar)
+            {
+                offCarT += dt;
+                if (offCarT > 1f && offCarT - dt <= 1f) g.Message("Görev için bir arabaya bin!", 2f);
+                if (offCarT > 25f) { Fail("Araç olmadan görev bitti."); return; }
+            }
+            else offCarT = 0f;
+            float sp = g.inCar && g.car != null ? g.car.Speed : 0f;
+            switch (active)
+            {
+                case Kind.Delivery:
+                    if (g.inCar && Util.FlatDist(pp, target) < 6f && sp < 9f) Success();
+                    break;
+                case Kind.Race:
+                    if (g.inCar && Util.FlatDist(pp, cps[step]) < 9f)
+                    {
+                        step++;
+                        Sfx.UI(Sfx.pickup, 0.5f);
+                        if (step >= cps.Count) { Success(); return; }
+                        objective = "Kontrol noktalarından geç! " + (step + 1) + "/" + cps.Count;
+                        SetTarget(cps[step], 7f);
+                        timeLeft += 2f;
+                    }
+                    break;
+                case Kind.Taxi:
+                    if (step == 0)
+                    {
+                        if (passenger != null && !passenger.knocked) passenger.transform.rotation = Quaternion.LookRotation(Util.Flat(pp - passenger.transform.position) + Vector3.forward * 0.001f);
+                        if (passenger == null || passenger.knocked) { Fail("Yolcu yaralandı!"); return; }
+                        if (g.inCar && Util.FlatDist(pp, target) < 7f && sp < 3f)
+                        {
+                            Destroy(passenger.gameObject);
+                            passenger = null;
+                            step = 1;
+                            Vector3 dest = RandomSidewalkFar(pp, 200f, 400f);
+                            float d = Util.FlatDist(pp, dest);
+                            reward = 200 + Mathf.RoundToInt(d / 10f) * 10;
+                            timeLeft = d / 10.5f + 25f;
+                            objective = "Yolcuyu gideceği yere bırak!";
+                            SetTarget(dest, 4f);
+                            g.Message("Yolcu bindi.", 1.5f);
+                        }
+                    }
+                    else if (g.inCar && Util.FlatDist(pp, target) < 6f && sp < 3f) Success();
+                    break;
+            }
+        }
+
+        public void OnEscaped(int maxStars)
+        {
+            if (active == Kind.Escape) Success();
+        }
+
+        public void OnPlayerDown()
+        {
+            if (active != Kind.None) Fail("Görev başarısız.");
+        }
+
+        void Success()
+        {
+            Game g = Game.I;
+            g.AddMoney(reward);
+            g.missionsDone++;
+            g.Big("GÖREV TAMAM\n+" + Util.Money(reward), new Color(0.4f, 1f, 0.4f), 3f);
+            Sfx.UI(Sfx.pass, 0.9f);
+            End();
+        }
+
+        void Fail(string why)
+        {
+            Game.I.Big("GÖREV BAŞARISIZ", new Color(1f, 0.35f, 0.3f), 2.5f);
+            Game.I.Message(why, 2.5f);
+            Sfx.UI(Sfx.fail, 0.8f);
+            End();
+        }
+
+        void End()
+        {
+            active = Kind.None;
+            objective = "";
+            hasTarget = false;
+            timeLeft = 0f;
+            marker.SetActive(false);
+            if (passenger != null) { Destroy(passenger.gameObject); passenger = null; }
+        }
+    }
+}

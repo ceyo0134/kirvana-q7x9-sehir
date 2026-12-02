@@ -1,0 +1,385 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Kirvana
+{
+    public enum GameState { Playing, Dead, Busted, Paused }
+
+    /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
+    public class Game : MonoBehaviour
+    {
+        public static Game I;
+        public System.Random rnd = new System.Random();
+        public City city;
+        public Camera cam;
+        public CameraRig rig;
+        public PlayerOnFoot player;
+        public Vehicle car, nearCar;
+        public bool inCar;
+        public GameState state = GameState.Playing;
+        public int money, peopleHit, missionsDone;
+        public float health = 100f;
+        public string msg = "", bigText = "";
+        public float msgT, bigT;
+        public Color bigColor = Color.white;
+        Light sun;
+        ReflectionProbe probe;
+        float downT, lastHurt, hornCd, nearScan, saveT;
+        Vector3 respawnAt;
+        int nativeW, nativeH;
+
+        public Vector3 PlayerPos { get { return inCar && car != null ? car.transform.position : player.transform.position; } }
+        public Vector3 PlayerVel { get { return inCar && car != null ? car.rb.velocity : (player != null && player.cc != null ? player.cc.velocity : Vector3.zero); } }
+
+        void Awake()
+        {
+            I = this;
+        }
+
+        void Start()
+        {
+            Application.targetFrameRate = 60;
+            QualitySettings.vSyncCount = 0;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            nativeW = Display.main.systemWidth;
+            nativeH = Display.main.systemHeight;
+            Sfx.Init(gameObject);
+
+            GameObject cgo = new GameObject("Kamera");
+            cgo.tag = "MainCamera";
+            cam = cgo.AddComponent<Camera>();
+            cgo.AddComponent<AudioListener>();
+            cam.nearClipPlane = 0.25f;
+            cam.farClipPlane = 430f;
+            cam.allowHDR = false;
+            cam.fieldOfView = 60f;
+
+            SetupEnvironment();
+            city = new GameObject("Sehir").AddComponent<City>();
+            city.Build(20261202);
+
+            GameObject pgo = new GameObject("Oyuncu");
+            player = pgo.AddComponent<PlayerOnFoot>();
+            player.Init();
+            player.Teleport(new Vector3(City.BC(3) - 3f, City.CURB + 0.1f, City.BC(3) - 30.5f), 90f);
+
+            rig = gameObject.AddComponent<CameraRig>();
+            rig.Init(cam);
+            gameObject.AddComponent<Wanted>();
+            gameObject.AddComponent<Population>();
+            gameObject.AddComponent<Missions>().Init(city);
+            gameObject.AddComponent<Hud>();
+
+            Vehicle first = CarLib.Spawn(CarLib.Heroes[0], new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 24.5f), 90f);
+            first.isParked = true;
+            first.handbrake = 1f;
+            first.brake = 1f;
+            Population.I.Release(first);
+
+            money = PlayerPrefs.GetInt("para", 500);
+            ApplyQuality(PlayerPrefs.GetInt("kalite", 1));
+            rig.SnapBehind();
+            if (probe != null) probe.RenderProbe();
+            Message("Kirvana City'ye hoş geldin!\nYanındaki arabaya yaklaş ve BİN'e bas.", 6f);
+        }
+
+        void SetupEnvironment()
+        {
+            GameObject sg = GameObject.Find("Gunes");
+            if (sg == null) sg = new GameObject("Gunes");
+            sun = sg.GetComponent<Light>();
+            if (sun == null) sun = sg.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.intensity = 1.25f;
+            sun.color = new Color(1f, 0.95f, 0.86f);
+            sun.shadowStrength = 0.8f;
+            sun.shadowBias = 0.06f;
+            sun.shadowNormalBias = 0.5f;
+            sg.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
+            RenderSettings.sun = sun;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f);
+            RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.58f);
+            RenderSettings.ambientGroundColor = new Color(0.3f, 0.29f, 0.27f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.7f, 0.78f, 0.88f);
+            RenderSettings.fogStartDistance = 150f;
+            RenderSettings.fogEndDistance = 420f;
+            if (RenderSettings.skybox == null)
+            {
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = RenderSettings.fogColor;
+            }
+            else cam.clearFlags = CameraClearFlags.Skybox;
+            QualitySettings.realtimeReflectionProbes = true;
+            DynamicGI.UpdateEnvironment();
+            GameObject pg = new GameObject("Yansima");
+            pg.transform.position = new Vector3(0f, 25f, 0f);
+            probe = pg.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.size = new Vector3(3000f, 800f, 3000f);
+            probe.resolution = 128;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.nearClipPlane = 1f;
+            probe.farClipPlane = 600f;
+            probe.importance = 0;
+            probe.intensity = 1f;
+        }
+
+        public void ApplyQuality(int q)
+        {
+            Population pop = Population.I;
+            if (q == 0)
+            {
+                QualitySettings.shadows = ShadowQuality.Disable;
+                QualitySettings.antiAliasing = 0;
+                if (sun != null) sun.shadows = LightShadows.None;
+                if (pop != null) { pop.trafficTarget = 9; pop.pedTarget = 12; }
+                cam.farClipPlane = 320f;
+                RenderSettings.fogStartDistance = 90f;
+                RenderSettings.fogEndDistance = 310f;
+                SetRes(0.7f);
+            }
+            else if (q == 1)
+            {
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowDistance = 50f;
+                QualitySettings.shadowCascades = 1;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.antiAliasing = 0;
+                if (sun != null) sun.shadows = LightShadows.Hard;
+                if (pop != null) { pop.trafficTarget = 14; pop.pedTarget = 18; }
+                cam.farClipPlane = 430f;
+                RenderSettings.fogStartDistance = 150f;
+                RenderSettings.fogEndDistance = 420f;
+                SetRes(0.85f);
+            }
+            else
+            {
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowDistance = 85f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.antiAliasing = 2;
+                if (sun != null) sun.shadows = LightShadows.Soft;
+                if (pop != null) { pop.trafficTarget = 20; pop.pedTarget = 26; }
+                cam.farClipPlane = 430f;
+                RenderSettings.fogStartDistance = 160f;
+                RenderSettings.fogEndDistance = 430f;
+                SetRes(1f);
+            }
+        }
+
+        void SetRes(float s)
+        {
+            if (!Application.isMobilePlatform || nativeW <= 0) return;
+            int w = Mathf.RoundToInt(nativeW * s), h = Mathf.RoundToInt(nativeH * s);
+            if (Screen.width != w) Screen.SetResolution(w, h, true);
+        }
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (msgT > 0f) msgT -= dt;
+            if (bigT > 0f) bigT -= dt;
+            if (state == GameState.Paused) { if (Hud.menuTap) Pause(false); return; }
+            if (state == GameState.Dead || state == GameState.Busted)
+            {
+                downT -= dt;
+                if (downT <= 0f) Respawn(respawnAt, "");
+                return;
+            }
+            if (Hud.menuTap) { Pause(true); return; }
+            if (inCar && car == null) { inCar = false; player.body.gameObject.SetActive(true); player.cc.enabled = true; }
+
+            // yakindaki araba
+            nearScan -= dt;
+            if (!inCar && nearScan <= 0f)
+            {
+                nearScan = 0.15f;
+                nearCar = null;
+                float best = 999f;
+                Collider[] cs = Physics.OverlapSphere(player.transform.position + Vector3.up, 4.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                foreach (Collider c in cs)
+                {
+                    Rigidbody r = c.attachedRigidbody;
+                    if (r == null) continue;
+                    Vehicle v = r.GetComponent<Vehicle>();
+                    if (v == null) continue;
+                    float d = Vector3.Distance(v.transform.position, player.transform.position);
+                    if (d < best) { best = d; nearCar = v; }
+                }
+            }
+            if (inCar) nearCar = null;
+            if (Hud.enterTap)
+            {
+                if (inCar) ExitCar();
+                else if (nearCar != null) EnterCar(nearCar);
+            }
+            if (inCar && car != null)
+            {
+                car.steer = Hud.move.x;
+                float fwd = car.ForwardSpeed;
+                if (Hud.gas) { car.throttle = 1f; car.brake = 0f; }
+                else if (Hud.brake)
+                {
+                    if (fwd > 1f) { car.throttle = 0f; car.brake = 1f; }
+                    else { car.throttle = -1f; car.brake = 0f; }
+                }
+                else { car.throttle = 0f; car.brake = 0.02f; }
+                car.handbrake = Hud.handbrake ? 1f : 0f;
+                hornCd -= dt;
+                if (Hud.horn && hornCd <= 0f)
+                {
+                    hornCd = 0.55f;
+                    Sfx.Play(Sfx.horn, car.transform.position, 0.9f);
+                    foreach (Pedestrian p in Pedestrian.All)
+                        if (p != null && Vector3.Distance(p.transform.position, car.transform.position) < 14f) p.Flee(car.transform.position);
+                }
+                player.transform.position = car.transform.position;
+            }
+            if (health < 100f && Time.time - lastHurt > 6f) health = Mathf.Min(100f, health + dt * 2f);
+            saveT -= dt;
+            if (saveT <= 0f) { saveT = 10f; PlayerPrefs.SetInt("para", money); }
+        }
+
+        public void EnterCar(Vehicle v)
+        {
+            if (v == null) return;
+            Vector3 vp = v.transform.position;
+            TrafficAI ai = v.GetComponent<TrafficAI>();
+            PoliceAI pai = v.GetComponent<PoliceAI>();
+            if (ai != null || pai != null)
+            {
+                // surucuyu disari at
+                Vector3 dp = v.transform.TransformPoint(new Vector3(-(v.width * 0.5f + 0.9f), 0.2f, 0.4f));
+                int bx = Mathf.Clamp(Mathf.RoundToInt(vp.x / City.PITCH + (City.N - 1) / 2f), 0, City.N - 1);
+                int bz = Mathf.Clamp(Mathf.RoundToInt(vp.z / City.PITCH + (City.N - 1) / 2f), 0, City.N - 1);
+                Pedestrian d = Pedestrian.Spawn(rnd, bx, bz, 0, 0f);
+                d.transform.position = new Vector3(dp.x, Mathf.Max(0f, dp.y), dp.z);
+                d.Flee(vp);
+                Wanted.I.Crime(v.isPolice ? 1.5f : 0.5f, vp);
+                if (ai != null) Destroy(ai);
+                if (pai != null) Destroy(pai);
+                Message(v.isPolice ? "Polis aracını çaldın!" : "Arabayı çaldın!", 1.5f);
+            }
+            if (v.isPolice) v.SetSiren(false);
+            Population.I.Release(v);
+            car = v;
+            inCar = true;
+            v.isParked = false;
+            v.SetPlayer(true);
+            player.cc.enabled = false;
+            player.body.gameObject.SetActive(false);
+            rig.SnapBehind();
+            Message(v.def.name, 1.6f);
+        }
+
+        public void ExitCar(bool force = false)
+        {
+            if (car == null) { inCar = false; return; }
+            if (!force && car.Speed > 9f) { Message("Önce yavaşla!", 1f); return; }
+            Vector3 side = car.transform.TransformPoint(new Vector3(-(car.width * 0.5f + 0.7f), 0.25f, 0.2f));
+            if (Blocked(side)) side = car.transform.TransformPoint(new Vector3(car.width * 0.5f + 0.7f, 0.25f, 0.2f));
+            if (Blocked(side)) side = car.transform.position + Vector3.up * (car.roofY + 0.3f);
+            Vehicle v = car;
+            v.SetPlayer(false);
+            car = null;
+            inCar = false;
+            player.body.gameObject.SetActive(true);
+            player.Teleport(side, v.transform.eulerAngles.y);
+        }
+
+        static bool Blocked(Vector3 p)
+        {
+            return Physics.CheckCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.6f, 0.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        }
+
+        public void HurtPlayer(float dmg)
+        {
+            if (state != GameState.Playing) return;
+            health -= dmg;
+            lastHurt = Time.time;
+            if (health <= 0f) Wasted();
+        }
+
+        public void AddMoney(int a)
+        {
+            money = Mathf.Max(0, money + a);
+            PlayerPrefs.SetInt("para", money);
+        }
+
+        void Wasted()
+        {
+            health = 0f;
+            state = GameState.Dead;
+            downT = 4f;
+            Big("ÖLDÜN", new Color(0.9f, 0.15f, 0.12f), 4f);
+            Sfx.UI(Sfx.wasted, 1f);
+            int fee = Mathf.Min(money, 100);
+            AddMoney(-fee);
+            Message("Hastane masrafı: " + Util.Money(fee), 4f);
+            respawnAt = city.hospitalSpawn;
+            Missions.I.OnPlayerDown();
+            if (inCar) ExitCar(true);
+        }
+
+        public void Busted()
+        {
+            if (state != GameState.Playing) return;
+            state = GameState.Busted;
+            downT = 4f;
+            Big("YAKALANDIN", new Color(0.35f, 0.55f, 1f), 4f);
+            Sfx.UI(Sfx.fail, 1f);
+            int fee = Mathf.Min(money, 250);
+            AddMoney(-fee);
+            Message("Ceza: " + Util.Money(fee), 4f);
+            respawnAt = city.policeSpawn;
+            Missions.I.OnPlayerDown();
+            if (inCar) ExitCar(true);
+        }
+
+        public void Respawn(Vector3 at, string m)
+        {
+            if (inCar) ExitCar(true);
+            state = GameState.Playing;
+            health = 100f;
+            Wanted.I.Clear();
+            Population.I.ClearAll();
+            player.Teleport(at, 180f);
+            rig.SnapBehind();
+            if (!string.IsNullOrEmpty(m)) Message(m, 2f);
+        }
+
+        public void Pause(bool p)
+        {
+            if (p && state != GameState.Playing) return;
+            if (!p && state != GameState.Paused) return;
+            state = p ? GameState.Paused : GameState.Playing;
+            Time.timeScale = p ? 0f : 1f;
+            AudioListener.pause = p;
+        }
+
+        public void Message(string m, float t)
+        {
+            msg = m;
+            msgT = t;
+        }
+
+        public void Big(string t, Color c, float dur)
+        {
+            bigText = t;
+            bigColor = c;
+            bigT = dur;
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) PlayerPrefs.SetInt("para", money);
+            if (paused && state == GameState.Playing) Pause(true);
+        }
+    }
+}
