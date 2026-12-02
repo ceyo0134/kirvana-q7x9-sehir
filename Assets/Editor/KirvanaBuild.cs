@@ -684,9 +684,9 @@ public static class KirvanaBuild
         if (key != "bavaro_m" || mats.Length < 3) return;
         Material body = mats[2];
         body.mainTexture = null;
-        body.color = new Color(0.03f, 0.10f, 0.42f, 1f).gamma;
+        body.color = new Color(0.02f, 0.07f, 0.34f, 1f).gamma;
         body.SetFloat("_Metallic", 0.3f);
-        body.SetFloat("_Glossiness", 0.82f);
+        body.SetFloat("_Glossiness", 0.72f);
         EditorUtility.SetDirty(body);
         Material inner = mats[0];
         inner.SetFloat("_Metallic", 0.05f);
