@@ -653,16 +653,7 @@ namespace Kirvana
             Obj("Yarış başlangıcına arabayla gel", start, 6f);
             yield return Until(() => g.inCar && Near(start, 7f) && g.car.Speed < 6f);
             // rota
-            List<Vector3> cps = new List<Vector3>();
-            int ni = 3, nj = 1, prev = 0;
-            for (int s = 0; s < 10; s++)
-            {
-                int d, di = 0, dj = 0, guard = 0;
-                do { d = g.rnd.Next(0, 4); City.Step(d, out di, out dj); guard++; }
-                while (guard < 30 && (!City.ValidNode(ni + di, nj + dj) || ((d + 2) & 3) == prev));
-                ni += di; nj += dj; prev = d;
-                cps.Add(City.Node(ni, nj));
-            }
+            List<Vector3> cps = Missions.RaceRoute(2, 1, 0, 10, g.rnd);
             List<RaceAI> rivals = new List<RaceAI>();
             string[] rm = { "g_dominator_gtx", "g_alpha" };
             for (int k = 0; k < 2; k++)
@@ -691,9 +682,11 @@ namespace Kirvana
                 foreach (RaceAI r in rivals)
                     if (r != null && (r.next > pi || (r.next == pi && Util.FlatDist(r.transform.position, cps[pi]) < Util.FlatDist(g.PlayerPos, cps[pi])))) rank++;
                 Obj("Yarış: " + (pi + 1) + "/" + cps.Count + "   Sıra: " + rank + "/3", cps[pi], 7f);
+                Missions.I.raceCps = cps; Missions.I.raceIdx = pi;
                 yield return null;
             }
             failCheck = null;
+            Missions.I.raceCps = null;
             foreach (RaceAI r in rivals) if (r != null) r.go = false;
             yield return Say(
                 "Tolga: Hile yaptın! Kesin hile yaptın!",

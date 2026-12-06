@@ -42,7 +42,7 @@ namespace Kirvana
             tWhite = new Texture2D(2, 2);
             tWhite.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white });
             tWhite.Apply();
-            quality = PlayerPrefs.GetInt("kalite", 1);
+            quality = Game.QualityLevel();
             showFps = PlayerPrefs.GetInt("fpsgoster", 0) == 1;
         }
 
@@ -620,7 +620,10 @@ namespace Kirvana
                 foreach (Vector3 s in m.startPoints) MiniBlip(s, pp, k, new Color(1f, 0.8f, 0.1f), 11, false, "$");
             Story st = Story.I;
             if (st != null && st.giverVisible) MiniBlip(st.giverPos, pp, k, st.giverColor, 17, true, st.giverLetter);
-            if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), 14, true);
+            if (m != null && m.raceCps != null)
+                for (int i = m.raceCps.Count - 1; i > m.raceIdx; i--)
+                    MiniBlip(m.raceCps[i], pp, k, new Color(1f, 0.8f, 0.15f, 0.85f), 12, false, (i + 1).ToString());
+            if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), Mathf.Repeat(Time.time * 2f, 1f) < 0.5f ? 18 : 15, true, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
             else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
             float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
             Matrix4x4 old = GUI.matrix;
@@ -738,7 +741,14 @@ namespace Kirvana
             }
             Story st = Story.I;
             if (st != null && st.giverVisible) Blip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
-            if (m != null && m.hasTarget) Blip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 20);
+            if (m != null && m.raceCps != null)
+            {
+                for (int i = Mathf.Max(1, m.raceIdx + 1); i < m.raceCps.Count; i++)
+                    Line(P(m.raceCps[i - 1]), P(m.raceCps[i]), 5f * S, new Color(1f, 0.8f, 0.15f, 0.8f));
+                GUI.color = Color.white;
+                for (int i = m.raceIdx + 1; i < m.raceCps.Count; i++) Blip(r, P(m.raceCps[i]), new Color(1f, 0.8f, 0.15f), 18, (i + 1).ToString());
+            }
+            if (m != null && m.hasTarget) Blip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 24, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
             if (g.hasWaypoint) Blip(r, P(g.waypoint), new Color(0.8f, 0.4f, 1f), 20, "X");
             Vector2 pp = P(g.PlayerPos);
             float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
@@ -991,7 +1001,7 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- menu
-        static readonly string[] qNames = { "DÜŞÜK", "ORTA", "YÜKSEK" };
+        static readonly string[] qNames = { "DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA" };
 
         void Menu(Game g)
         {
@@ -1004,8 +1014,8 @@ namespace Kirvana
             y += bh + 14 * S;
             if (GUI.Button(new Rect(x, y, bw, bh), "GRAFİK: " + qNames[quality], sBtn))
             {
-                quality = (quality + 1) % 3;
-                PlayerPrefs.SetInt("kalite", quality);
+                quality = (quality + 1) % 4;
+                PlayerPrefs.SetInt("kalite2", quality);
                 g.ApplyQuality(quality);
             }
             y += bh + 14 * S;

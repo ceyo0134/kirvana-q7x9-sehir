@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections;
 using System.IO;
 using System.Text;
@@ -324,6 +325,39 @@ namespace Kirvana
                     yield return W(1f);
                     braking = false;
                 }
+            }
+
+            // yaris yapay zekasi: rota boyunca 30 sn, kac kontrol noktasi gecildi / takilma
+            {
+                List<Vector3> rc = Missions.RaceRoute(2, 1, 0, 8, new System.Random(7));
+                Vector3 st = City.Node(2, 1) + City.Dir(0) * 14f + City.RightOf(0) * 1.75f;
+                st.y = 0.5f;
+                Vehicle rv = CarLib.Spawn(CarLib.Find("g_dominator_gtx"), st, Mathf.Atan2(City.Dir(0).x, City.Dir(0).z) * Mathf.Rad2Deg);
+                Population.I.Release(rv);
+                rv.isParked = false; rv.handbrake = 0f; rv.brake = 0f;
+                RaceAI ai = rv.gameObject.AddComponent<RaceAI>();
+                ai.Begin(rc, 0.79f);
+                ai.go = true;
+                Missions.I.raceCps = rc; Missions.I.raceIdx = 0; Missions.I.SetTarget(rc[0], 7f);
+                float t0 = 0f, maxSp = 0f, slowT = 0f;
+                while (t0 < 30f && !ai.finished)
+                {
+                    t0 += Time.deltaTime; maxSp = Mathf.Max(maxSp, rv.Speed);
+                    if (rv.Speed < 1.5f) slowT += Time.deltaTime;
+                    Missions.I.raceIdx = Mathf.Min(ai.next, rc.Count - 1);
+                    yield return null;
+                }
+                L("yaris AI: " + ai.next + "/" + rc.Count + " kontrol noktasi, " + t0.ToString("0.0") + " sn, en yuksek " + (maxSp * 3.6f).ToString("0") + " km/h, durma suresi " + slowT.ToString("0.0") + " sn, saglik " + rv.health.ToString("0") + (ai.finished ? " BITIRDI" : ""));
+                Cam(rv.transform.position - rv.transform.forward * 10f + Vector3.up * 4f, rv.transform.position + Vector3.up);
+                yield return W(0.3f);
+                yield return Shot("25_yaris_ai");
+                g.rig.manual = false;
+                g.SetState(GameState.Map);
+                yield return W(0.4f);
+                yield return Shot("26_yaris_harita");
+                g.SetState(GameState.Playing);
+                Missions.I.raceCps = null; Missions.I.ClearTarget();
+                Destroy(rv.gameObject);
             }
 
             // telefon: menu goruntuleri, cekici ile araba cagirma, taksi yolculugu

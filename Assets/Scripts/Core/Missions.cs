@@ -10,6 +10,43 @@ namespace Kirvana
         public string objective = "";
         public float timeLeft;
         public bool hasTarget;
+        public List<Vector3> raceCps;   // haritada gosterilecek yaris kontrol noktalari
+        public int raceIdx;
+
+        /// <summary>Yol izgarasinda (i,j) dugumunden 'dir' yonunde baslayan, geri donmeyen ve ayni dugume ugramayan rota.</summary>
+        public static List<Vector3> RaceRoute(int i, int j, int dir, int count, System.Random rnd)
+        {
+            List<Vector3> r = new List<Vector3>();
+            HashSet<int> seen = new HashSet<int> { i * 100 + j };
+            int prev = dir;
+            for (int s = 0; s < count; s++)
+            {
+                List<int> opts = new List<int>();
+                for (int d = 0; d < 4; d++)
+                {
+                    if (s == 0 && d != dir) continue;
+                    if (((d + 2) & 3) == prev) continue;
+                    int di, dj; City.Step(d, out di, out dj);
+                    if (!City.ValidNode(i + di, j + dj) || seen.Contains((i + di) * 100 + j + dj)) continue;
+                    opts.Add(d);
+                }
+                if (opts.Count == 0)
+                    for (int d = 0; d < 4; d++)
+                    {
+                        if (((d + 2) & 3) == prev) continue;
+                        int di, dj; City.Step(d, out di, out dj);
+                        if (City.ValidNode(i + di, j + dj)) opts.Add(d);
+                    }
+                if (opts.Count == 0) break;
+                // duz gitmeyi biraz tercih et (daha akici yaris)
+                int pick = opts.Contains(prev) && rnd.NextDouble() < 0.45 ? prev : opts[rnd.Next(opts.Count)];
+                int ddi, ddj; City.Step(pick, out ddi, out ddj);
+                i += ddi; j += ddj; prev = pick;
+                seen.Add(i * 100 + j);
+                r.Add(City.Node(i, j));
+            }
+            return r;
+        }
         public Vector3 target;
         public readonly List<Vector3> startPoints = new List<Vector3>();
         public readonly List<string> startNames = new List<string>();
@@ -125,8 +162,8 @@ namespace Kirvana
             target = p;
             hasTarget = true;
             marker.SetActive(radius > 0.1f);
-            marker.transform.position = new Vector3(p.x, 3.2f, p.z);
-            marker.transform.localScale = new Vector3(radius * 2f, 3.5f, radius * 2f);
+            marker.transform.position = new Vector3(p.x, 18f, p.z);
+            marker.transform.localScale = new Vector3(radius * 2f, 18f, radius * 2f);
         }
 
         Vector3 RandomSidewalkFar(Vector3 from, float minD, float maxD)
@@ -171,28 +208,17 @@ namespace Kirvana
                     {
                         int ni, nj;
                         City.NearestNode(pp, out ni, out nj);
-                        int prevDir = -1;
-                        float len = 0f;
-                        Vector3 last = pp;
-                        for (int s = 0; s < 8; s++)
-                        {
-                            int d, di = 0, dj = 0, guard = 0;
-                            do
-                            {
-                                d = g.rnd.Next(0, 4);
-                                City.Step(d, out di, out dj);
-                                guard++;
-                            } while (guard < 20 && (!City.ValidNode(ni + di, nj + dj) || (prevDir >= 0 && ((d + 2) & 3) == prevDir)));
-                            ni += di; nj += dj; prevDir = d;
-                            Vector3 n = City.Node(ni, nj);
-                            len += Util.FlatDist(last, n);
-                            last = n;
-                            cps.Add(n);
-                        }
+                        Vector3 fw = g.inCar && g.car != null ? g.car.transform.forward : g.player.transform.forward;
+                        int bestD = 0; float bdot = -9f;
+                        for (int d = 0; d < 4; d++) { float dd = Vector3.Dot(City.Dir(d), fw); int a, b; City.Step(d, out a, out b); if (City.ValidNode(ni + a, nj + b) && dd > bdot) { bdot = dd; bestD = d; } }
+                        cps.AddRange(RaceRoute(ni, nj, bestD, 8, g.rnd));
+                        float len = Util.FlatDist(pp, cps[0]);
+                        for (int s = 1; s < cps.Count; s++) len += Util.FlatDist(cps[s - 1], cps[s]);
                         reward = 2000 + Mathf.RoundToInt(len * 2f / 10f) * 10;
                         timeLeft = len / 17f + 18f;
                         objective = "Kontrol noktalarından geç! 1/" + cps.Count;
                         SetTarget(cps[0], 7f);
+                        raceCps = cps; raceIdx = 0;
                         break;
                     }
                 case Kind.Taxi:
@@ -250,6 +276,7 @@ namespace Kirvana
                         if (step >= cps.Count) { Success(); return; }
                         objective = "Kontrol noktalarından geç! " + (step + 1) + "/" + cps.Count;
                         SetTarget(cps[step], 7f);
+                        raceIdx = step;
                         timeLeft += 2f;
                     }
                     break;
@@ -308,6 +335,7 @@ namespace Kirvana
         void End()
         {
             active = Kind.None;
+            raceCps = null;
             objective = "";
             hasTarget = false;
             timeLeft = 0f;

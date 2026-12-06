@@ -114,7 +114,7 @@ namespace Kirvana
             ammo = PlayerPrefs.GetInt("mermi", 0);
             armor = PlayerPrefs.GetFloat("zirh", 0f);
             loaded = true;
-            ApplyQuality(PlayerPrefs.GetInt("kalite", 1));
+            ApplyQuality(QualityLevel());
             rig.SnapBehind();
             Population.I.Warm();
             if (probe != null) probe.RenderProbe();
@@ -180,48 +180,71 @@ namespace Kirvana
             probe.hdr = false;
         }
 
+        /// <summary>Kayitli grafik seviyesi; ilk acilista guclu telefona (8+ cekirdek, 6+ GB) YUKSEK verilir.</summary>
+        public static int QualityLevel()
+        {
+            int def = SystemInfo.processorCount >= 8 && SystemInfo.systemMemorySize >= 5500 ? 2 : 1;
+            return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", def), 0, 3);
+        }
+
         public void ApplyQuality(int q)
         {
             Population pop = Population.I;
             ApplyFx(q);
+            // keskinlik: YUKSEK/ULTRA'da FXAA (bulaniklastirir) yerine donanim MSAA
+            int msaa = q == 3 ? 4 : (q == 2 ? 2 : 0);
+            QualitySettings.antiAliasing = msaa;
+            cam.allowMSAA = msaa > 0;
+            if (ppLayer != null)
+                ppLayer.antialiasingMode = msaa > 0 ? PostProcessLayer.Antialiasing.None : (q == 1 ? PostProcessLayer.Antialiasing.FastApproximateAntialiasing : PostProcessLayer.Antialiasing.None);
             if (q == 0)
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
-                QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.None;
                 if (pop != null) { pop.trafficTarget = 12; pop.pedTarget = 16; }
                 cam.farClipPlane = 320f;
                 RenderSettings.fogStartDistance = 90f;
                 RenderSettings.fogEndDistance = 310f;
-                SetRes(0.5f);
+                SetRes(0.55f);
             }
             else if (q == 1)
             {
                 QualitySettings.shadows = ShadowQuality.HardOnly;
-                QualitySettings.shadowDistance = 40f;
+                QualitySettings.shadowDistance = 45f;
                 QualitySettings.shadowCascades = 1;
                 QualitySettings.shadowResolution = ShadowResolution.Medium;
-                QualitySettings.antiAliasing = 0;
                 if (sun != null) sun.shadows = LightShadows.Hard;
                 if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 24; }
-                cam.farClipPlane = 330f;
-                RenderSettings.fogStartDistance = 110f;
-                RenderSettings.fogEndDistance = 325f;
-                SetRes(0.65f);
+                cam.farClipPlane = 340f;
+                RenderSettings.fogStartDistance = 115f;
+                RenderSettings.fogEndDistance = 335f;
+                SetRes(0.72f);
+            }
+            else if (q == 2)
+            {
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowDistance = 70f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                if (sun != null) sun.shadows = LightShadows.Soft;
+                if (pop != null) { pop.trafficTarget = 22; pop.pedTarget = 30; }
+                cam.farClipPlane = 400f;
+                RenderSettings.fogStartDistance = 140f;
+                RenderSettings.fogEndDistance = 395f;
+                SetRes(0.85f);
             }
             else
             {
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 55f;
-                QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
-                QualitySettings.antiAliasing = 0;
+                QualitySettings.shadowDistance = 100f;
+                QualitySettings.shadowCascades = 4;
+                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 22; pop.pedTarget = 30; }
-                cam.farClipPlane = 380f;
-                RenderSettings.fogStartDistance = 130f;
-                RenderSettings.fogEndDistance = 375f;
-                SetRes(0.75f);
+                if (pop != null) { pop.trafficTarget = 26; pop.pedTarget = 36; }
+                cam.farClipPlane = 460f;
+                RenderSettings.fogStartDistance = 170f;
+                RenderSettings.fogEndDistance = 455f;
+                SetRes(1f);
             }
         }
 
@@ -229,14 +252,14 @@ namespace Kirvana
         void ApplyFx(int q)
         {
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
-            QualitySettings.lodBias = q == 2 ? 1.3f : (q == 1 ? 1.0f : 0.7f);
+            QualitySettings.lodBias = q == 3 ? 1.8f : (q == 2 ? 1.35f : (q == 1 ? 1.0f : 0.7f));
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
             if (ppLayer != null) ppLayer.enabled = q >= 1;
             if (cam != null)
             {
                 cam.allowHDR = q >= 1;
                 float[] cull = new float[32];
-                float k = q == 2 ? 1f : (q == 1 ? 0.8f : 0.6f);
+                float k = q == 3 ? 1.25f : (q == 2 ? 1f : (q == 1 ? 0.8f : 0.6f));
                 cull[City.LayerCar] = 260f * k;
                 cull[City.LayerFurn] = 85f * k;
                 cull[City.LayerPeople] = 110f * k;
@@ -244,9 +267,9 @@ namespace Kirvana
                 cam.layerCullDistances = cull;
                 cam.layerCullSpherical = true;
             }
-            if (ppAO != null) ppAO.enabled.value = false;
+            if (ppAO != null) ppAO.enabled.value = q == 3;   // golge/temas karartmasi sadece ULTRA'da
             if (ppBloom != null) ppBloom.fastMode.value = true;
-            probeRes = q == 2 ? 128 : 64;
+            probeRes = q == 3 ? 256 : (q == 2 ? 128 : 64);
             if (probe != null)
             {
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
