@@ -1,6 +1,6 @@
-komut 6
-url https://login.unity.com/en/sign-in
-baslik Unity ID Account Login | Sign in
+komut 7
+url https://login.unity.com/en/reset-password-request
+baslik Unity ID Account Login
 
-> click_text "Reset your password"
-> wait 5000
+> click "button:text-is(\"Confirm\")"
+> wait 6000

@@ -1,19 +1,10 @@
-a |  |  |  |  |  |  | 578 | 251
-h1 |  | Enter password |  |  |  |  | 683 | 329
-button | button |  | Go back |  |  |  | 533 | 369
-label |  | Password * |  | _r_2_-label |  |  | 683 | 407
-input | password |  |  | _r_2_ | password |  | 665 | 441
-button | button |  | toggle password visibility |  |  |  | 825 | 441
-button | submit | Sign in |  |  |  |  | 683 | 535
-a |  | Reset your password |  |  |  |  | 683 | 581
-a |  | Sign into a different account |  |  |  |  | 683 | 613
+a |  |  |  |  |  |  | 578 | 320
+h1 |  | Check your email |  |  |  |  | 683 | 398
+a | link | resend |  |  |  |  | 540 | 544
+a |  | go back to sign in |  |  |  |  | 637 | 544
 a |  | Legal |  |  |  |  | 274 | 852
 a |  | Privacy Policy |  |  |  |  | 346 | 852
 a |  | Cookies |  |  |  |  | 425 | 852
 a | button | Cookie Settings |  |  |  |  | 508 | 852
 a |  | Do Not Sell or Share My Personal Information |  |  |  |  | 692 | 852
 button | button | English | languageSwitcher.button.label | language-button |  |  | 1037 | 852
-h3 |  | Confirm password reset |  |  |  |  | 663 | 394
-button | button |  | close |  |  |  | 868 | 394
-button | button | Cancel |  |  |  |  | 767 | 508
-button | button | Confirm |  |  |  |  | 844 | 508
