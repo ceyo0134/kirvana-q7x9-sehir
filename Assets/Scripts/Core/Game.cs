@@ -111,6 +111,8 @@ namespace Kirvana
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Calls>();
             gameObject.AddComponent<PhotoMode>();
+            gameObject.AddComponent<Account>();
+            gameObject.AddComponent<Online>();
             Skids.Ensure();
             loadProgress = 0.86f;
             yield return null;

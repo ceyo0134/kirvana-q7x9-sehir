@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using UnityEngine;
+using Unity.Services.Core;
+using Unity.Services.Authentication;
+using Unity.Services.CloudSave;
+
+namespace Kirvana
+{
+    /// <summary>Bulutta saklanan oyun kaydi (tek anahtar: daha az yazma islemi).</summary>
+    [Serializable]
+    public class CloudSaveData
+    {
+        public int ver = 1;
+        public long ts;                // son degisiklik (yerel saat, saniye)
+        public int money, ammo, story, missions;
+        public bool gun;
+        public float armor;
+        public List<string> owned = new List<string>();
+        public List<string> modKeys = new List<string>();
+        public List<string> modVals = new List<string>();
+    }
+
+    /// <summary>
+    /// Unity hesabi: kullanici adi + sifre ile kayit/giris, ilerlemenin buluta kaydi (Cloud Save).
+    /// Internet yoksa oyun cevrimdisi devam eder. "ceyo0134" kurucu hesabidir (kurucu paneli).
+    /// </summary>
+    public class Account : MonoBehaviour
+    {
+        public static Account I;
+        public const string FounderName = "ceyo0134";
+        public bool ready, busy, signedIn;
+        public string username = "", playerId = "", status = "";
+        float checkT = 20f, saveCd;
+        string lastJson = "";
+        bool saving;
+
+        public static bool testFounder;   // sadece test turu (ekran goruntusu) icin
+        public bool IsFounder { get { return testFounder || (signedIn && string.Equals(username, FounderName, StringComparison.OrdinalIgnoreCase)); } }
+
+        void Awake() { I = this; }
+
+        async void Start()
+        {
+            try
+            {
+                if (UnityServices.State == ServicesInitializationState.Uninitialized)
+                {
+                    // ayni cihazda ikinci kopya (test): ayri profil = ayri oturum
+                    string prof = null;
+                    string[] a = Environment.GetCommandLineArgs();
+                    for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-profil") prof = a[i + 1];
+                    InitializationOptions o = new InitializationOptions();
+                    if (!string.IsNullOrEmpty(prof)) o.SetProfile(prof);
+                    await UnityServices.InitializeAsync(o);
+                }
+                ready = true;
+                if (AuthenticationService.Instance.SessionTokenExists)
+                {
+                    status = "Giriş yapılıyor...";
+                    await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                    await AfterSignIn();
+                }
+                else status = "";
+            }
+            catch (Exception e)
+            {
+                status = "Çevrimdışı: " + Short(e);
+                Debug.LogWarning("hesap baslatilamadi: " + e);
+            }
+        }
+
+        static string Short(Exception e)
+        {
+            string m = e.Message ?? "";
+            int nl = m.IndexOf('\n');
+            if (nl > 0) m = m.Substring(0, nl);
+            return m.Length > 90 ? m.Substring(0, 90) : m;
+        }
+
+        // ---------------------------------------------------------------- kurallar
+        public static string CheckUser(string u)
+        {
+            if (string.IsNullOrEmpty(u) || u.Length < 3 || u.Length > 20) return "Kullanıcı adı 3-20 karakter olmalı.";
+            foreach (char c in u)
+                if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '@' || c == '_')) return "Kullanıcı adında sadece küçük harf, rakam ve . - @ _ olabilir.";
+            return null;
+        }
+
+        public static string CheckPass(string p)
+        {
+            if (string.IsNullOrEmpty(p) || p.Length < 8 || p.Length > 30) return "Şifre 8-30 karakter olmalı.";
+            bool up = false, lo = false, di = false, sy = false;
+            foreach (char c in p)
+            {
+                if (char.IsUpper(c)) up = true;
+                else if (char.IsLower(c)) lo = true;
+                else if (char.IsDigit(c)) di = true;
+                else sy = true;
+            }
+            if (!up || !lo || !di || !sy) return "Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: 1210Enver.)";
+            return null;
+        }
+
+        static string Err(Exception e)
+        {
+            string m = (e.Message ?? "").ToLowerInvariant();
+            RequestFailedException rf = e as RequestFailedException;
+            int code = rf != null ? rf.ErrorCode : -1;
+            if (code == CommonErrorCodes.TransportError || m.Contains("network") || m.Contains("connect")) return "İnternet bağlantısı yok.";
+            if (m.Contains("exist") || code == CommonErrorCodes.Conflict) return "Bu kullanıcı adı alınmış.";
+            if (m.Contains("wrong") || m.Contains("invalid username or password") || m.Contains("username or password") || code == CommonErrorCodes.InvalidToken) return "Kullanıcı adı veya şifre yanlış.";
+            if (code == AuthenticationErrorCodes.BannedUser) return "Bu hesap engellenmiş.";
+            if (code == CommonErrorCodes.TooManyRequests) return "Çok fazla deneme, biraz bekle.";
+            return "Hata: " + Short(e);
+        }
+
+        // ---------------------------------------------------------------- giris / kayit / cikis
+        public async void SignUp(string user, string pass)
+        {
+            if (busy) return;
+            user = (user ?? "").Trim().ToLowerInvariant();
+            string bad = CheckUser(user) ?? CheckPass(pass);
+            if (bad != null) { status = bad; return; }
+            busy = true; status = "Kayıt olunuyor...";
+            try
+            {
+                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true);
+                await AuthenticationService.Instance.SignUpWithUsernamePasswordAsync(user, pass);
+                username = user;
+                await AfterSignIn();
+                status = "Hesap açıldı! Hoş geldin " + username;
+            }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("kayit: " + e); }
+            finally { busy = false; }
+        }
+
+        public async void SignIn(string user, string pass)
+        {
+            if (busy) return;
+            user = (user ?? "").Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(user) || string.IsNullOrEmpty(pass)) { status = "Kullanıcı adı ve şifre yaz."; return; }
+            busy = true; status = "Giriş yapılıyor...";
+            try
+            {
+                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true);
+                await AuthenticationService.Instance.SignInWithUsernamePasswordAsync(user, pass);
+                username = user;
+                await AfterSignIn();
+                status = "Giriş yapıldı: " + username;
+            }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("giris: " + e); }
+            finally { busy = false; }
+        }
+
+        public void SignOut()
+        {
+            if (busy) return;
+            try { if (ready && AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true); } catch { }
+            signedIn = false; username = ""; playerId = "";
+            status = "Çıkış yapıldı. İlerlemen bu telefonda duruyor.";
+        }
+
+        async Task AfterSignIn()
+        {
+            signedIn = true;
+            playerId = AuthenticationService.Instance.PlayerId;
+            try
+            {
+                PlayerInfo info = await AuthenticationService.Instance.GetPlayerInfoAsync();
+                if (info != null && !string.IsNullOrEmpty(info.Username)) username = info.Username;
+            }
+            catch (Exception e) { Debug.LogWarning("oyuncu bilgisi: " + e.Message); }
+            if (string.IsNullOrEmpty(username)) username = PlayerPrefs.GetString("hesap_adi", "");
+            PlayerPrefs.SetString("hesap_adi", username);
+            PlayerPrefs.Save();
+            await CloudLoad();
+        }
+
+        // ---------------------------------------------------------------- bulut kaydi
+        static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }
+
+        CloudSaveData Export()
+        {
+            Game g = Game.I;
+            CloudSaveData d = new CloudSaveData();
+            d.ts = PlayerPrefs.GetInt("kayit_ts", 0);
+            d.money = g != null ? g.money : PlayerPrefs.GetInt("para2", 500);
+            d.gun = g != null ? g.hasGun : PlayerPrefs.GetInt("silah", 0) == 1;
+            d.ammo = g != null ? g.ammo : PlayerPrefs.GetInt("mermi", 0);
+            d.armor = g != null ? g.armor : PlayerPrefs.GetFloat("zirh", 0f);
+            d.story = Story.I != null ? Story.I.progress : PlayerPrefs.GetInt("hikaye", 0);
+            d.missions = g != null ? g.missionsDone : 0;
+            foreach (CarDef c in CarLib.Heroes) Collect(d, c.model);
+            foreach (CarDef c in CarLib.Civil) Collect(d, c.model);
+            return d;
+        }
+
+        static void Collect(CloudSaveData d, string model)
+        {
+            if (Shops.Owned(model)) d.owned.Add(model);
+            string m = PlayerPrefs.GetString("mod_" + model, "");
+            if (!string.IsNullOrEmpty(m)) { d.modKeys.Add(model); d.modVals.Add(m); }
+        }
+
+        void Import(CloudSaveData d)
+        {
+            Game g = Game.I;
+            PlayerPrefs.SetInt("para2", d.money);
+            PlayerPrefs.SetInt("silah", d.gun ? 1 : 0);
+            PlayerPrefs.SetInt("mermi", d.ammo);
+            PlayerPrefs.SetFloat("zirh", d.armor);
+            PlayerPrefs.SetInt("hikaye", d.story);
+            foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
+            foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
+            for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);
+            PlayerPrefs.SetInt("kayit_ts", (int)d.ts);
+            PlayerPrefs.Save();
+            if (g != null)
+            {
+                g.money = d.money; g.hasGun = d.gun; g.ammo = d.ammo; g.armor = d.armor;
+                if (d.missions > g.missionsDone) g.missionsDone = d.missions;
+            }
+            if (Story.I != null && !Story.I.active) Story.I.progress = d.story;
+            if (g != null && g.inCar && g.car != null && g.car.owned) CarMods.ApplySaved(g.car);
+        }
+
+        async Task CloudLoad()
+        {
+            try
+            {
+                Dictionary<string, Unity.Services.CloudSave.Models.Item> r = await CloudSaveService.Instance.Data.Player.LoadAsync(new HashSet<string> { "kayit" });
+                Unity.Services.CloudSave.Models.Item it;
+                string acc = PlayerPrefs.GetString("kayit_hesap", "");
+                if (r != null && r.TryGetValue("kayit", out it) && it != null)
+                {
+                    CloudSaveData d = JsonUtility.FromJson<CloudSaveData>(it.Value.GetAs<string>());
+                    long localTs = PlayerPrefs.GetInt("kayit_ts", 0);
+                    if (d != null && (acc != playerId || d.ts >= localTs))
+                    {
+                        Import(d);
+                        if (Game.I != null) Game.I.Message("Bulut kaydı yüklendi.", 2.5f);
+                    }
+                    else await CloudSave(true);
+                }
+                else await CloudSave(true);
+                PlayerPrefs.SetString("kayit_hesap", playerId);
+                PlayerPrefs.Save();
+                lastJson = JsonUtility.ToJson(Export());
+            }
+            catch (Exception e) { Debug.LogWarning("bulut yukleme: " + e); status = "Bulut kaydı okunamadı: " + Short(e); }
+        }
+
+        public async Task CloudSave(bool force)
+        {
+            if (!signedIn || saving) return;
+            CloudSaveData d = Export();
+            string body = JsonUtility.ToJson(d);
+            if (!force && body == lastJson) return;
+            saving = true;
+            try
+            {
+                d.ts = Now();
+                PlayerPrefs.SetInt("kayit_ts", (int)d.ts);
+                string js = JsonUtility.ToJson(d);
+                await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { "kayit", js } });
+                lastJson = JsonUtility.ToJson(Export());
+            }
+            catch (Exception e) { Debug.LogWarning("bulut kayit: " + e.Message); }
+            finally { saving = false; }
+        }
+
+        public async void SaveNow()
+        {
+            status = "Kaydediliyor...";
+            await CloudSave(true);
+            status = signedIn ? "Buluta kaydedildi." : "Önce giriş yap.";
+        }
+
+        void Update()
+        {
+            if (!signedIn) return;
+            checkT -= Time.unscaledDeltaTime;
+            if (checkT <= 0f) { checkT = 60f; Fire(); }
+        }
+
+        async void Fire() { await CloudSave(false); }
+
+        void OnApplicationPause(bool p) { if (p && signedIn) Fire(); }
+
+        // ---------------------------------------------------------------- kurucu paneli
+        public string FounderAction(int what)
+        {
+            if (!IsFounder) return "Bu panel sadece kurucuya açık.";
+            Game g = Game.I;
+            switch (what)
+            {
+                case 0: g.AddMoney(100000); return "+$100.000";
+                case 1: g.AddMoney(1000000); return "+$1.000.000";
+                case 2: if (Story.I != null) Story.I.FinishAll(); return "Tüm hikâye görevleri bitti!";
+                case 3: if (Wanted.I != null) Wanted.I.Clear(); return "Aranma silindi.";
+                case 4:
+                    foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, 1);
+                    foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, 1);
+                    PlayerPrefs.Save();
+                    return "Tüm arabalar senin!";
+                case 5:
+                    g.health = 100f; g.armor = 100f; g.hasGun = true; g.ammo += 200; g.SaveGear();
+                    if (g.inCar && g.car != null) { g.car.health = 1000f; g.car.engineOn = true; g.car.nitro = 1f; }
+                    return "Can, zırh, silah ve araba tam!";
+            }
+            return null;
+        }
+    }
+}

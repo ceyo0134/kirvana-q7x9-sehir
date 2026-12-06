@@ -462,6 +462,104 @@ Beyaz|White
 Gümüş|Silver
 Gri|Grey
 Siyah|Black
+Hesap|Account
+Kurucu|Founder
+HESAP|ACCOUNT
+KURUCU PANELİ|FOUNDER PANEL
+ODA KUR|CREATE ROOM
+★ KURUCU|★ FOUNDER
+İlerlemen (para, arabalar, modifiyeler, hikâye) her dakika buluta kaydediliyor.|Your progress (money, cars, tuning, story) is saved to the cloud every minute.
+ŞİMDİ KAYDET|SAVE NOW
+ÇIKIŞ YAP|SIGN OUT
+Hesap açarsan ilerlemen buluta kaydedilir, online oynayabilirsin.|With an account your progress is saved to the cloud and you can play online.
+Kullanıcı adı|Username
+Şifre|Password
+GİRİŞ YAP|SIGN IN
+KAYIT OL|SIGN UP
+Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)|Password: 8+ characters, upper + lower case, a digit and a symbol (e.g. 1210Enver.)
++$100.000 PARA|+$100,000 MONEY
++$1.000.000 PARA|+$1,000,000 MONEY
+TÜM GÖREVLERİ BİTİR|FINISH ALL MISSIONS
+ARANMAYI SİL|CLEAR WANTED LEVEL
+TÜM ARABALAR BENİM|UNLOCK ALL CARS
+CAN + ZIRH + SİLAH|HEALTH + ARMOR + GUN
+Online süre: sınırsız (kurucu)|Online time: unlimited (founder)
+Kalan online süre: |Online time left: 
+Online oynamak için önce Hesap uygulamasından giriş yap ya da kayıt ol.|To play online, sign in or sign up in the Account app first.
+Oda kodu: |Room code: 
+Oda sahibi sensin|You are the host
+Katılımcı|Player
+  (sen)|  (you)
+  (oda sahibi)|  (host)
+AT|KICK
++10 BİN|+10K
+Selam!|Hi!
+Yarışalım mı?|Race?
+Beni takip et|Follow me
+Buluşalım|Let's meet
+ODADAN ÇIK|LEAVE ROOM
+Bağlanıyor...|Connecting...
+YENİLE|REFRESH
+KODLA GİR|JOIN BY CODE
+Oda şifresi (şifreli odalar için)|Room password (for locked rooms)
+[ŞİFRELİ] |[LOCKED] 
+GİR|JOIN
+Oda adı|Room name
+Şifre (isteğe bağlı, en az 8 karakter)|Password (optional, 8+ characters)
+Kişi sayısı: |Players: 
+Mod|Mode
+Yarış, drift ve polis-hırsız modları sonraki güncellemede.|Race, drift and cops & robbers modes come in the next update.
+ODAYI KUR|CREATE
+Serbest gezinti|Free roam
+Araba buluşması|Car meet
+sınırsız|unlimited
+Giriş yapılıyor...|Signing in...
+Kayıt olunuyor...|Signing up...
+Hesap açıldı! Hoş geldin |Account created! Welcome 
+Giriş yapıldı: |Signed in: 
+Çıkış yapıldı. İlerlemen bu telefonda duruyor.|Signed out. Your progress stays on this phone.
+Kullanıcı adı veya şifre yanlış.|Wrong username or password.
+Bu kullanıcı adı alınmış.|This username is taken.
+İnternet bağlantısı yok.|No internet connection.
+Çok fazla deneme, biraz bekle.|Too many attempts, wait a bit.
+Kullanıcı adı ve şifre yaz.|Enter a username and password.
+Kullanıcı adı 3-20 karakter olmalı.|Username must be 3-20 characters.
+Kullanıcı adında sadece küçük harf, rakam ve . - @ _ olabilir.|Usernames can only use lowercase letters, digits and . - @ _
+Şifre 8-30 karakter olmalı.|Password must be 8-30 characters.
+Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: 1210Enver.)|The password needs an uppercase letter, a lowercase letter, a digit and a symbol (e.g. 1210Enver.)
+Kaydediliyor...|Saving...
+Buluta kaydedildi.|Saved to the cloud.
+Önce giriş yap.|Sign in first.
+Bulut kaydı yüklendi.|Cloud save loaded.
+Online için önce Hesap'tan giriş yap.|Sign in from the Account app to play online.
+Önce görevi bitir.|Finish the mission first.
+Önce yan görevi bitir.|Finish the side job first.
+Zaten bir odadasın.|You are already in a room.
+Şu an açık oda yok. İlk odayı sen kur!|No open rooms right now. Create the first one!
+ oda bulundu.| rooms found.
+Oda kuruluyor...|Creating room...
+Oda kuruldu! Kod: |Room created! Code: 
+Odaya giriliyor...|Joining room...
+Odaya girilemedi: |Couldn't join the room: 
+Oda kurulamadı: |Couldn't create the room: 
+Şifre yanlış.|Wrong password.
+Oda dolu.|The room is full.
+Odadan çıktın.|You left the room.
+Oda kapandı ya da bağlantı koptu.|The room closed or the connection dropped.
+Oda sahibi odayı kapattı.|The host closed the room.
+Odadan atıldın.|You were kicked from the room.
+Bu odadan atıldın.|You were kicked from this room.
+Odaya girdin: |You joined: 
+ odaya katıldı.| joined the room.
+ ayrıldı.| left.
+ odadan atıldı.| was kicked.
+Oda şifresi en az 8 karakter olmalı (ya da boş bırak).|Room password must be at least 8 characters (or leave it empty).
+TÜM GÖREVLER TAMAM|ALL MISSIONS COMPLETE
+Tüm hikâye görevleri bitti!|All story missions done!
+Aranma silindi.|Wanted level cleared.
+Tüm arabalar senin!|All cars are yours!
+Can, zırh, silah ve araba tam!|Health, armor, gun and car restored!
+Bu panel sadece kurucuya açık.|This panel is for the founder only.
 '''
 import re, json
 SPK = r'^(Baran|Selin|Kemal Reis|Komiser Demir|Ceyo|Tolga|Çeteci|Kurye): '

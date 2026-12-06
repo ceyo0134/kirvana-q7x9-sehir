@@ -133,7 +133,7 @@ namespace Kirvana
             // isaretci animasyonu
             for (int i = 0; i < startMarkers.Count; i++)
             {
-                bool on = active == Kind.None && !external && Time.time > startCooldown[i];
+                bool on = active == Kind.None && !external && Time.time > startCooldown[i] && !Online.InRoom;
                 if (startMarkers[i].activeSelf != on) startMarkers[i].SetActive(on);
                 if (on && Util.FlatDist(startPoints[i], pp) < 3.2f)
                 {

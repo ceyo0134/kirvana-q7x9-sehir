@@ -420,6 +420,7 @@ namespace Kirvana
                 Box(new Rect(0, H * 0.36f, W, H * 0.24f), new Color(0, 0, 0, 0.5f * a));
                 Shadow(new Rect(0, H * 0.36f, W, H * 0.24f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
             }
+            OnlineOverlay(g);
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
             CallCard();
             if (g.state != GameState.Playing) return;
@@ -479,6 +480,7 @@ namespace Kirvana
             int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
             GUIStyle clock = St(sMoney, 22);
             Shadow(new Rect(rx, 58 * S, 360 * S, 30 * S), hh.ToString("00") + ":" + mm.ToString("00"), clock, Color.white);
+            if (Account.I != null && Account.I.IsFounder) Shadow(new Rect(rx + 60 * S, 58 * S, 200 * S, 30 * S), "★ KURUCU", St(sLeft, 20), new Color(1f, 0.8f, 0.2f));
             Bar(new Rect(W - 390 * S, 92 * S, 300 * S, 14 * S), g.health / 100f, g.health > 30 ? new Color(0.35f, 0.85f, 0.35f) : new Color(0.95f, 0.25f, 0.2f));
             float y = 110 * S;
             if (g.armor > 0f) { Bar(new Rect(W - 390 * S, y, 300 * S, 10 * S), g.armor / 100f, new Color(0.35f, 0.6f, 1f)); y += 14 * S; }
@@ -1311,8 +1313,9 @@ namespace Kirvana
             float x = a.x, y = a.y, w = a.width;
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ" };
-            int pg = Mathf.Clamp(phonePage, 0, 3);
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR" };
+            int pg = Mathf.Clamp(phonePage, 0, 7);
+            if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0)
             {
                 Shadow(new Rect(x, y, w, 40 * S), titles[pg], St(sLeft, 26), new Color(0.45f, 1f, 0.65f));
@@ -1324,7 +1327,7 @@ namespace Kirvana
                 string next = Missions.I != null && !string.IsNullOrEmpty(Missions.I.objective) ? Missions.I.objective : (Story.I != null && Story.I.progress < Story.Count ? Loc.T("Sıradaki görev haritada işaretli.") : Loc.T("Şehir senin. İyi eğlenceler!"));
                 Shadow(new Rect(x, y + 40 * S, w, 50 * S), next, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f));
                 y += 104 * S;
-                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 2f);
+                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 3f);
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.75f, 0.1f), "Taksi", "T", () => { phonePage = 1; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.45f, 0.15f), "Çekici", "Ç", () => { phonePage = 2; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.5f, 0.95f), "Kamera", "K", () => { if (PhotoMode.I != null) PhotoMode.I.Enter(); });
@@ -1332,6 +1335,11 @@ namespace Kirvana
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.6f, 0.3f, 0.85f), "Galeri", "G", () => { phonePage = 3; galIdx = -1; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.7f, 0.35f), "Harita", "H", () => g.SetState(GameState.Map));
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.4f, 0.42f, 0.48f), "Ayarlar", "A", () => { menuPage = 1; g.SetState(GameState.Paused); });
+                y += chh + 10 * S;
+                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.1f, 0.6f, 0.65f), "Hesap", "@", () => { phonePage = 4; });
+                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.25f, 0.45f), "Online", "O", () => { phonePage = 6; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && !Online.InRoom) Online.I.Refresh(); });
+                if (Account.I != null && Account.I.IsFounder)
+                    AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
                 if (g.state != GameState.Phone) return;
             }
             else if (pg == 1)
@@ -1365,6 +1373,10 @@ namespace Kirvana
                     if (res == null) return;
                 }
             }
+            else if (pg == 4) AccountPage(x, y, w, a);
+            else if (pg == 5) FounderPage(x, y, w, a);
+            else if (pg == 6) OnlinePage(x, y, w, a);
+            else if (pg == 7) CreateRoomPage(x, y, w, a);
             else
             {
                 string[] f = PhotoMode.Files();
@@ -1393,6 +1405,215 @@ namespace Kirvana
             float by = a.yMax - 66 * S;
             if (phonePage != 0 && Btn(new Rect(x, by, w * 0.48f, 62 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
             if (Btn(new Rect(x + w * 0.52f, by, w * 0.48f, 62 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+        }
+
+        string accUser = "", accPass = "";
+
+        void AccountPage(float x, float y, float w, Rect a)
+        {
+            Account ac = Account.I;
+            GUIStyle info = St(sLeft, 18, -1, (int)FontStyle.Normal, 1);
+            if (ac == null) return;
+            if (ac.signedIn)
+            {
+                Shadow(new Rect(x, y, w, 36 * S), ac.username, St(sLeft, 28), Color.white);
+                y += 40 * S;
+                if (ac.IsFounder) { Box(new Rect(x, y, 150 * S, 34 * S), new Color(0.9f, 0.7f, 0.15f)); Shadow(new Rect(x, y, 150 * S, 34 * S), "★ KURUCU", St(sCenter, 18), Color.white); y += 44 * S; }
+                Shadow(new Rect(x, y, w, 60 * S), "İlerlemen (para, arabalar, modifiyeler, hikâye) her dakika buluta kaydediliyor.", info, new Color(1, 1, 1, 0.8f));
+                y += 70 * S;
+                if (Btn(new Rect(x, y, w, 62 * S), "ŞİMDİ KAYDET", sBtn) && !ac.busy) ac.SaveNow();
+                y += 72 * S;
+                if (Btn(new Rect(x, y, w, 62 * S), "ÇIKIŞ YAP", sBtn)) ac.SignOut();
+                y += 72 * S;
+            }
+            else
+            {
+                Shadow(new Rect(x, y, w, 50 * S), "Hesap açarsan ilerlemen buluta kaydedilir, online oynayabilirsin.", info, new Color(1, 1, 1, 0.8f));
+                y += 56 * S;
+                GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(24 * S), alignment = TextAnchor.MiddleLeft };
+                Shadow(new Rect(x, y, w, 26 * S), "Kullanıcı adı", St(sLeft, 16), new Color(1, 1, 1, 0.7f)); y += 26 * S;
+                accUser = GUI.TextField(new Rect(x, y, w, 54 * S), accUser ?? "", 20, tf).ToLowerInvariant();
+                y += 60 * S;
+                Shadow(new Rect(x, y, w, 26 * S), "Şifre", St(sLeft, 16), new Color(1, 1, 1, 0.7f)); y += 26 * S;
+                accPass = GUI.PasswordField(new Rect(x, y, w, 54 * S), accPass ?? "", '*', 30, tf);
+                y += 64 * S;
+                GUI.enabled = !ac.busy;
+                if (Btn(new Rect(x, y, w * 0.48f, 62 * S), "GİRİŞ YAP", sBtn)) ac.SignIn(accUser, accPass);
+                if (Btn(new Rect(x + w * 0.52f, y, w * 0.48f, 62 * S), "KAYIT OL", sBtn)) ac.SignUp(accUser, accPass);
+                GUI.enabled = true;
+                y += 70 * S;
+                Shadow(new Rect(x, y, w, 50 * S), "Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.6f));
+                y += 54 * S;
+            }
+            if (!string.IsNullOrEmpty(ac.status))
+                Shadow(new Rect(x, y, w, 60 * S), ac.status, St(sLeft, 18, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
+        }
+
+        string onCode = "", onPass = "", newName = "", newPass = "";
+        int newMax = 8, newMode;
+        static readonly string[] QuickChat = { "Selam!", "Yarışalım mı?", "Beni takip et", "Buluşalım", "GG", "Haha" };
+
+        string QuotaLine()
+        {
+            if (OnlineQuota.Unlimited) return "Online süre: sınırsız (kurucu)";
+            return "Kalan online süre: " + OnlineQuota.WaitText((long)OnlineQuota.Remaining);
+        }
+
+        void OnlinePage(float x, float y, float w, Rect a)
+        {
+            Online o = Online.I;
+            if (o == null) return;
+            GUIStyle info = St(sLeft, 17, -1, (int)FontStyle.Normal, 1);
+            GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(22 * S), alignment = TextAnchor.MiddleLeft };
+            float bottom = a.yMax - 130 * S;
+            if (Account.I == null || !Account.I.signedIn)
+            {
+                Shadow(new Rect(x, y, w, 80 * S), "Online oynamak için önce Hesap uygulamasından giriş yap ya da kayıt ol.", St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
+                y += 90 * S;
+                if (Btn(new Rect(x, y, w, 60 * S), "HESAP", sBtn)) phonePage = 4;
+                return;
+            }
+            if (Online.InRoom)
+            {
+                Shadow(new Rect(x, y, w, 30 * S), o.roomName, St(sLeft, 22), Color.white); y += 32 * S;
+                Shadow(new Rect(x, y, w, 40 * S), "Oda kodu: " + o.roomCode, St(sLeft, 26), new Color(1f, 0.85f, 0.3f)); y += 40 * S;
+                Shadow(new Rect(x, y, w, 24 * S), o.mode + "   •   " + (o.IsHost ? "Oda sahibi sensin" : "Katılımcı"), info, new Color(1, 1, 1, 0.75f)); y += 26 * S;
+                Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 30 * S;
+                float listH = Mathf.Max(80 * S, bottom - y - 150 * S);
+                Rect view = new Rect(x, y, w, listH);
+                float rowH = 52 * S;
+                Rect content = new Rect(0, 0, w - 26 * S, (o.remotes.Count + 1) * rowH);
+                scrollP = GUI.BeginScrollView(view, scrollP, content);
+                Rect me = new Rect(0, 0, content.width, rowH - 4 * S);
+                Box(me, new Color(1, 1, 1, 0.08f));
+                Shadow(new Rect(me.x + 10 * S, me.y, me.width, me.height), (Account.I.IsFounder ? "★ " : "") + Account.I.username + "  (sen)", St(sLeft, 18, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
+                int ri = 1;
+                foreach (RemotePlayer r in o.remotes.Values)
+                {
+                    Rect row = new Rect(0, ri * rowH, content.width, rowH - 4 * S);
+                    Box(row, new Color(1, 1, 1, 0.05f));
+                    Shadow(new Rect(row.x + 10 * S, row.y, row.width * 0.5f, row.height), (r.founder ? "★ " : "") + (string.IsNullOrEmpty(r.name) ? "..." : r.name) + (r.id == 0 ? "  (oda sahibi)" : ""), St(sLeft, 17, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), r.founder ? new Color(1f, 0.8f, 0.2f) : Color.white);
+                    float bx = row.xMax;
+                    if (o.CanKick(r) && r.id != 0) { bx -= 74 * S; if (Btn(new Rect(bx, row.y + 4 * S, 70 * S, row.height - 8 * S), "AT", St(sBtn, 17))) o.Kick(r.id); }
+                    if (Account.I.IsFounder) { bx -= 104 * S; if (Btn(new Rect(bx, row.y + 4 * S, 100 * S, row.height - 8 * S), "+10 BİN", St(sBtn, 16))) o.Give(r.id, 10000); }
+                    ri++;
+                }
+                GUI.EndScrollView();
+                y += listH + 6 * S;
+                float qw = (w - 10 * S) / 3f;
+                for (int i = 0; i < QuickChat.Length; i++)
+                    if (Btn(new Rect(x + (i % 3) * (qw + 5 * S), y + (i / 3) * 50 * S, qw, 44 * S), QuickChat[i], St(sBtn, 15))) o.Say(QuickChat[i]);
+                y += 104 * S;
+                if (Btn(new Rect(x, Mathf.Min(y, bottom), w, 54 * S), "ODADAN ÇIK", sBtn)) o.Leave();
+                return;
+            }
+            if (o.state == 1)
+            {
+                Shadow(new Rect(x, y, w, 40 * S), "Bağlanıyor...", St(sLeft, 22), Color.white);
+                Shadow(new Rect(x, y + 44 * S, w, 60 * S), o.status, info, new Color(1f, 0.85f, 0.3f));
+                return;
+            }
+            Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 28 * S;
+            if (Btn(new Rect(x, y, w * 0.58f, 54 * S), "ODA KUR", sBtn)) { phonePage = 7; if (string.IsNullOrEmpty(newName)) newName = Account.I.username + " odası"; }
+            if (Btn(new Rect(x + w * 0.62f, y, w * 0.38f, 54 * S), o.listing ? "..." : "YENİLE", sBtn)) o.Refresh();
+            y += 62 * S;
+            onCode = GUI.TextField(new Rect(x, y, w * 0.58f, 50 * S), onCode ?? "", 6, tf).ToUpperInvariant();
+            if (Btn(new Rect(x + w * 0.62f, y, w * 0.38f, 50 * S), "KODLA GİR", St(sBtn, 18)) && onCode.Length >= 4) o.Join(null, onCode, onPass);
+            y += 56 * S;
+            Shadow(new Rect(x, y, w, 22 * S), "Oda şifresi (şifreli odalar için)", St(sLeft, 15), new Color(1, 1, 1, 0.6f)); y += 22 * S;
+            onPass = GUI.TextField(new Rect(x, y, w, 46 * S), onPass ?? "", 30, tf);
+            y += 52 * S;
+            Rect lv = new Rect(x, y, w, Mathf.Max(60 * S, bottom - y - 40 * S));
+            float rh = 64 * S;
+            Rect lc = new Rect(0, 0, w - 26 * S, Mathf.Max(1, o.rooms.Count) * rh);
+            scrollP = GUI.BeginScrollView(lv, scrollP, lc);
+            for (int i = 0; i < o.rooms.Count; i++)
+            {
+                Unity.Services.Lobbies.Models.Lobby l = o.rooms[i];
+                Rect row = new Rect(0, i * rh, lc.width, rh - 6 * S);
+                Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.07f) : new Color(1, 1, 1, 0.03f));
+                int cnt = l.MaxPlayers - l.AvailableSlots;
+                Unity.Services.Lobbies.Models.DataObject md = null;
+                string mname = l.Data != null && l.Data.TryGetValue("mod", out md) && md != null ? md.Value : "";
+                Shadow(new Rect(row.x + 10 * S, row.y + 2 * S, row.width - 120 * S, 30 * S), (l.HasPassword ? "[ŞİFRELİ] " : "") + l.Name, St(sLeft, 17, -1, (int)FontStyle.Bold, 0), Color.white);
+                Shadow(new Rect(row.x + 10 * S, row.y + 30 * S, row.width - 120 * S, 26 * S), cnt + "/" + l.MaxPlayers + " oyuncu   " + mname, St(sLeft, 15, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.65f));
+                if (l.AvailableSlots > 0 && Btn(new Rect(row.xMax - 104 * S, row.y + 4 * S, 100 * S, row.height - 8 * S), "GİR", St(sBtn, 19))) o.Join(l.Id, null, onPass);
+            }
+            GUI.EndScrollView();
+            if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, bottom - 34 * S, w, 34 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
+        }
+
+        void CreateRoomPage(float x, float y, float w, Rect a)
+        {
+            Online o = Online.I;
+            if (o == null) return;
+            GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(22 * S), alignment = TextAnchor.MiddleLeft };
+            GUIStyle lab = St(sLeft, 16);
+            Shadow(new Rect(x, y, w, 22 * S), "Oda adı", lab, new Color(1, 1, 1, 0.7f)); y += 22 * S;
+            newName = GUI.TextField(new Rect(x, y, w, 50 * S), newName ?? "", 30, tf); y += 58 * S;
+            Shadow(new Rect(x, y, w, 22 * S), "Şifre (isteğe bağlı, en az 8 karakter)", lab, new Color(1, 1, 1, 0.7f)); y += 22 * S;
+            newPass = GUI.TextField(new Rect(x, y, w, 50 * S), newPass ?? "", 30, tf); y += 60 * S;
+            Shadow(new Rect(x, y, w * 0.5f, 52 * S), "Kişi sayısı: " + newMax, St(sLeft, 20, (int)TextAnchor.MiddleLeft), Color.white);
+            if (Btn(new Rect(x + w - 136 * S, y, 64 * S, 52 * S), "−", sBtn)) newMax = Mathf.Max(2, newMax - 1);
+            if (Btn(new Rect(x + w - 66 * S, y, 64 * S, 52 * S), "+", sBtn)) newMax = Mathf.Min(8, newMax + 1);
+            y += 62 * S;
+            Shadow(new Rect(x, y, w, 22 * S), "Mod", lab, new Color(1, 1, 1, 0.7f)); y += 24 * S;
+            for (int i = 0; i < Online.Modes.Length; i++)
+            {
+                Rect r = new Rect(x, y, w, 50 * S);
+                Box(r, newMode == i ? new Color(0.85f, 0.25f, 0.45f, 0.6f) : new Color(1, 1, 1, 0.07f));
+                Shadow(new Rect(r.x + 12 * S, r.y, r.width, r.height), Online.Modes[i], St(sLeft, 19, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
+                if (GUI.Button(r, "", GUIStyle.none)) newMode = i;
+                y += 56 * S;
+            }
+            Shadow(new Rect(x, y, w, 44 * S), "Yarış, drift ve polis-hırsız modları sonraki güncellemede.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.55f)); y += 46 * S;
+            if (Btn(new Rect(x, y, w, 60 * S), "ODAYI KUR", sBtn)) { o.Create(newName, newPass, newMax, newMode); phonePage = 6; }
+            y += 66 * S;
+            if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, y, w, 50 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
+        }
+
+        void OnlineOverlay(Game g)
+        {
+            Online o = Online.I;
+            if (o == null || !Online.InRoom) return;
+            // ust orta: oda bilgisi
+            string line = "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
+            Shadow(new Rect(W * 0.5f - 300 * S, 6 * S, 600 * S, 28 * S), line, St(sCenter, 17), new Color(1f, 0.6f, 0.75f));
+            // sohbet (haritanin altinda)
+            float cy = miniRect.yMax + 50 * S;
+            foreach (System.Collections.Generic.KeyValuePair<float, string> c in o.chat)
+            {
+                float al = Mathf.Clamp01((12f - (Time.unscaledTime - c.Key)) * 0.8f);
+                Shadow(new Rect(miniRect.x, cy, 520 * S, 26 * S), c.Value, St(sLeft, 17, -1, (int)FontStyle.Bold, 0), new Color(1, 1, 1, al));
+                cy += 26 * S;
+            }
+            // isim etiketleri
+            Camera cam = g.cam;
+            if (cam == null) return;
+            foreach (RemotePlayer r in o.remotes.Values)
+            {
+                if (!r.placed) continue;
+                Vector3 wp = o.TagPos(r);
+                Vector3 sp = cam.WorldToScreenPoint(wp);
+                float d = Vector3.Distance(cam.transform.position, wp);
+                if (sp.z <= 0f || d > 220f) continue;
+                float sz = Mathf.Lerp(20f, 14f, d / 220f);
+                string nm = (r.founder ? "★ " : "") + r.name;
+                Shadow(new Rect(sp.x - 200 * S, H - sp.y - 16 * S, 400 * S, 30 * S), nm, St(sCenter, sz), r.founder ? new Color(1f, 0.8f, 0.2f) : new Color(1f, 0.95f, 0.95f));
+            }
+        }
+
+        void FounderPage(float x, float y, float w, Rect a)
+        {
+            Account ac = Account.I;
+            if (ac == null || !ac.IsFounder) return;
+            string[] labels = { "+$100.000 PARA", "+$1.000.000 PARA", "TÜM GÖREVLERİ BİTİR", "ARANMAYI SİL", "TÜM ARABALAR BENİM", "CAN + ZIRH + SİLAH" };
+            float bh = Mathf.Min(62 * S, (a.yMax - y - 150 * S) / labels.Length - 8 * S);
+            for (int i = 0; i < labels.Length; i++)
+            {
+                if (Btn(new Rect(x, y, w, bh), labels[i], St(sBtn, 20))) Msg(ac.FounderAction(i));
+                y += bh + 8 * S;
+            }
         }
 
         void TaxiFade(Game g)

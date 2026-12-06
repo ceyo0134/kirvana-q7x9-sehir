@@ -862,9 +862,9 @@ PlayerSettings:
     m_VersionCode: 1
     m_VersionName: 
   apiCompatibilityLevel: 3
-  cloudProjectId: 
+  cloudProjectId: a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a
   framebufferDepthMemorylessMode: 0
-  projectName: 
+  projectName: Ceyo City
   organizationId: 
   cloudEnabled: 0
   enableNativePlatformBackendsForNewInputSystem: 0

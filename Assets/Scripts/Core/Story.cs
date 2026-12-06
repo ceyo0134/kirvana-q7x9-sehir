@@ -124,7 +124,7 @@ namespace Kirvana
             foreach (Collider c2 in Physics.OverlapSphere(p, 7f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
                 string nm = c2.gameObject.name;
-                if (nm.StartsWith("p_tree") || nm.StartsWith("p_bench") || nm.StartsWith("p_trash") || nm.StartsWith("p_firehydrant"))
+                if (nm.StartsWith("p_tree") || nm.StartsWith("p_bench") || nm.StartsWith("p_trash") || nm.StartsWith("p_firehydrant") || nm.StartsWith("r_tree") || nm.StartsWith("r_bench") || nm.StartsWith("r_trash") || nm.StartsWith("r_hydrant"))
                     c2.gameObject.SetActive(false);
             }
             Npc n = new Npc { name = name, color = ColorOf(name), root = go.transform, home = p, homeRot = go.transform.rotation };
@@ -208,7 +208,7 @@ namespace Kirvana
             Game g = Game.I;
             if (g == null) return;
             UpdateNpcs();
-            giverVisible = !active && progress < Count && Time.time > cooldown;
+            giverVisible = !active && progress < Count && Time.time > cooldown && !Online.InRoom;
             if (giverVisible)
             {
                 giverPos = GiverPos(progress);
@@ -472,6 +472,18 @@ namespace Kirvana
             PlayerPrefs.Save();
             End(false);
             Invoke("NextCall", 5f);
+        }
+
+        /// <summary>Kurucu paneli: tum hikaye gorevlerini bitmis say.</summary>
+        public void FinishAll()
+        {
+            StopAllCoroutines();
+            CancelInvoke();
+            if (active) End(false);
+            progress = Count;
+            PlayerPrefs.SetInt("hikaye", progress);
+            PlayerPrefs.Save();
+            Game.I.Big("TÜM GÖREVLER TAMAM", new Color(1f, 0.85f, 0.25f), 3f);
         }
 
         public void Fail(string why)

@@ -14,6 +14,7 @@ namespace Kirvana
     public class TourBot : MonoBehaviour
     {
         public static bool Active;
+        bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         string dir;
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
@@ -21,16 +22,18 @@ namespace Kirvana
         public static bool TryStart(GameObject host)
         {
             string[] a = System.Environment.GetCommandLineArgs();
-            bool on = false;
+            bool on = false, two = false;
             string d = null;
             for (int i = 0; i < a.Length; i++)
             {
                 if (a[i] == "-tour") on = true;
+                if (a[i] == "-tour2") { on = true; two = true; }
                 if (a[i] == "-shotdir" && i + 1 < a.Length) d = a[i + 1];
             }
             if (!on) return false;
             Active = true;
             TourBot t = host.AddComponent<TourBot>();
+            t.second = two;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -38,14 +41,86 @@ namespace Kirvana
 
         void Start()
         {
+            if (second) { StartCoroutine(Second()); return; }
             PlayerPrefs.DeleteAll();
             StartCoroutine(Run());
+        }
+
+        /// <summary>Ikinci oyuncu: birinci kopyanin kurdugu odaya kodla girer, modifiyeli arabayla yanina gelir, selam yazar.</summary>
+        IEnumerator Second()
+        {
+            Game g = Game.I;
+            while (!g.Loaded) yield return null;
+            L("ikinci oyuncu basladi");
+            if (Story.I != null) Story.I.FinishAll();
+            string cf = Path.Combine(dir, "oda_kodu.txt");
+            float t = 0f;
+            while (!File.Exists(cf) && t < 840f) { t += Time.unscaledDeltaTime; yield return null; }
+            if (!File.Exists(cf)) { L("oda kodu gelmedi"); Application.Quit(); yield break; }
+            yield return W(0.5f);
+            string code = File.ReadAllText(cf).Trim();
+            L("oda kodu: " + code);
+            Account ac = Account.I;
+            t = 0f;
+            while (!ac.ready && t < 20f) { t += Time.unscaledDeltaTime; yield return null; }
+            ac.SignIn("ceyo.test2", "Test1234.");
+            t = 0f; yield return null;
+            while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+            if (!ac.signedIn)
+            {
+                ac.SignUp("ceyo.test2", "Test1234.");
+                t = 0f; yield return null;
+                while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+            }
+            L("ikinci hesap: " + ac.signedIn + " " + ac.username + " / " + ac.status);
+            Online o = Online.I;
+            o.Join(null, code, "");
+            t = 0f; yield return null;
+            while (t < 40f && (!Online.InRoom || !AnyPlaced(o))) { t += Time.unscaledDeltaTime; yield return null; }
+            L("ikinci online: odada=" + Online.InRoom + " uzak=" + o.remotes.Count + " / " + o.status);
+            if (Online.InRoom && AnyPlaced(o))
+            {
+                RemotePlayer h = null;
+                foreach (RemotePlayer r in o.remotes.Values) { h = r; break; }
+                Vector3 hp = h.pos;
+                Vector3 f = Util.Flat(h.rot * Vector3.forward);
+                if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+                f.Normalize();
+                Vector3 right = Vector3.Cross(Vector3.up, f);
+                Vector3 sp = hp + f * 9f + Vector3.up * 1.2f;
+                Vector3[] tries = { hp + f * 9f, hp - f * 9f, hp + right * 5f, hp - right * 5f, hp + f * 15f };
+                foreach (Vector3 c in tries) if (Util.Free(c, 2.6f)) { sp = c + Vector3.up * 1.2f; break; }
+                PlayerPrefs.SetString("mod_taurino_furia", JsonUtility.ToJson(new ModData { paint = 7, finish = 3, spoiler = 4, spoilerMat = 1, neon = 7, rim = 5, plate = "IKINCI", number = 22 }));
+                Vehicle v = CarLib.Spawn(CarLib.Find("taurino_furia"), sp, Mathf.Atan2(-f.x, -f.z) * Mathf.Rad2Deg);
+                Population.I.Release(v);
+                CarMods.ApplySaved(v);
+                g.EnterCar(v);
+                yield return W(2f);
+                o.Say("Selam! Ben ikinci oyuncu.");
+                Transform vt = v.transform;
+                Cam(vt.position - vt.forward * 6f + Vector3.up * 2.5f, hp + Vector3.up * 1f);
+                yield return W(1.5f);
+                yield return Shot("43_ikinci_oyuncu_gorus");
+                g.rig.manual = false;
+                yield return W(25f);
+                yield return Shot("43_ikinci_oyuncu_son");
+                o.Leave();
+                yield return W(3f);
+            }
+            L("ikinci oyuncu bitti");
+            Application.Quit();
+        }
+
+        static bool AnyPlaced(Online o)
+        {
+            foreach (RemotePlayer r in o.remotes.Values) if (r.lastT > 0f) return true;
+            return false;
         }
 
         void L(string s)
         {
             log.AppendLine("[" + Time.realtimeSinceStartup.ToString("0.0") + "] " + s);
-            File.WriteAllText(Path.Combine(dir, "tour.txt"), log.ToString());
+            File.WriteAllText(Path.Combine(dir, second ? "tour2.txt" : "tour.txt"), log.ToString());
         }
 
         IEnumerator Shot(string name)
@@ -598,9 +673,110 @@ namespace Kirvana
             braking = false;
         }
 
+        /// <summary>Hesap: gercek Unity sunucusuna test hesabiyla giris/kayit, bulut kaydi, telefon sayfalari.</summary>
+        IEnumerator HesapTest()
+        {
+            Game g = Game.I;
+            Account ac = Account.I;
+            if (ac == null) { L("hesap: Account yok"); yield break; }
+            float t = 0f;
+            while (!ac.ready && t < 20f) { t += Time.unscaledDeltaTime; yield return null; }
+            L("hesap: hazir=" + ac.ready + " durum=" + ac.status);
+            Hud.phonePage = 4; g.SetState(GameState.Phone);
+            yield return W(0.5f);
+            yield return Shot("40_hesap_giris");
+            const string tu = "ceyo.test", tp = "Test1234.";
+            ac.SignIn(tu, tp);
+            t = 0f; yield return null;
+            while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+            L("hesap giris denemesi: " + ac.signedIn + " / " + ac.status);
+            if (!ac.signedIn)
+            {
+                ac.SignUp(tu, tp);
+                t = 0f; yield return null;
+                while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+                L("hesap kayit denemesi: " + ac.signedIn + " / " + ac.status);
+            }
+            L("hesap: giris=" + ac.signedIn + " ad=" + ac.username + " id=" + ac.playerId + " kurucu=" + ac.IsFounder);
+            yield return W(0.5f);
+            yield return Shot("40_hesap_acik");
+            if (ac.signedIn)
+            {
+                System.Threading.Tasks.Task tk = ac.CloudSave(true);
+                t = 0f;
+                while (!tk.IsCompleted && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+                L("bulut kayit: tamam=" + tk.IsCompleted + " hata=" + (tk.Exception != null ? tk.Exception.Message : "-") + " ts=" + PlayerPrefs.GetInt("kayit_ts", 0));
+            }
+            Account.testFounder = true;
+            Hud.phonePage = 0;
+            yield return W(0.4f);
+            yield return Shot("41_telefon_uygulamalar");
+            Hud.phonePage = 5;
+            yield return W(0.4f);
+            yield return Shot("41_kurucu_panel");
+            Account.testFounder = false;
+            g.SetState(GameState.Playing);
+            yield return OnlineTest();
+            ac.SignOut();
+        }
+
+        /// <summary>Online: oda kur, kodu ikinci kopyaya ver, ikinci oyuncuyu (arabasi + modifiyesi + isim etiketi) gor.</summary>
+        IEnumerator OnlineTest()
+        {
+            Game g = Game.I;
+            Online o = Online.I;
+            if (o == null || Account.I == null || !Account.I.signedIn) { L("online: giris yok, atlandi"); yield break; }
+            if (Story.I != null && Story.I.active) Story.I.Fail("test");
+            if (Missions.I != null && Missions.I.Busy) Missions.I.OnPlayerDown();
+            yield return W(0.5f);
+            o.Create("Test Odası", "", 4, 0);
+            float t = 0f; yield return null;
+            while (o.state == 1 && t < 40f) { t += Time.unscaledDeltaTime; yield return null; }
+            L("online: durum=" + o.state + " kod=" + o.roomCode + " / " + o.status);
+            if (!Online.InRoom) yield break;
+            File.WriteAllText(Path.Combine(dir, "oda_kodu.txt"), o.roomCode);
+            Hud.phonePage = 6; g.SetState(GameState.Phone);
+            yield return W(0.6f);
+            yield return Shot("42_online_oda_telefon");
+            g.SetState(GameState.Playing);
+            t = 0f;
+            while (t < 420f)
+            {
+                bool ok = false;
+                foreach (RemotePlayer r in o.remotes.Values) if (r.lastT > 0f && r.inCar && r.car != null) ok = true;
+                if (ok) break;
+                t += Time.unscaledDeltaTime; yield return null;
+            }
+            foreach (RemotePlayer r in o.remotes.Values)
+                L("online uzak oyuncu: id=" + r.id + " ad=" + r.name + " arabada=" + r.inCar + " model=" + r.model + " mod=" + (r.mods ?? "").Length + " son=" + (Time.unscaledTime - r.lastT).ToString("0.0") + "s");
+            yield return W(2.5f);
+            foreach (RemotePlayer r in o.remotes.Values)
+            {
+                Vector3 rp = o.TagPos(r);
+                Vector3 me = g.PlayerPos;
+                Vector3 dir2 = Util.Flat(rp - me);
+                if (dir2.sqrMagnitude < 1f) dir2 = Vector3.forward;
+                Cam(rp - dir2.normalized * 7f + Vector3.up * 2.5f, rp - Vector3.up * 0.8f);
+                yield return W(1f);
+                yield return Shot("42_online_ikinci_oyuncu");
+                g.rig.manual = false;
+                break;
+            }
+            yield return W(1f);
+            yield return Shot("42_online_sohbet");
+            Hud.phonePage = 6; g.SetState(GameState.Phone);
+            yield return W(0.5f);
+            yield return Shot("42_online_oyuncular");
+            g.SetState(GameState.Playing);
+            o.Leave();
+            yield return W(2f);
+            L("online: cikis / " + o.status);
+        }
+
         IEnumerator YeniOzellikler()
         {
             Game g = Game.I;
+            yield return HesapTest();
             yield return Modifiye();
             g.ApplyQuality(2);
             // drift: arabaya bin, gaz + el freni + direksiyon

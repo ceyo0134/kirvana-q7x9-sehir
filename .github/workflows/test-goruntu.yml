@@ -102,14 +102,20 @@ jobs:
           chmod +x "$EXE"
           mkdir -p shots
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" -tour -shotdir "$PWD/shots" -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
+          # ikinci oyuncu (online testi): birinci kopyanin kurdugu odaya kodla girer
+          ( sleep 8; timeout 1000 xvfb-run -a -s "-screen 0 960x540x24" "$EXE" -tour2 -profil ikinci -shotdir "$PWD/shots" -screen-width 960 -screen-height 540 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player2.log" > /dev/null 2>&1 || true ) &
+          timeout 1000 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" -tour -shotdir "$PWD/shots" -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
+          sleep 5
+          pkill -f -- "-tour2" || true
+          wait || true
           ls -la shots
 
       - name: Görüntüleri shots dalına gönder
         run: |
           cd shots
           tail -c 400000 player.log > player_tail.log 2>/dev/null || true
-          rm -f player.log
+          tail -c 200000 player2.log > player2_tail.log 2>/dev/null || true
+          rm -f player.log player2.log
           git init -q
           git checkout -q -b shots
           git add -A
