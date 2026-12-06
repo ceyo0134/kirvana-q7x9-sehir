@@ -463,12 +463,18 @@ public static class KirvanaBuild
     }
 
     static Material lodMat;
+    // Unity 2019 palet dokularini dogrusal okuyordu (renkler bu goruntuye gore ayarli); Unity 6'da ayni gorunum icin dogrusal
+#if UNITY_2022_1_OR_NEWER
+    const bool PalLinear = true;
+#else
+    const bool PalLinear = false;
+#endif
 
     /// <summary>Renk + (metal, puruzsuzluk) paleti dokulu tek malzeme.</summary>
     static Material PaletteMat(string name, List<int> ids, Material[] mats, bool transparent, int mode)
     {
         int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(ids.Count)));
-        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, false);
+        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, PalLinear);
         Texture2D mg = new Texture2D(side, side, TextureFormat.RGBA32, false, true);
         alb.filterMode = FilterMode.Point; mg.filterMode = FilterMode.Point;
         alb.wrapMode = TextureWrapMode.Clamp; mg.wrapMode = TextureWrapMode.Clamp;
@@ -616,7 +622,7 @@ public static class KirvanaBuild
         int n = mats.Length;
         // palet: malzeme basina bir renk (dokuluysa ortalama renk)
         int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(n)));
-        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, false);
+        Texture2D alb = new Texture2D(side, side, TextureFormat.RGBA32, false, PalLinear);
         Texture2D mg = new Texture2D(side, side, TextureFormat.RGBA32, false, true);
         alb.filterMode = FilterMode.Point; mg.filterMode = FilterMode.Point;
         alb.wrapMode = TextureWrapMode.Clamp; mg.wrapMode = TextureWrapMode.Clamp;
@@ -967,7 +973,7 @@ public static class KirvanaBuild
         GameObject m = ImportPeople("Assets/People/erkek.fbx");
         GameObject w = ImportPeople("Assets/People/kadin.fbx");
         palColors.Clear();
-        palTex = new Texture2D(16, 16, TextureFormat.RGBA32, false, false);
+        palTex = new Texture2D(16, 16, TextureFormat.RGBA32, false, PalLinear);
         palTex.filterMode = FilterMode.Point;
         palTex.wrapMode = TextureWrapMode.Clamp;
         string ptp = GenMat + "/insan_palet.asset";
