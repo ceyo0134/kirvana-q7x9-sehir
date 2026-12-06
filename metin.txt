@@ -35,36 +35,16 @@ About
 Identity Providers
 Documentation
 Add Identity Provider
-You have no identity providers
+ID Providers
 
-Add identity providers to provide your players with more options to authenticate and secure their account
+Add identity providers to provide your players with more options to authenticate and secure their account.
 
-Unity Player Accounts
+Name
+ID
+Status
 
 Username & Password
 
-Sign in with Apple
+Enabled
 
-Apple Game Center
-
-Google
-
-Google Play Games
-
-Facebook
-
-Steam
-
-Oculus
-
-OpenID Connect
-
-Code Linking
-
-Custom ID
-
-Add
-Username & Password
-You are allowing players to authenticate using their username and password
-Cancel
-Add provider
+Provider added

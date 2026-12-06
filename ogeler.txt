@@ -36,8 +36,6 @@ a |  | About |  |  |  |  | 336 | 861
 h1 |  | Identity Providers |  |  |  |  | 574 | 135
 a |  | Documentation |  |  |  |  | 1074 | 135
 button | button | Add Identity Provider | select id provider |  |  |  | 1248 | 135
-h2 |  | You have no identity providers |  |  |  |  | 911 | 244
-h3 |  | Add Username & Password |  |  |  |  | 663 | 395
-button | button |  | close |  |  |  | 946 | 393
-button | button | Cancel |  |  |  |  | 809 | 509
-button | submit | Add provider |  |  |  |  | 904 | 509
+h2 |  | ID Providers |  |  |  |  | 908 | 212
+button | button |  |  |  |  |  | 1299 | 356
+button | button |  | Dismiss |  |  |  | 1313 | 900
