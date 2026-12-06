@@ -1,10 +1,33 @@
-a |  |  |  |  |  |  | 578 | 320
-h1 |  | Check your email |  |  |  |  | 683 | 398
-a | link | resend |  |  |  |  | 540 | 544
-a |  | go back to sign in |  |  |  |  | 637 | 544
-a |  | Legal |  |  |  |  | 274 | 852
-a |  | Privacy Policy |  |  |  |  | 346 | 852
-a |  | Cookies |  |  |  |  | 425 | 852
-a | button | Cookie Settings |  |  |  |  | 508 | 852
-a |  | Do Not Sell or Share My Personal Information |  |  |  |  | 692 | 852
-button | button | English | languageSwitcher.button.label | language-button |  |  | 1037 | 852
+a |  | Unity |  |  |  |  | 59 | 24
+input | text |  |  | _r_5_ |  | Search... | 668 | 24
+a | link |  | Help and support |  |  |  | 1066 | 24
+button | button |  | Quick access |  |  |  | 1102 | 24
+button | button | 0 | Notifications |  |  |  | 1138 | 24
+button | button | unity_B1B31CAFDB6C378ECEDE EC | Open user menu |  |  |  | 1257 | 24
+a | link | Home | Home |  |  |  | 112 | 71
+a | link | Development | Development |  |  |  | 112 | 115
+a | link | User Acquisition | User Acquisition |  |  |  | 112 | 160
+a | link | Monetization | Monetization |  |  |  | 112 | 205
+button | button | Share feedback |  |  |  |  | 71 | 881
+button | button |  | collapse |  |  |  | 202 | 880
+h1 |  | Home |  |  |  |  | 282 | 87
+a |  | Manage organization |  |  |  |  | 1234 | 87
+a | tab | Dashboard |  |  |  |  | 311 | 141
+a | tab | Projects |  |  |  |  | 451 | 141
+a | tab | Apps |  |  |  |  | 573 | 141
+h3 |  | Development |  |  |  |  | 351 | 221
+h3 |  | PROJECTS Projects in unity_B1B31CAFDB6C378ECEDE |  |  |  |  | 649 | 286
+button | button | New |  |  |  |  | 1067 | 286
+div | combobox | Last created |  | sort-projects-select |  |  | 1166 | 286
+input | text | createdAt |  |  |  |  | 1166 | 290
+a |  | View all |  |  |  |  | 1267 | 286
+a | link | Ceyo City Created 25 minutes ago |  |  |  |  | 780 | 346
+button | button |  | Add to favorites |  |  |  | 287 | 346
+h3 |  | User Acquisition |  |  |  |  | 363 | 586
+a |  | User Acquisition |  |  |  |  | 1249 | 586
+h3 |  | Spend |  |  |  |  | 522 | 645
+h3 |  | Installs |  |  |  |  | 1069 | 645
+h3 |  | Monetization |  |  |  |  | 351 | 955
+a |  | Monetization |  |  |  |  | 1260 | 955
+h3 |  | Revenue |  |  |  |  | 522 | 1014
+h3 |  | Impressions |  |  |  |  | 1069 | 1014

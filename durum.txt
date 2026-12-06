@@ -1,6 +1,12 @@
-komut 7
-url https://login.unity.com/en/reset-password-request
-baslik Unity ID Account Login
+komut 8
+url https://cloud.unity.com/organizations/18968522848575/dashboard
+baslik Ceyo City | Dashboard | Unity Dashboard
 
-> click "button:text-is(\"Confirm\")"
-> wait 6000
+> goto "https://cloud.unity.com/"
+> wait 5000
+> fill_secret ***
+> click "button[type=submit]:text-is(\"Continue\")"
+> wait 5000
+> fill ["input[type=password]", "1210_Enver"]
+> click "button[type=submit]:text-is(\"Sign in\")"
+> wait 10000
