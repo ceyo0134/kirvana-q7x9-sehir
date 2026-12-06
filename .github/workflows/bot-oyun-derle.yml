@@ -1,0 +1,102 @@
+name: Bot Oyun Derle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-oyun-derle
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Disk alanı aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - uses: actions/checkout@v4
+
+      - name: Unity 6 surumunu sec
+        id: ver
+        run: |
+          V=$(curl -s "https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=ubuntu-6000.0" | jq -r '.results[].name' | grep -E '^ubuntu-6000\.0\.[0-9]+f[0-9]+-android-3$' | sed -E 's/^ubuntu-(.*)-android-3$/\1/' | sort -V | tail -1)
+          [ -n "$V" ] || V=6000.0.32f1
+          echo "Secilen Unity: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\n' "$V" > ProjectSettings/ProjectVersion.txt
+
+
+      - name: Hazır lisans var mı?
+        run: |
+          if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then echo "HAVE_ULF=1" >> "$GITHUB_ENV"; fi
+
+      - name: Unity Hub kur
+        if: env.HAVE_ULF != '1'
+        run: |
+          wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor | sudo tee /usr/share/keyrings/Unity_Technologies_ApS.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" | sudo tee /etc/apt/sources.list.d/unityhub.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unityhub
+
+      - name: Unity lisansını al (ULF)
+        if: env.HAVE_ULF != '1'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then echo "UNITY_EMAIL / UNITY_PASSWORD secret'ları eksik"; exit 1; fi
+          L=$(dpkg -L unityhub | grep -E '/Unity\.Licensing\.Client$' | head -1)
+          echo "Licensing Client: $L"
+          set +e
+          "$L" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            echo "activate-ulf başarısız ($rc), --activate-all --include-personal deneniyor"
+            "$L" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          fi
+          set -e
+          ULF=$(find "$HOME/.local/share/unity3d" /usr/share/unity3d -name 'Unity_lic.ulf' 2>/dev/null | head -1)
+          echo "ULF: ${ULF:-YOK}"
+          tail -40 "$HOME/.config/unity3d/Unity/Unity.Licensing.Client.log" 2>/dev/null || true
+          [ -n "$ULF" ] || { echo "Lisans dosyası oluşmadı"; exit 1; }
+          { echo 'UNITY_LICENSE<<ULF_EOF'; cat "$ULF"; echo; echo 'ULF_EOF'; } >> "$GITHUB_ENV"
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library6-Linux-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library6-Linux-
+
+      - name: Unity ile Linux test sürümü derle
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ env.UNITY_LICENSE || secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ steps.ver.outputs.v }}
+          targetPlatform: StandaloneLinux64
+          buildName: CeyoCity
+          buildMethod: KirvanaBuild.Linux
+          versioning: None
+
+      - name: Linux surumunu bot-oyun surumune yukle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo chown -R "$USER" build
+          tar -C build/StandaloneLinux64 -czf CeyoCityLinux.tar.gz .
+          ls -lh CeyoCityLinux.tar.gz
+          gh release view bot-oyun -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create bot-oyun -R "$GITHUB_REPOSITORY" --title "Bot oyun (Linux)" --notes "Test sunucusu botu icin Linux surumu" --prerelease
+          gh release upload bot-oyun CeyoCityLinux.tar.gz -R "$GITHUB_REPOSITORY" --clobber

@@ -21,6 +21,9 @@ namespace Kirvana
         bool mouseLook;
         Vector3 bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu, bPhone;
         Rect miniRect;
+        Rect chatBtnRect, chatBarRect;
+        bool chatOpen;
+        string chatText = "";
         Texture2D tCircle, tRing, tStar, tArrow, tWhite, tDisc;
         GUIStyle sLabel, sBig, sSmall, sBtn, sMoney, sCenter, sLeft;
         Vector2 scroll;
@@ -139,6 +142,7 @@ namespace Kirvana
         bool OnButton(Vector2 p, bool car)
         {
             if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p)) return true;
+            if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
         }
@@ -1542,7 +1546,7 @@ namespace Kirvana
                 Shadow(new Rect(x, y, w, 40 * S), "Oda kodu: " + o.roomCode, St(sLeft, 26), new Color(1f, 0.85f, 0.3f)); y += 40 * S;
                 Shadow(new Rect(x, y, w, 24 * S), o.mode + "   •   " + (o.IsHost ? "Oda sahibi sensin" : "Katılımcı"), info, new Color(1, 1, 1, 0.75f)); y += 26 * S;
                 Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 30 * S;
-                float listH = Mathf.Max(80 * S, bottom - y - 150 * S);
+                float listH = Mathf.Max(80 * S, bottom - y - 204 * S);
                 Rect view = new Rect(x, y, w, listH);
                 float rowH = 52 * S;
                 Rect content = new Rect(0, 0, w - 26 * S, (o.remotes.Count + 1) * rowH);
@@ -1563,6 +1567,9 @@ namespace Kirvana
                 }
                 GUI.EndScrollView();
                 y += listH + 6 * S;
+                chatText = GUI.TextField(new Rect(x, y, w - 150 * S, 48 * S), chatText ?? "", 120, tf);
+                if (Btn(new Rect(x + w - 144 * S, y, 144 * S, 48 * S), "GÖNDER", St(sBtn, 17))) SendChat(o);
+                y += 54 * S;
                 float qw = (w - 10 * S) / 3f;
                 for (int i = 0; i < QuickChat.Length; i++)
                     if (Btn(new Rect(x + (i % 3) * (qw + 5 * S), y + (i / 3) * 50 * S, qw, 44 * S), QuickChat[i], St(sBtn, 15))) o.Say(QuickChat[i]);
@@ -1606,6 +1613,14 @@ namespace Kirvana
             if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, bottom - 34 * S, w, 34 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
         }
 
+        void SendChat(Online o)
+        {
+            string t = (chatText ?? "").Trim();
+            if (t.Length == 0) return;
+            o.Say(t);
+            chatText = "";
+        }
+
         void CreateRoomPage(float x, float y, float w, Rect a)
         {
             Online o = Online.I;
@@ -1614,7 +1629,7 @@ namespace Kirvana
             GUIStyle lab = St(sLeft, 16);
             Shadow(new Rect(x, y, w, 22 * S), "Oda adı", lab, new Color(1, 1, 1, 0.7f)); y += 22 * S;
             newName = GUI.TextField(new Rect(x, y, w, 50 * S), newName ?? "", 30, tf); y += 58 * S;
-            Shadow(new Rect(x, y, w, 22 * S), "Şifre (isteğe bağlı, en az 8 karakter)", lab, new Color(1, 1, 1, 0.7f)); y += 22 * S;
+            Shadow(new Rect(x, y, w, 22 * S), "Şifre (isteğe bağlı, en az 4 karakter)", lab, new Color(1, 1, 1, 0.7f)); y += 22 * S;
             newPass = GUI.TextField(new Rect(x, y, w, 50 * S), newPass ?? "", 30, tf); y += 60 * S;
             Shadow(new Rect(x, y, w * 0.5f, 52 * S), "Kişi sayısı: " + newMax, St(sLeft, 20, (int)TextAnchor.MiddleLeft), Color.white);
             if (Btn(new Rect(x + w - 136 * S, y, 64 * S, 52 * S), "−", sBtn)) newMax = Mathf.Max(2, newMax - 1);
@@ -1642,12 +1657,31 @@ namespace Kirvana
             // ust orta: oda bilgisi
             string line = "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
             Shadow(new Rect(W * 0.5f - 300 * S, 6 * S, 600 * S, 28 * S), line, St(sCenter, 17), new Color(1f, 0.6f, 0.75f));
-            // sohbet (haritanin altinda)
-            float cy = miniRect.yMax + 50 * S;
-            foreach (System.Collections.Generic.KeyValuePair<float, string> c in o.chat)
+            // yazili sohbet: SOHBET dugmesi + ust tarafta yazma cubugu (klavye alttan acilir)
+            chatBtnRect = new Rect(miniRect.x, miniRect.yMax + 8 * S, 150 * S, 40 * S);
+            chatBarRect = new Rect(W * 0.5f - 380 * S, 40 * S, 760 * S, 54 * S);
+            if (!chatOpen) { if (Btn(chatBtnRect, "SOHBET", St(sBtn, 16))) { chatOpen = true; chatText = ""; } }
+            else
             {
-                float al = Mathf.Clamp01((12f - (Time.unscaledTime - c.Key)) * 0.8f);
-                Shadow(new Rect(miniRect.x, cy, 520 * S, 26 * S), c.Value, St(sLeft, 17, -1, (int)FontStyle.Bold, 0), new Color(1, 1, 1, al));
+                Box(chatBarRect, new Color(0, 0, 0, 0.55f));
+                GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(22 * S), alignment = TextAnchor.MiddleLeft };
+                bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
+                GUI.SetNextControlName("sohbet");
+                chatText = GUI.TextField(new Rect(chatBarRect.x + 6 * S, chatBarRect.y + 5 * S, chatBarRect.width - 250 * S, 44 * S), chatText ?? "", 120, tf);
+                if (Btn(new Rect(chatBarRect.xMax - 238 * S, chatBarRect.y + 5 * S, 150 * S, 44 * S), "GÖNDER", St(sBtn, 17)) || enter) SendChat(o);
+                if (Btn(new Rect(chatBarRect.xMax - 82 * S, chatBarRect.y + 5 * S, 76 * S, 44 * S), "X", St(sBtn, 18))) { chatOpen = false; GUI.FocusControl(null); }
+            }
+            // sohbet gecmisi (haritanin altinda); yazarken son 12 mesaj hep gorunur
+            int shown = chatOpen ? 12 : 6;
+            int c0 = Mathf.Max(0, o.chat.Count - shown);
+            float cy = chatBtnRect.yMax + 8 * S;
+            if (chatOpen && o.chat.Count > 0) Box(new Rect(miniRect.x - 6 * S, cy - 4 * S, 640 * S, (o.chat.Count - c0) * 26 * S + 8 * S), new Color(0, 0, 0, 0.35f));
+            for (int i = c0; i < o.chat.Count; i++)
+            {
+                System.Collections.Generic.KeyValuePair<float, string> c = o.chat[i];
+                float al = chatOpen ? 1f : Mathf.Clamp01((14f - (Time.unscaledTime - c.Key)) * 0.8f);
+                if (al <= 0f) continue;
+                Shadow(new Rect(miniRect.x, cy, 630 * S, 26 * S), c.Value, St(sLeft, 17, -1, (int)FontStyle.Bold, 0), new Color(1, 1, 1, al));
                 cy += 26 * S;
             }
             // isim etiketleri
@@ -1775,7 +1809,7 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.3", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.4", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()

@@ -123,7 +123,7 @@ namespace Kirvana
         {
             string bad = CanStart();
             if (bad != null) { status = bad; return; }
-            if (!string.IsNullOrEmpty(pass) && pass.Length < 8) { status = "Oda şifresi en az 8 karakter olmalı (ya da boş bırak)."; return; }
+            if (!string.IsNullOrEmpty(pass) && pass.Trim().Length < 4) { status = "Oda şifresi en az 4 karakter olmalı (ya da boş bırak)."; return; }
             string q = await OnlineQuota.Check();
             if (q != null) { status = q; return; }
             state = 1; status = "Oda kuruluyor...";
@@ -147,7 +147,7 @@ namespace Kirvana
                         { "mod", new DataObject(DataObject.VisibilityOptions.Public, mode) }
                     }
                 };
-                if (!string.IsNullOrEmpty(pass)) o.Password = pass;
+                if (!string.IsNullOrEmpty(pass)) o.Password = LobbyPass(pass);
                 lobby = await LobbyService.Instance.CreateLobbyAsync(name, max, o);
                 roomName = lobby.Name; roomCode = lobby.LobbyCode; maxPlayers = max;
                 myId = 0; nextId = 1;
@@ -171,13 +171,13 @@ namespace Kirvana
                 if (!string.IsNullOrEmpty(code))
                 {
                     JoinLobbyByCodeOptions o = new JoinLobbyByCodeOptions { Player = MakePlayer() };
-                    if (!string.IsNullOrEmpty(pass)) o.Password = pass;
+                    if (!string.IsNullOrEmpty(pass)) o.Password = LobbyPass(pass);
                     lobby = await LobbyService.Instance.JoinLobbyByCodeAsync(code.Trim().ToUpperInvariant(), o);
                 }
                 else
                 {
                     JoinLobbyByIdOptions o = new JoinLobbyByIdOptions { Player = MakePlayer() };
-                    if (!string.IsNullOrEmpty(pass)) o.Password = pass;
+                    if (!string.IsNullOrEmpty(pass)) o.Password = LobbyPass(pass);
                     lobby = await LobbyService.Instance.JoinLobbyByIdAsync(lobbyId, o);
                 }
                 DataObject rj;
@@ -441,6 +441,7 @@ namespace Kirvana
                         if (!IsHost) return;
                         string nm = RStr(ref rd); bool fo = rd.ReadByte() == 1; string pid = RStr(ref rd);
                         if (banned.Contains(pid)) { Send(con, M_KICK, (ref DataStreamWriter w) => WStr(ref w, "Bu odadan atıldın."), true); return; }
+                        if (!string.IsNullOrEmpty(OnlyName) && nm != OnlyName) { Send(con, M_KICK, (ref DataStreamWriter w) => WStr(ref w, "Bu test sunucusu özel, giremezsin."), true); if (lobby != null && !string.IsNullOrEmpty(pid)) RemoveFromLobby(pid); return; }
                         int id = nextId++;
                         idConn[id] = con;
                         RemotePlayer r = Get(id);
@@ -509,6 +510,7 @@ namespace Kirvana
                         RemotePlayer r;
                         string who = remotes.TryGetValue(id, out r) ? r.name : "?";
                         AddChat(who + ": " + text);
+                        if (OnChatMsg != null) OnChatMsg(who, text);
                         if (IsHost) { int rid = id; Broadcast(M_CHAT, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, text); }, true, id); }
                         break;
                     }
@@ -577,12 +579,22 @@ namespace Kirvana
         }
 
         public static System.Action<string> OnChat;
+        public static System.Action<string, string> OnChatMsg;   // (kim, mesaj) — bot beyni icin
+        public static string OnlyName;                           // doluysa (test sunucusu) sadece bu kullanici girebilir
+
+        // Unity Lobby en az 8 karakter sifre ister; kisa sifreler (ör. 4 haneli) icerde uzatilir
+        static string LobbyPass(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return p;
+            p = p.Trim();
+            return p.Length >= 8 ? p : "ceyo-" + p + "-oda";
+        }
 
         public void AddChat(string s)
         {
             if (OnChat != null) OnChat(s);
             chat.Add(new KeyValuePair<float, string>(Time.unscaledTime, s));
-            while (chat.Count > 6) chat.RemoveAt(0);
+            while (chat.Count > 40) chat.RemoveAt(0);
         }
 
         // ---------------------------------------------------------------- oyuncu islemleri

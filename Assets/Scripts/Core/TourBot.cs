@@ -17,6 +17,9 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
+        bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
+        string botRoom = "Test Sunucusu", botOnly = "";
+        float botTime = 1800f;
         string dir;
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
@@ -42,8 +45,12 @@ namespace Kirvana
                 if (a[i] == "-bot") t.bot = true;
                 if (a[i] == "-kod") t.botCode = a[i + 1];
                 if (a[i] == "-sifre") t.botPass = a[i + 1];
+                if (a[i] == "-oda") t.botRoom = a[i + 1];
+                if (a[i] == "-sadece") t.botOnly = a[i + 1];
+                if (a[i] == "-sure") { float v; if (float.TryParse(a[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) t.botTime = v; }
             }
             if (System.Array.IndexOf(a, "-bot") >= 0) t.bot = true;
+            if (System.Array.IndexOf(a, "-host") >= 0) t.botHost = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -125,7 +132,7 @@ namespace Kirvana
         // ---------------------------------------------------------------- ceyobot: oyuncuyla oynayan uzaktan yonetilen oyuncu
         readonly List<string> chatLog = new List<string>();
         bool follow = true;
-        int cmdSeen;
+        int cmdSeen, brainSeen, chatN;
 
         IEnumerator Bot()
         {
@@ -134,6 +141,14 @@ namespace Kirvana
             L("ceyobot basladi, kod=" + botCode);
             if (Story.I != null) Story.I.FinishAll();
             Online.OnChat += s => { chatLog.Add(System.DateTime.UtcNow.ToString("HH:mm:ss") + " " + s); };
+            // gelen oyuncu mesajlari yapay zeka beynine: sohbet.txt satirlari "n|kim|mesaj"
+            Online.OnChatMsg += (who, text) =>
+            {
+                chatN++;
+                string clean = (text ?? "").Replace('\n', ' ').Replace('\r', ' ').Replace('|', '/');
+                try { File.AppendAllText(Path.Combine(dir, "sohbet.txt"), chatN + "|" + who + "|" + clean + "\n"); } catch { }
+            };
+            if (!string.IsNullOrEmpty(botOnly)) Online.OnlyName = botOnly;
             Account ac = Account.I;
             float t = 0f;
             while (!ac.ready && t < 30f) { t += Time.unscaledDeltaTime; yield return null; }
@@ -148,7 +163,18 @@ namespace Kirvana
             }
             L("hesap: " + ac.signedIn + " " + ac.username + " / " + ac.status);
             Online o = Online.I;
-            for (int attempt = 0; attempt < 6 && !Online.InRoom; attempt++)
+            if (botHost)
+            {
+                for (int attempt = 0; attempt < 5 && !Online.InRoom; attempt++)
+                {
+                    o.Create(botRoom, botPass, 2, 0);
+                    t = 0f; yield return null;
+                    while (t < 40f && !Online.InRoom && o.state != 0) { t += Time.unscaledDeltaTime; yield return null; }
+                    L("oda kurma denemesi " + attempt + ": odada=" + Online.InRoom + " / " + o.status);
+                    if (!Online.InRoom) yield return W(10f);
+                }
+            }
+            for (int attempt = 0; attempt < 6 && !Online.InRoom && !botHost; attempt++)
             {
                 o.Join(null, botCode, botPass);
                 t = 0f; yield return null;
@@ -160,6 +186,7 @@ namespace Kirvana
             }
             WriteBotState("baslangic");
             if (!Online.InRoom) { L("odaya girilemedi"); yield return W(3f); Application.Quit(); yield break; }
+            try { File.WriteAllText(Path.Combine(dir, "hazir.txt"), o.roomName + "|" + o.roomCode); } catch { }
             // modifiyeli araba ile yanina gel
             RemotePlayer h = Host(o);
             Vector3 hp = h != null ? h.pos : g.PlayerPos;
@@ -170,14 +197,28 @@ namespace Kirvana
             g.EnterCar(car);
             TeleportNear(car, h);
             yield return W(1.5f);
-            o.Say("Selam! Ben ceyobot, geldim!");
+            if (!botHost) o.Say("Selam! Ben ceyobot, geldim!");
             float stateT = 0f, shotT = 5f, stuckT = 0f;
-            float end = Time.unscaledTime + 1800f;
+            float end = Time.unscaledTime + botTime;
+            bool met = false, warn5 = false, warn1 = false;
             while (Online.InRoom && Time.unscaledTime < end)
             {
                 float dt = Time.unscaledDeltaTime;
                 h = Host(o);
-                ReadCommands(o, car, h);
+                if (botHost && h != null && !met)
+                {
+                    met = true; follow = true;
+                    yield return W(1f);
+                    TeleportNear(car, h);
+                    int mins = Mathf.CeilToInt((end - Time.unscaledTime) / 60f);
+                    o.Say("Hoş geldin " + h.name + "! Burası test sunucusu. Ben ceyobot, benimle yazışabilirsin. Sunucu " + mins + " dakika sonra kapanacak.");
+                }
+                if (h == null) met = false;
+                float left = end - Time.unscaledTime;
+                if (!warn5 && left < 300f && botTime > 600f) { warn5 = true; o.Say("Test sunucusu 5 dakika sonra kapanıyor."); }
+                if (!warn1 && left < 60f) { warn1 = true; o.Say("Test sunucusu 1 dakika sonra kapanıyor!"); }
+                ReadCommands(o, car, h, "komut.txt", ref cmdSeen);
+                ReadCommands(o, car, h, "beyin.txt", ref brainSeen);
                 if (g.car != car || car == null)
                 {
                     if (car == null || car.exploded) { car = CarLib.Spawn(CarLib.Find("g_entity"), g.PlayerPos + Vector3.up * 2f, 0f); CarMods.ApplySaved(car); }
@@ -202,7 +243,7 @@ namespace Kirvana
                 yield return null;
             }
             WriteBotState("bitti");
-            if (Online.InRoom) { o.Say("Ben kaçtım, görüşürüz!"); yield return W(1.5f); o.Leave(); }
+            if (Online.InRoom) { o.Say(botHost ? "Test sunucusu kapandı. Görüşürüz!" : "Ben kaçtım, görüşürüz!"); yield return W(1.5f); o.Leave(); }
             yield return W(3f);
             L("ceyobot bitti");
             Application.Quit();
@@ -252,9 +293,9 @@ namespace Kirvana
             car.nitroIn = dist > 35f;
         }
 
-        void ReadCommands(Online o, Vehicle car, RemotePlayer h)
+        void ReadCommands(Online o, Vehicle car, RemotePlayer h, string file, ref int seen)
         {
-            string f = Path.Combine(dir, "komut.txt");
+            string f = Path.Combine(dir, file);
             if (!File.Exists(f)) return;
             string[] lines;
             try { lines = File.ReadAllLines(f); } catch { return; }
@@ -263,16 +304,16 @@ namespace Kirvana
                 int bar = ln.IndexOf('|');
                 if (bar <= 0) continue;
                 int n;
-                if (!int.TryParse(ln.Substring(0, bar), out n) || n <= cmdSeen) continue;
-                cmdSeen = n;
+                if (!int.TryParse(ln.Substring(0, bar), out n) || n <= seen) continue;
+                seen = n;
                 string c = ln.Substring(bar + 1);
-                if (c == "/gel") TeleportNear(car, h);
+                if (c == "/gel") { TeleportNear(car, h); follow = true; }
                 else if (c == "/takip") follow = true;
                 else if (c == "/dur") follow = false;
                 else if (c == "/drift") StartCoroutine(Drift(car));
                 else if (c == "/korna") StartCoroutine(Horn(car));
                 else o.Say(c);
-                L("komut " + n + ": " + c);
+                L(file + " " + n + ": " + c);
             }
         }
 
