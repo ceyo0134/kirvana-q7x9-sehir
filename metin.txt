@@ -63,26 +63,8 @@ Code Linking
 
 Custom ID
 
-Unity Player Accounts
-
+Add
 Username & Password
-
-Sign in with Apple
-
-Apple Game Center
-
-Google
-
-Google Play Games
-
-Facebook
-
-Steam
-
-Oculus
-
-OpenID Connect
-
-Code Linking
-
-Custom ID
+You are allowing players to authenticate using their username and password
+Cancel
+Add provider
