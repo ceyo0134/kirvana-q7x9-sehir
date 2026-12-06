@@ -1,1 +1,1 @@
-{"id": 11, "actions": [{"click": "li[role=menuitem]:text-is(\"Username & Password\")"}, {"wait": 3000}]}
+{"id": 12, "actions": [{"click_text": "Add Identity Provider"}, {"wait": 2000}, {"click_role": ["menuitem", "Username & Password"]}, {"wait": 3000}]}
