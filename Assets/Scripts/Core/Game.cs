@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Kirvana
 {
-    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi }
+    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi, Title, Photo }
 
     /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
     public class Game : MonoBehaviour
@@ -45,13 +45,22 @@ namespace Kirvana
         public Vector3 PlayerPos { get { return inCar && car != null ? car.transform.position : player.transform.position; } }
         public Vector3 PlayerVel { get { return inCar && car != null ? car.rb.velocity : (player != null && player.cc != null ? player.cc.velocity : Vector3.zero); } }
 
+        public float loadProgress;
+        public bool Loaded { get { return loaded; } }
+        float titleYaw;
+
         void Awake()
         {
             I = this;
+            Ayarlar.Load();
+            gameObject.AddComponent<Loader>();
         }
 
-        void Start()
+        System.Collections.IEnumerator Start()
         {
+            loadProgress = 0.01f;
+            yield return null;
+            yield return null;
             QualitySettings.vSyncCount = 0;
             QualitySettings.pixelLightCount = 1;
             ApplyFps(PlayerPrefs.GetInt("fps", 90));
@@ -84,7 +93,8 @@ namespace Kirvana
 
             SetupEnvironment();
             city = new GameObject("Sehir").AddComponent<City>();
-            city.Build(20261202);
+            yield return StartCoroutine(city.BuildRoutine(20261202, f => loadProgress = f));
+            yield return null;
 
             GameObject pgo = new GameObject("Oyuncu");
             player = pgo.AddComponent<PlayerOnFoot>();
@@ -99,7 +109,12 @@ namespace Kirvana
             gameObject.AddComponent<Shops>().Init();
             gameObject.AddComponent<Story>().Init();
             gameObject.AddComponent<Hud>();
-            TourBot.TryStart(gameObject);
+            gameObject.AddComponent<Calls>();
+            gameObject.AddComponent<PhotoMode>();
+            Skids.Ensure();
+            loadProgress = 0.86f;
+            yield return null;
+            bool tour = TourBot.TryStart(gameObject);
 
             Vehicle first = CarLib.Spawn(CarLib.Starter, new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 22.5f), 180f);
             first.isParked = true;
@@ -113,13 +128,54 @@ namespace Kirvana
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
             ammo = PlayerPrefs.GetInt("mermi", 0);
             armor = PlayerPrefs.GetFloat("zirh", 0f);
-            loaded = true;
             ApplyQuality(QualityLevel());
             rig.SnapBehind();
+            loadProgress = 0.92f;
+            yield return null;
             Population.I.Warm();
             if (probe != null) probe.RenderProbe();
-            if (Story.I.progress == 0) Message("Ceyo City'ye hoş geldin!\nHaritadaki B işaretine git: eski dostun Baran seni bekliyor.", 7f);
+            loadProgress = 1f;
+            yield return null;
+            loaded = true;
+            if (tour) StartPlay();
+            else
+            {
+                // acilis menusu: sehir arkada canli, kamera yavasca doner
+                state = GameState.Title;
+                rig.manual = true;
+                titleYaw = 200f;
+            }
+        }
+
+        /// <summary>Acilis menusunden oyuna gec.</summary>
+        public void StartPlay()
+        {
+            rig.manual = false;
+            rig.SnapBehind();
+            SetState(GameState.Playing);
+            if (Story.I.progress == 0) Story.I.Intro();
             else Message("Ceyo City'ye tekrar hoş geldin!", 3f);
+        }
+
+        /// <summary>Duraklatma menusunden acilis menusune don.</summary>
+        public void ToTitle()
+        {
+            SaveAll();
+            Hud.menuPage = 0;
+            SetState(GameState.Title);
+            rig.manual = true;
+            titleYaw = cam.transform.eulerAngles.y + 180f;
+        }
+
+        void TitleCam()
+        {
+            titleYaw += Time.unscaledDeltaTime * 4f;
+            Vector3 c = player != null ? player.transform.position : Vector3.zero;
+            Quaternion r = Quaternion.Euler(0f, titleYaw, 0f);
+            Vector3 p = c + r * new Vector3(0f, 0f, -26f) + Vector3.up * 11f;
+            cam.transform.position = p;
+            cam.transform.rotation = Quaternion.LookRotation(c + Vector3.up * 2f - p);
+            cam.fieldOfView = 55f;
         }
 
         void SetupEnvironment()
@@ -240,16 +296,18 @@ namespace Kirvana
             }
             else
             {
+                // ULTRA (hafifletildi): 4 kademeli/4K golge yerine 2 kademe 2K golge, AO kapali,
+                // tam cozunurluk yerine %90 (fark gozle secilmez, GPU yuku ~%20 azalir)
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 100f;
-                QualitySettings.shadowCascades = 4;
-                QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+                QualitySettings.shadowDistance = 90f;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowResolution = ShadowResolution.High;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 26; pop.pedTarget = 36; }
-                cam.farClipPlane = 460f;
-                RenderSettings.fogStartDistance = 170f;
-                RenderSettings.fogEndDistance = 455f;
-                SetRes(1f);
+                if (pop != null) { pop.trafficTarget = 24; pop.pedTarget = 32; }
+                cam.farClipPlane = 450f;
+                RenderSettings.fogStartDistance = 165f;
+                RenderSettings.fogEndDistance = 445f;
+                SetRes(0.9f);
             }
         }
 
@@ -272,7 +330,10 @@ namespace Kirvana
                 cam.layerCullDistances = cull;
                 cam.layerCullSpherical = true;
             }
-            if (ppAO != null) ppAO.enabled.value = q == 3;   // golge/temas karartmasi sadece ULTRA'da
+            if (ppAO != null) ppAO.enabled.value = false;    // AO mobilde cok pahali (Ultra'daki kasmanin ana sebebi)
+            // model kademesi: DUSUK'te arabalar hep sade (LOD1) model, digerlerinde yakinda tam model
+            QualitySettings.maximumLODLevel = q == 0 ? 1 : 0;
+            CarTextureTier(q);
             if (ppBloom != null) ppBloom.fastMode.value = true;
             probeRes = q == 3 ? 256 : (q == 2 ? 128 : 64);
             if (probe != null)
@@ -283,6 +344,25 @@ namespace Kirvana
                 probe.farClipPlane = q == 2 ? 220f : 160f;
                 probePos = new Vector3(0f, -999f, 0f);
             }
+        }
+
+        /// <summary>
+        /// Araba dokusu kademesi (mipmap limit gruplari): ULTRA 4K, YUKSEK 2K, ORTA 1K, DUSUK 512.
+        /// "Arac4K" grubu 4096'lik, "Arac" grubu 2048 ve altindaki araba dokulari. Sehir dokulari etkilenmez.
+        /// </summary>
+        public static void CarTextureTier(int q)
+        {
+#if UNITY_2022_2_OR_NEWER
+            int b4 = 3 - q;                    // 4096 -> 4096/2048/1024/512
+            int b2 = Mathf.Max(0, 2 - q);      // 2048 -> 2048/2048/1024/512
+            QualitySettings.globalTextureMipmapLimit = 0;
+            try
+            {
+                QualitySettings.SetTextureMipmapLimitSettings("Arac4K", new TextureMipmapLimitSettings { limitBias = b4, limitBiasMode = TextureMipmapLimitBiasMode.OffsetGlobalLimit });
+                QualitySettings.SetTextureMipmapLimitSettings("Arac", new TextureMipmapLimitSettings { limitBias = b2, limitBiasMode = TextureMipmapLimitBiasMode.OffsetGlobalLimit });
+            }
+            catch (System.Exception e) { Debug.Log("Doku kademesi ayarlanamadi: " + e.Message); }
+#endif
         }
 
         public void ApplyFps(int fps)
@@ -336,6 +416,8 @@ namespace Kirvana
 
         void LateUpdate()
         {
+            if (!loaded) return;
+            if (state == GameState.Title) TitleCam();
             // yansima: oyuncu 35 m ilerleyince ya da 8 sn'de bir, yuzleri karelere bolerek yenilenir
             if (probe == null || cam == null || state == GameState.Paused) return;
             if (probeId >= 0 && !probe.IsFinishedRendering(probeId)) return;
@@ -359,6 +441,7 @@ namespace Kirvana
 
         void Update()
         {
+            if (!loaded) return;
             float dt = Time.unscaledDeltaTime;
             if (msgT > 0f) msgT -= dt;
             if (bigT > 0f) bigT -= dt;
@@ -371,7 +454,7 @@ namespace Kirvana
             if (state == GameState.Taxi) { TaxiTick(dt); return; }
             if (state != GameState.Playing) return;
             if (Hud.phoneTap) { Hud.phonePage = 0; SetState(GameState.Phone); return; }
-            if (Hud.menuTap) { Pause(true); return; }
+            if (Hud.menuTap) { Hud.menuPage = 0; Pause(true); return; }
             if (Hud.mapTap) { SetState(GameState.Map); return; }
             if (hasWaypoint && Util.FlatDist(PlayerPos, waypoint) < 15f) { hasWaypoint = false; Message("Hedefe vardın.", 1.5f); }
             if (inCar && car == null) { inCar = false; player.body.gameObject.SetActive(true); player.cc.enabled = true; }
@@ -619,7 +702,7 @@ namespace Kirvana
         public void SetState(GameState s)
         {
             state = s;
-            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map || s == GameState.Phone;
+            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map || s == GameState.Phone || s == GameState.Photo;
             Time.timeScale = frozen ? 0f : 1f;
             AudioListener.pause = s == GameState.Paused;
         }
@@ -660,6 +743,7 @@ namespace Kirvana
             AddMoney(r);
             Message("DRİFT! +" + Util.Money(r), 1.6f);
             Sfx.UI(Sfx.cash, 0.5f);
+            if (Story.I != null) Story.I.OnDrift(score);
         }
 
         public void Message(string m, float t)

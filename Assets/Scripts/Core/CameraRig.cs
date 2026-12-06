@@ -35,8 +35,8 @@ namespace Kirvana
             Vector2 look = Hud.look;
             if (look.sqrMagnitude > 0.0001f)
             {
-                yaw += look.x * 0.22f;
-                pitch = Mathf.Clamp(pitch - look.y * 0.18f, -10f, 65f);
+                yaw += look.x * 0.22f * Ayarlar.sens;
+                pitch = Mathf.Clamp(pitch - look.y * 0.18f * Ayarlar.sens, -10f, 65f);
                 lookIdle = 0f;
             }
             else lookIdle += dt;
@@ -46,11 +46,11 @@ namespace Kirvana
             if (car)
             {
                 Vehicle v = g.car;
-                pivot = v.transform.position + Vector3.up * (v.roofY * 0.75f + 0.5f);
+                pivot = v.transform.position + Vector3.up * (v.roofY * 0.75f + 0.5f + Ayarlar.camHeight);
                 float sp = v.Speed;
-                wantDist = v.length * 0.75f + 3.2f + Mathf.Clamp(sp * 0.06f, 0f, 2.5f);
+                wantDist = (v.length * 0.75f + 3.2f) * Ayarlar.camDist + Mathf.Clamp(sp * 0.06f, 0f, 2.5f);
                 height = 0f;
-                if (lookIdle > 1.6f)
+                if (lookIdle > 1.6f && Ayarlar.autoCenter)
                 {
                     Vector3 vel = Util.Flat(v.rb.velocity);
                     Vector3 f = Util.Flat(v.transform.forward);
@@ -58,21 +58,21 @@ namespace Kirvana
                     if (v.ForwardSpeed < -2f) dirv = f;
                     float targetYaw = Mathf.Atan2(dirv.x, dirv.z) * Mathf.Rad2Deg;
                     yaw = Mathf.LerpAngle(yaw, targetYaw, dt * (1.5f + sp * 0.08f));
-                    pitch = Mathf.Lerp(pitch, 11f, dt * 1.5f);
+                    pitch = Mathf.Lerp(pitch, 11f - Ayarlar.camHeight * 2f, dt * 1.5f);
                 }
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 60f + Mathf.Clamp(sp * 0.25f, 0f, 14f), dt * 2f);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov + (Ayarlar.speedFov ? Mathf.Clamp(sp * 0.25f, 0f, 14f) : 0f), dt * 2f);
             }
             else
             {
-                pivot = g.player.transform.position + Vector3.up * 1.6f;
-                wantDist = 4.4f;
+                pivot = g.player.transform.position + Vector3.up * (1.6f + Ayarlar.camHeight * 0.5f);
+                wantDist = 4.4f * Ayarlar.camDist;
                 height = 0f;
-                if (lookIdle > 2.5f && g.player.body.speed > 2f)
+                if (lookIdle > 2.5f && g.player.body.speed > 2f && Ayarlar.autoCenter)
                 {
                     float targetYaw = g.player.transform.eulerAngles.y;
                     yaw = Mathf.LerpAngle(yaw, targetYaw, dt * 1.2f);
                 }
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, 58f, dt * 2f);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov - 2f, dt * 2f);
             }
             if (!init) { smoothPivot = pivot; dist = wantDist; init = true; }
             smoothPivot = Vector3.Lerp(smoothPivot, pivot, 1f - Mathf.Exp(-dt * 18f));

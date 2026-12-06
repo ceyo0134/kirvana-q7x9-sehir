@@ -33,6 +33,11 @@ namespace Kirvana
         readonly float[] springLen = new float[4];
         readonly float[] spin = new float[4];
         readonly bool[] grounded = new bool[4];
+        // lastik izi / duman
+        readonly float[] skidK = new float[4];
+        readonly Vector3[] skidP = new Vector3[4], skidN = new Vector3[4], skidLast = new Vector3[4];
+        readonly bool[] skidOn = new bool[4];
+        float puffAcc;
         bool[] front = new bool[4], driven = new bool[4];
         int drivenCount;
         public Bounds body;
@@ -264,6 +269,14 @@ namespace Kirvana
                     }
                     fLong -= vLong * def.mass * 0.012f;
                     float maxF = load * grip;
+                    // kayma siddeti: yanal kayma, el freni, kilitli fren, patinaj
+                    float sk = Mathf.Clamp01((Mathf.Abs(vLat) - 2.2f) / 5f);
+                    if (!front[i] && hbIn > 0.5f && Mathf.Abs(vLong) > 3f) sk = Mathf.Max(sk, 0.75f);
+                    if (brk > 0.9f && Mathf.Abs(vLong) > 9f) sk = Mathf.Max(sk, 0.45f);
+                    if (isPlayer && driven[i] && throttle > 0.9f && engineOn && vLong > -1f && vLong < 5f && def.accel > 6f) sk = Mathf.Max(sk, 0.6f);
+                    skidK[i] = sk;
+                    skidP[i] = hit.point;
+                    skidN[i] = hit.normal;
                     Vector2 f = new Vector2(fLat, fLong);
                     if (f.sqrMagnitude > maxF * maxF) f = f.normalized * maxF;
                     rb.AddForceAtPosition(wr * f.x, hit.point + up * 0.3f);
@@ -272,6 +285,7 @@ namespace Kirvana
                 else
                 {
                     grounded[i] = false;
+                    skidK[i] = 0f;
                     springLen[i] = Mathf.MoveTowards(springLen[i], REST + 0.12f, dt * 2f);
                 }
             }
@@ -351,6 +365,35 @@ namespace Kirvana
             }
         }
 
+        void SkidTick(float dt)
+        {
+            Skids sk = Skids.I;
+            if (sk == null || rb == null || rb.isKinematic) return;
+            Camera cm = Game.I != null ? Game.I.cam : null;
+            if (cm == null || (cm.transform.position - transform.position).sqrMagnitude > (isPlayer ? 90f * 90f : 55f * 55f))
+            {
+                for (int i = 0; i < 4; i++) skidOn[i] = false;
+                return;
+            }
+            Vector3 vel = rb.velocity;
+            bool puff = false;
+            puffAcc += dt * (isPlayer ? 26f : 14f);
+            if (puffAcc >= 1f) { puffAcc -= 1f; puff = true; }
+            for (int i = 0; i < 4; i++)
+            {
+                float k = skidK[i];
+                if (k > 0.05f && grounded[i])
+                {
+                    // iz tekerin dis kenarinda degil, ortasinda: temas noktasi
+                    Vector3 p = skidP[i];
+                    if (!skidOn[i]) { skidLast[i] = p; skidOn[i] = true; }
+                    else if (sk.Segment(skidLast[i], p, skidN[i], k)) skidLast[i] = p;
+                    if (puff && k > 0.35f && (!front[i] || k > 0.7f)) sk.Puff(p, vel, k);
+                }
+                else skidOn[i] = false;
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -365,6 +408,7 @@ namespace Kirvana
                 wheels[i].localPosition = wheelPos[i] + Vector3.up * off;
                 wheels[i].localRotation = Quaternion.Euler(0f, front[i] ? steerAngle : 0f, 0f) * Quaternion.Euler(spin[i], 0f, 0f);
             }
+            SkidTick(dt);
             if (engineSrc != null && isPlayer)
             {
                 float r = Mathf.Clamp01(Mathf.Abs(fwd) / def.maxSpeed);

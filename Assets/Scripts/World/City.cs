@@ -88,6 +88,39 @@ namespace Kirvana
             StaticBatchingUtility.Combine(root.Find("static").gameObject);
         }
 
+        /// <summary>Yukleme ekrani icin parca parca kurulum (her adimda bir kare cizilir).</summary>
+        public System.Collections.IEnumerator BuildRoutine(int seed, System.Action<float> prog)
+        {
+            I = this;
+            rnd = new System.Random(seed);
+            root = transform;
+            AssignKinds();
+            LoadProps();
+            prog(0.05f);
+            yield return null;
+            BuildGround();
+            BuildRoads();
+            prog(0.12f);
+            yield return null;
+            for (int bx = 0; bx < N; bx++)
+            {
+                for (int bz = 0; bz < N; bz++)
+                    BuildBlock(bx, bz);
+                prog(0.12f + 0.6f * (bx + 1) / N);
+                yield return null;
+            }
+            BuildOuterRing();
+            BuildLamps();
+            if (HasProps) BuildSignals();
+            PlaceCones();
+            BuildWalls();
+            prog(0.76f);
+            yield return null;
+            MakeMap();
+            StaticBatchingUtility.Combine(root.Find("static").gameObject);
+            prog(0.8f);
+        }
+
         void AssignKinds()
         {
             for (int x = 0; x < N; x++)

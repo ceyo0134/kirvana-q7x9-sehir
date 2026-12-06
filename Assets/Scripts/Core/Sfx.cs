@@ -5,7 +5,7 @@ namespace Kirvana
     /// <summary>Tum sesler kodla uretilir (telifli ses yok).</summary>
     public static class Sfx
     {
-        public static AudioClip engine, siren, horn, crash, punch, pickup, pass, fail, wasted, gun, boom, cash;
+        public static AudioClip engine, siren, horn, crash, punch, pickup, pass, fail, wasted, gun, boom, cash, ring, shutter;
         static AudioSource ui;
         const int SR = 22050;
 
@@ -119,6 +119,33 @@ namespace Kirvana
             pass = Arp("gorev", new float[] { 523f, 659f, 784f, 1047f, 1319f }, 0.13f);
             fail = Arp("basarisiz", new float[] { 440f, 349f, 262f }, 0.22f);
             wasted = Arp("oldun", new float[] { 220f, 196f, 165f, 131f }, 0.3f);
+            // telefon zili: iki tonlu titresim
+            {
+                int n = (int)(SR * 0.9f);
+                float[] d = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)SR;
+                    float on = (t < 0.38f || (t > 0.48f && t < 0.86f)) ? 1f : 0f;
+                    float f = Mathf.Repeat(t * 22f, 1f) < 0.5f ? 1320f : 1660f;
+                    d[i] = Mathf.Sin(t * 2f * Mathf.PI * f) * 0.32f * on;
+                }
+                ring = Make("zil", d);
+            }
+            // deklansor: kisa gurultu patlamasi + tik
+            {
+                int n = (int)(SR * 0.18f);
+                float[] d = new float[n];
+                System.Random r2 = new System.Random(9);
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / (float)SR;
+                    float nz = (float)r2.NextDouble() * 2f - 1f;
+                    float env = t < 0.02f ? 1f : (t > 0.08f && t < 0.1f ? 0.8f : Mathf.Exp(-t * 60f));
+                    d[i] = nz * env * 0.5f;
+                }
+                shutter = Make("deklansor", d);
+            }
         }
 
         static AudioClip Arp(string name, float[] notes, float len)

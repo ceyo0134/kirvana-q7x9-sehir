@@ -18,7 +18,7 @@ namespace Kirvana
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
 
-        public static void TryStart(GameObject host)
+        public static bool TryStart(GameObject host)
         {
             string[] a = System.Environment.GetCommandLineArgs();
             bool on = false;
@@ -28,11 +28,12 @@ namespace Kirvana
                 if (a[i] == "-tour") on = true;
                 if (a[i] == "-shotdir" && i + 1 < a.Length) d = a[i + 1];
             }
-            if (!on) return;
+            if (!on) return false;
             Active = true;
             TourBot t = host.AddComponent<TourBot>();
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
+            return true;
         }
 
         void Start()
@@ -128,6 +129,7 @@ namespace Kirvana
         IEnumerator Run()
         {
             Game g = Game.I;
+            while (!g.Loaded) yield return null;
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
             L("insan prefab sayisi: " + Resources.LoadAll<GameObject>("People").Length + "  araba prefab: " + Resources.LoadAll<GameObject>("Cars").Length);
@@ -454,12 +456,29 @@ namespace Kirvana
                     yield return Shot("18_galeri_lod_" + gi);
                 }
                 foreach (Vehicle v in gal) { LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(0); }
+                // kalite kademeleri: ayni araba 4 kalitede (DUSUK model/doku farki gorunsun)
+                {
+                    int bvi = defs.FindIndex(dd => dd.model == "bavaro_m");
+                    if (bvi >= 0)
+                    {
+                        Vector3 bc0 = gal[bvi].transform.position;
+                        for (int q = 0; q < 4; q++)
+                        {
+                            g.ApplyQuality(q);
+                            LODGroup lg0 = gal[bvi].GetComponent<LODGroup>(); if (lg0 != null) lg0.ForceLOD(-1);
+                            Cam(bc0 + new Vector3(5.2f, 1.3f, 3.6f), bc0 + Vector3.up * 0.6f);
+                            yield return W(1.2f);
+                            yield return Shot("27_kalite_" + q);
+                        }
+                    }
+                }
+                g.ApplyQuality(3);
                 for (int bi = 0; bi < defs.Count; bi++)
                 {
-                    if (System.Array.IndexOf(new[] { "bavaro_m", "arrow_strale", "g_alpha", "taurino_furia", "nisora_kaze" }, defs[bi].model) < 0) continue;
                     Vector3 bc = gal[bi].transform.position;
                     Vector3[] offs = { new Vector3(-6f, 1.6f, -6f), new Vector3(6.5f, 1.4f, 5f), new Vector3(0.5f, 1.5f, -7.5f), new Vector3(-7.5f, 1.2f, 0.5f), new Vector3(0f, 7f, 0.1f) };
-                    int[] pick = { 1, 3 };
+                    bool hero = System.Array.IndexOf(new[] { "bavaro_m", "taurino_furia", "nisora_kaze" }, defs[bi].model) >= 0;
+                    int[] pick = hero ? new[] { 1, 3 } : new[] { 1 };
                     foreach (int k in pick)
                     {
                         Cam(bc + offs[k], bc + Vector3.up * 0.6f);
@@ -491,14 +510,116 @@ namespace Kirvana
             yield return W(1f);
             yield return Shot("15_menu");
             g.Pause(false);
+            yield return YeniOzellikler();
             L("tur bitti");
             yield return W(0.5f);
             Application.Quit();
         }
 
+        bool driftTest;
+
+        /// <summary>v2 ozellikleri: drift izi/dumani, telefon, kamera, arama, ayarlar, acilis menusu, Ingilizce.</summary>
+        IEnumerator YeniOzellikler()
+        {
+            Game g = Game.I;
+            g.ApplyQuality(2);
+            // drift: arabaya bin, gaz + el freni + direksiyon
+            Vehicle dv = null;
+            if (!g.inCar)
+            {
+                dv = CarLib.Spawn(CarLib.Find("nisora_kaze") ?? CarLib.Starter, City.Node(3, 2) + City.Dir(0) * 12f + City.RightOf(0) * 1.75f + Vector3.up * 0.5f, Mathf.Atan2(City.Dir(0).x, City.Dir(0).z) * Mathf.Rad2Deg);
+                g.EnterCar(dv);
+            }
+            yield return W(0.5f);
+            drive = true;
+            yield return W(2.2f);
+            drive = false;
+            driftTest = true;
+            yield return W(2.6f);
+            drive = false; driftTest = false;
+            yield return W(0.2f);
+            L("drift: puan=" + (g.car != null ? g.car.driftScore.ToString("0") : "-"));
+            if (g.car != null)
+            {
+                Transform ct = g.car.transform;
+                Cam(ct.position + ct.right * 7f - ct.forward * 6f + Vector3.up * 3.5f, ct.position - ct.forward * 3f);
+                yield return W(0.3f);
+                yield return Shot("28_drift_iz_duman");
+                g.rig.manual = false;
+            }
+            braking = true;
+            yield return W(1.5f);
+            braking = false;
+            // telefon ana ekran
+            Hud.phonePage = 0; g.SetState(GameState.Phone);
+            yield return W(0.4f);
+            yield return Shot("29_telefon");
+            Hud.phonePage = 3;
+            yield return W(0.3f);
+            yield return Shot("29b_galeri_bos");
+            g.SetState(GameState.Playing);
+            // kamera
+            if (PhotoMode.I != null)
+            {
+                PhotoMode.I.Enter();
+                yield return W(0.6f);
+                yield return Shot("30_kamera");
+                PhotoMode.I.StartCoroutine("Capture");
+                yield return W(1.2f);
+                yield return Shot("30b_kamera_cekildi");
+                PhotoMode.I.Exit();
+                L("fotograf sayisi: " + PhotoMode.Files().Length);
+                Hud.phonePage = 3; g.SetState(GameState.Phone);
+                yield return W(0.5f);
+                yield return Shot("31_galeri");
+                g.SetState(GameState.Playing);
+            }
+            // gelen arama
+            Calls.Make("Selin", null, "Selin: Alo Ceyo? Bu bir test araması. Duyuyor musun?", "Selin: Tamam, görüşürüz!");
+            yield return W(0.6f);
+            yield return Shot("32_arama_zil");
+            yield return W(2.5f);
+            yield return Shot("33_arama_konusma");
+            yield return W(8f);
+            // ayarlar
+            Hud.menuPage = 1; g.SetState(GameState.Paused);
+            for (int t = 0; t < 3; t++)
+            {
+                Hud.setTab = t;
+                yield return W(0.4f);
+                yield return Shot("34_ayarlar_" + t);
+            }
+            // Ingilizce
+            Ayarlar.en = true;
+            Hud.setTab = 2;
+            yield return W(0.3f);
+            yield return Shot("35_ayarlar_en");
+            Hud.menuPage = 0;
+            yield return W(0.3f);
+            yield return Shot("35b_menu_en");
+            g.SetState(GameState.Playing);
+            Hud.phonePage = 0; g.SetState(GameState.Phone);
+            yield return W(0.3f);
+            yield return Shot("35c_telefon_en");
+            g.SetState(GameState.Playing);
+            Ayarlar.en = false;
+            // acilis menusu
+            g.ToTitle();
+            yield return W(2f);
+            yield return Shot("36_acilis_menusu");
+            g.StartPlay();
+            yield return W(0.5f);
+        }
+
         void Update()
         {
             Game g = Game.I;
+            if (driftTest && g != null && g.inCar && g.car != null)
+            {
+                g.car.throttle = 1f;
+                g.car.handbrake = 1f;
+                g.car.steer = 1f;
+            }
             if (braking && g != null && g.inCar && g.car != null)
             {
                 g.car.throttle = 0f;

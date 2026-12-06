@@ -177,6 +177,7 @@ namespace Kirvana
                     Touch t = Input.GetTouch(i);
                     Vector2 p = new Vector2(t.position.x, H - t.position.y);
                     bool ended = t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled;
+                    if (t.phase == TouchPhase.Began && playing && Calls.card.Contains(p) && Calls.I != null) { Calls.I.Tap(); continue; }
                     if (t.phase == TouchPhase.Began && playing)
                     {
                         if (In(p, bEnter)) enterTap = true;
@@ -314,6 +315,7 @@ namespace Kirvana
 
         void Shadow(Rect r, string text, GUIStyle st, Color c)
         {
+            text = Loc.T(text);
             Color old = st.normal.textColor;
             st.normal.textColor = new Color(0, 0, 0, c.a * 0.85f);
             GUI.Label(new Rect(r.x + 2 * S, r.y + 2 * S, r.width, r.height), text, st);
@@ -321,6 +323,8 @@ namespace Kirvana
             GUI.Label(r, text, st);
             st.normal.textColor = old;
         }
+
+        static bool Btn(Rect r, string t, GUIStyle st) { return GUI.Button(r, Loc.T(t), st); }
 
         void Box(Rect r, Color c)
         {
@@ -386,6 +390,8 @@ namespace Kirvana
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
+                case GameState.Title: TitleMenu(g); return;
+                case GameState.Photo: return;
                 case GameState.Paused: Menu(g); return;
                 case GameState.Map: BigMap(g); return;
                 case GameState.Shop: ShopMenu(g); return;
@@ -413,8 +419,35 @@ namespace Kirvana
                 Shadow(new Rect(0, H * 0.36f, W, H * 0.24f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
             }
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
+            CallCard();
             if (g.state != GameState.Playing) return;
             Controls(g, car);
+        }
+
+        /// <summary>Gelen arama karti (sag ust) ve konusma altyazisi.</summary>
+        void CallCard()
+        {
+            Calls c = Calls.I;
+            if (c == null || (!c.ringing && !c.inCall)) { Calls.card = new Rect(-1, -1, 0, 0); return; }
+            Rect r = new Rect(W * 0.5f - 330 * S, H * 0.13f, 660 * S, c.inCall ? 132 * S : 86 * S);
+            Calls.card = r;
+            Box(r, new Color(0.03f, 0.06f, 0.05f, 0.82f));
+            Box(new Rect(r.x, r.y, 8 * S, r.height), new Color(0.3f, 0.95f, 0.5f));
+            float pulse = c.ringing ? 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 12f) : 1f;
+            GUI.color = new Color(0.3f, 0.95f, 0.5f, pulse);
+            GUI.DrawTexture(new Rect(r.x + 22 * S, r.y + 18 * S, 50 * S, 50 * S), tDisc);
+            GUI.color = Color.white;
+            Shadow(new Rect(r.x + 22 * S, r.y + 18 * S, 50 * S, 50 * S), "TEL", St(sCenter, 15), Color.black);
+            if (c.ringing)
+            {
+                Shadow(new Rect(r.x + 90 * S, r.y + 10 * S, r.width - 100 * S, 36 * S), c.who, St(sLeft, 26), Story.ColorOf(c.who));
+                Shadow(new Rect(r.x + 90 * S, r.y + 44 * S, r.width - 100 * S, 32 * S), "arıyor...  (açmak için dokun)", St(sLeft, 20, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
+            }
+            else
+            {
+                Shadow(new Rect(r.x + 90 * S, r.y + 8 * S, r.width - 100 * S, 34 * S), c.speaker + "  (" + Loc.T("telefonda") + ")", St(sLeft, 23), Story.ColorOf(c.speaker));
+                Shadow(new Rect(r.x + 90 * S, r.y + 42 * S, r.width - 110 * S, 86 * S), c.line, St(sLeft, 21, -1, (int)FontStyle.Normal), Color.white);
+            }
         }
 
         void Names(Game g)
@@ -784,9 +817,9 @@ namespace Kirvana
             LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
             ly += 10 * S;
             float bw = Mathf.Min(lw, 320 * S);
-            if (g.hasWaypoint && GUI.Button(new Rect(lx, ly, bw, 64 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
+            if (g.hasWaypoint && Btn(new Rect(lx, ly, bw, 64 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
             ly += 76 * S;
-            if (GUI.Button(new Rect(lx, ly, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+            if (Btn(new Rect(lx, ly, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
         }
 
         void LegendRow(float x, ref float y, float w, Color c, string letter, string text, GUIStyle st)
@@ -834,7 +867,7 @@ namespace Kirvana
                     bool own = Shops.Owned(d.model);
                     Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.45f, 40 * S), d.name, info, Color.white);
                     Shadow(new Rect(row.x + row.width * 0.47f, row.y + 12 * S, row.width * 0.25f, 40 * S), own ? "SENİN" : Util.Money(d.price) + "  " + Mathf.RoundToInt(d.maxSpeed * 3.6f) + "km/h", info, own ? new Color(0.5f, 1f, 0.5f) : (g.money >= d.price ? Color.white : new Color(1f, 0.5f, 0.4f)));
-                    if (GUI.Button(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), own ? "ÇAĞIR" : "SATIN AL", sBtn))
+                    if (Btn(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), own ? "ÇAĞIR" : "SATIN AL", sBtn))
                     {
                         string r2 = sh.BuyCar(d);
                         if (r2 != null) Msg(r2);
@@ -857,28 +890,28 @@ namespace Kirvana
                 y += 44 * S;
                 Shadow(new Rect(x, y, w, 70 * S), Wanted.I.stars > 0 ? "Boya + tamir: polis seni tanıyamaz, aranma sıfırlanır." : "Tam tamir, nitro dolumu.", info, new Color(1, 1, 1, 0.8f));
                 y += 80 * S;
-                if (GUI.Button(new Rect(x, y, w, bh), "TAMİR ET" + (Wanted.I.stars > 0 ? " + BOYA" : "") + "  (" + Util.Money(sh.RepairPrice()) + ")", sBtn)) Msg(sh.Repair());
+                if (Btn(new Rect(x, y, w, bh), "TAMİR ET" + (Wanted.I.stars > 0 ? " + BOYA" : "") + "  (" + Util.Money(sh.RepairPrice()) + ")", sBtn)) Msg(sh.Repair());
             }
             else if (k == ShopKind.Silahci)
             {
                 Shadow(new Rect(x, y, w, 40 * S), "Tabanca: " + (g.hasGun ? "VAR" : "YOK") + "    Mermi: " + g.ammo + "    Zırh: %" + Mathf.RoundToInt(g.armor), info, Color.white);
                 y += 60 * S;
-                if (!g.hasGun && GUI.Button(new Rect(x, y, w, bh), "TABANCA + 36 MERMİ  ($1.500)", sBtn)) Msg(sh.BuyGun());
+                if (!g.hasGun && Btn(new Rect(x, y, w, bh), "TABANCA + 36 MERMİ  ($1.500)", sBtn)) Msg(sh.BuyGun());
                 if (!g.hasGun) y += bh + 14 * S;
-                if (GUI.Button(new Rect(x, y, w, bh), "MERMİ x36  ($250)", sBtn)) Msg(sh.BuyAmmo());
+                if (Btn(new Rect(x, y, w, bh), "MERMİ x36  ($250)", sBtn)) Msg(sh.BuyAmmo());
                 y += bh + 14 * S;
-                if (GUI.Button(new Rect(x, y, w, bh), "ÇELİK YELEK  ($600)", sBtn)) Msg(sh.BuyArmor());
+                if (Btn(new Rect(x, y, w, bh), "ÇELİK YELEK  ($600)", sBtn)) Msg(sh.BuyArmor());
             }
             else
             {
                 Vehicle v = g.car;
                 Shadow(new Rect(x, y, w, 80 * S), "Araç: " + (v != null ? v.def.name : "-") + "\nTeklif: " + Util.Money(sh.SellPrice()), info, Color.white);
                 y += 100 * S;
-                if (GUI.Button(new Rect(x, y, w, bh), "ARABAYI SAT", sBtn)) Msg(sh.SellCar());
+                if (Btn(new Rect(x, y, w, bh), "ARABAYI SAT", sBtn)) Msg(sh.SellCar());
             }
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
                 Shadow(new Rect(panel.x, panel.yMax - 170 * S, panel.width, 50 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
-            if (Shops.I.open >= 0 && GUI.Button(new Rect(panel.x + panel.width * 0.5f - 160 * S, panel.yMax - 96 * S, 320 * S, 76 * S), "ÇIK", sBtn)) sh.Close();
+            if (Shops.I.open >= 0 && Btn(new Rect(panel.x + panel.width * 0.5f - 160 * S, panel.yMax - 96 * S, 320 * S, 76 * S), "ÇIK", sBtn)) sh.Close();
         }
 
         // sahip olunan arabalar listesi (cekici + telefon); secilen CarDef doner
@@ -899,7 +932,7 @@ namespace Kirvana
                 Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.5f, 40 * S), d.name, info, Color.white);
                 Shadow(new Rect(row.x + row.width * 0.5f, row.y + 12 * S, row.width * 0.2f, 40 * S), Mathf.RoundToInt(d.maxSpeed * 3.6f) + " km/h", info, new Color(1, 1, 1, 0.7f));
                 if (here) Shadow(new Rect(row.xMax - 190 * S, row.y + 12 * S, 180 * S, 40 * S), "İÇİNDESİN", info, new Color(0.5f, 1f, 0.5f));
-                else if (GUI.Button(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), "GETİR", sBtn)) picked = d;
+                else if (Btn(new Rect(row.xMax - 190 * S, row.y + 4 * S, 180 * S, row.height - 8 * S), "GETİR", sBtn)) picked = d;
             }
             GUI.EndScrollView();
             return picked;
@@ -933,39 +966,84 @@ namespace Kirvana
             return l;
         }
 
+        // ---------------------------------------------------------------- telefon (uygulamali)
+        int galIdx = -1;
+        Texture2D galTex;
+        string galPath;
+
+        Rect PhoneFrame(Game g)
+        {
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
+            float ph = H - 36 * S, pw = Mathf.Min(600 * S, ph * 0.66f);
+            Rect body = new Rect(W * 0.5f - pw / 2, 18 * S, pw, ph);
+            Box(body, new Color(0.02f, 0.02f, 0.025f, 1f));
+            Rect scr = new Rect(body.x + 12 * S, body.y + 12 * S, body.width - 24 * S, body.height - 24 * S);
+            Box(scr, new Color(0.05f, 0.13f, 0.14f, 1f));
+            Box(new Rect(scr.x, scr.y, scr.width, scr.height * 0.45f), new Color(0.1f, 0.2f, 0.3f, 0.35f));
+            // durum cubugu
+            int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
+            GUIStyle sb = St(sLeft, 17, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold);
+            Shadow(new Rect(scr.x + 14 * S, scr.y + 4 * S, 200 * S, 26 * S), hh.ToString("00") + ":" + mm.ToString("00"), sb, Color.white);
+            Shadow(new Rect(scr.xMax - 214 * S, scr.y + 4 * S, 200 * S, 26 * S), "CeyoTel 5G   %87", St(sLeft, 17, (int)TextAnchor.MiddleRight, (int)FontStyle.Bold), Color.white);
+            Box(new Rect(scr.center.x - 60 * S, scr.yMax - 12 * S, 120 * S, 5 * S), new Color(1, 1, 1, 0.5f));
+            return new Rect(scr.x + 16 * S, scr.y + 36 * S, scr.width - 32 * S, scr.height - 56 * S);
+        }
+
+        void AppIcon(Rect r, Color c, string label, string glyph, System.Action act)
+        {
+            float isz = Mathf.Min(r.width, r.height - 30 * S);
+            Rect ic = new Rect(r.center.x - isz / 2, r.y, isz, isz);
+            Box(new Rect(ic.x + 3 * S, ic.y + 4 * S, ic.width, ic.height), new Color(0, 0, 0, 0.35f));
+            Box(ic, c);
+            Box(new Rect(ic.x, ic.y, ic.width, ic.height * 0.45f), new Color(1, 1, 1, 0.12f));
+            Shadow(ic, glyph, St(sCenter, isz / S * 0.42f), Color.white);
+            Shadow(new Rect(r.x - 10 * S, ic.yMax + 2 * S, r.width + 20 * S, 28 * S), label, St(sCenter, 17), Color.white);
+            if (GUI.Button(new Rect(ic.x, ic.y, ic.width, ic.height + 28 * S), "", GUIStyle.none)) act();
+        }
+
         void PhoneMenu(Game g)
         {
-            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
-            Rect panel = new Rect(W * 0.5f - 420 * S, 24 * S, 840 * S, H - 48 * S);
-            Box(panel, new Color(0.07f, 0.1f, 0.09f, 0.97f));
-            string[] titles = { "TELEFON", "TAKSİ ÇAĞIR  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)" };
-            Shadow(new Rect(panel.x + 24 * S, panel.y + 12 * S, 600 * S, 50 * S), titles[Mathf.Clamp(phonePage, 0, 2)], St(sLeft, 34), new Color(0.4f, 1f, 0.6f));
-            float x = panel.x + 24 * S, y = panel.y + 76 * S, w = panel.width - 48 * S;
-            float bh = 78 * S;
-            GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal);
+            Rect a = PhoneFrame(g);
+            float x = a.x, y = a.y, w = a.width;
+            GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            if (phonePage == 0)
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ" };
+            int pg = Mathf.Clamp(phonePage, 0, 3);
+            if (pg > 0)
             {
-                if (GUI.Button(new Rect(x, y, w, bh), "TAKSİ ÇAĞIR  (istediğin yere, bedava)", sBtn)) { phonePage = 1; scrollP = Vector2.zero; }
-                y += bh + 16 * S;
-                if (GUI.Button(new Rect(x, y, w, bh), "ÇEKİCİ ÇAĞIR  (arabanı yanına getirsin)", sBtn)) { phonePage = 2; scrollP = Vector2.zero; }
-                y += bh + 24 * S;
-                Shadow(new Rect(x, y, w, 120 * S), "Haritaya dokunup bir yer işaretlersen taksiyle oraya da gidebilirsin.\nArabana taksi ile gidersen araban orada kalır; çekici ile geri çağırabilirsin.", info, new Color(1, 1, 1, 0.7f));
+                Shadow(new Rect(x, y, w, 40 * S), titles[pg], St(sLeft, 26), new Color(0.45f, 1f, 0.65f));
+                y += 46 * S;
             }
-            else if (phonePage == 1)
+            if (pg == 0)
+            {
+                Shadow(new Rect(x, y + 4 * S, w, 34 * S), "Merhaba Ceyo", St(sLeft, 28), Color.white);
+                string next = Missions.I != null && !string.IsNullOrEmpty(Missions.I.objective) ? Missions.I.objective : (Story.I != null && Story.I.progress < Story.Count ? Loc.T("Sıradaki görev haritada işaretli.") : Loc.T("Şehir senin. İyi eğlenceler!"));
+                Shadow(new Rect(x, y + 40 * S, w, 50 * S), next, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f));
+                y += 104 * S;
+                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 2f);
+                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.75f, 0.1f), "Taksi", "T", () => { phonePage = 1; scrollP = Vector2.zero; });
+                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.45f, 0.15f), "Çekici", "Ç", () => { phonePage = 2; scrollP = Vector2.zero; });
+                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.5f, 0.95f), "Kamera", "K", () => { if (PhotoMode.I != null) PhotoMode.I.Enter(); });
+                y += chh + 10 * S;
+                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.6f, 0.3f, 0.85f), "Galeri", "G", () => { phonePage = 3; galIdx = -1; });
+                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.7f, 0.35f), "Harita", "H", () => g.SetState(GameState.Map));
+                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.4f, 0.42f, 0.48f), "Ayarlar", "A", () => { menuPage = 1; g.SetState(GameState.Paused); });
+                if (g.state != GameState.Phone) return;
+            }
+            else if (pg == 1)
             {
                 System.Collections.Generic.List<Dest> ds = TaxiDests(g);
-                Rect view = new Rect(x, y, w, panel.yMax - y - 120 * S);
-                float rowH = 64 * S;
-                Rect content = new Rect(0, 0, w - 30 * S, ds.Count * rowH);
+                Rect view = new Rect(x, y, w, a.yMax - y - 84 * S);
+                float rowH = 62 * S;
+                Rect content = new Rect(0, 0, w - 26 * S, ds.Count * rowH);
                 scrollP = GUI.BeginScrollView(view, scrollP, content);
                 for (int i = 0; i < ds.Count; i++)
                 {
                     Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
-                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.05f) : new Color(1, 1, 1, 0.02f));
-                    Shadow(new Rect(row.x + 12 * S, row.y + 12 * S, row.width * 0.55f, 40 * S), ds[i].name, info, Color.white);
-                    Shadow(new Rect(row.x + row.width * 0.55f, row.y + 12 * S, row.width * 0.17f, 40 * S), Mathf.RoundToInt(Util.FlatDist(g.PlayerPos, ds[i].pos)) + " m", info, new Color(1, 1, 1, 0.65f));
-                    if (GUI.Button(new Rect(row.xMax - 170 * S, row.y + 4 * S, 160 * S, row.height - 8 * S), "GİT", sBtn))
+                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.07f) : new Color(1, 1, 1, 0.03f));
+                    Shadow(new Rect(row.x + 10 * S, row.y + 2 * S, row.width - 130 * S, 30 * S), ds[i].name, St(sLeft, 18, -1, (int)FontStyle.Bold, 0), Color.white);
+                    Shadow(new Rect(row.x + 10 * S, row.y + 28 * S, row.width - 130 * S, 26 * S), Mathf.RoundToInt(Util.FlatDist(g.PlayerPos, ds[i].pos)) + " m", St(sLeft, 16, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.6f));
+                    if (Btn(new Rect(row.xMax - 116 * S, row.y + 4 * S, 110 * S, row.height - 8 * S), "GİT", St(sBtn, 20)))
                     {
                         res = g.StartTaxi(ds[i].pos, ds[i].name);
                         if (res == null) { GUI.EndScrollView(); return; }
@@ -973,22 +1051,44 @@ namespace Kirvana
                 }
                 GUI.EndScrollView();
             }
-            else
+            else if (pg == 2)
             {
-                Shadow(new Rect(x, y - 6 * S, w, 36 * S), "Seç, çekici arabanı yakındaki yola bıraksın (ücretsiz).", info, new Color(1, 1, 1, 0.8f));
-                CarDef pick = OwnedList(g, new Rect(x, y + 36 * S, w, panel.yMax - y - 156 * S));
+                Shadow(new Rect(x, y - 4 * S, w, 30 * S), "Seç, çekici arabanı yakındaki yola bıraksın.", St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
+                CarDef pick = OwnedList(g, new Rect(x, y + 30 * S, w, a.yMax - y - 114 * S));
                 if (pick != null)
                 {
                     if (Shops.I != null) res = Shops.I.CallCar(pick);
                     if (res == null) return;
                 }
             }
+            else
+            {
+                string[] f = PhotoMode.Files();
+                if (f.Length == 0)
+                    Shadow(new Rect(x, y + 20 * S, w, 120 * S), "Henüz fotoğraf yok.\nKamera uygulamasıyla fotoğraf çek; telefonunun galerisine de kaydolur.", St(sLeft, 19, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.8f));
+                else
+                {
+                    if (galIdx < 0 || galIdx >= f.Length) galIdx = 0;
+                    if (galPath != f[galIdx])
+                    {
+                        if (galTex != null) Destroy(galTex);
+                        galTex = PhotoMode.LoadPhoto(f[galIdx]);
+                        galPath = f[galIdx];
+                    }
+                    Rect pr = new Rect(x, y, w, a.yMax - y - 160 * S);
+                    if (galTex != null) GUI.DrawTexture(pr, galTex, ScaleMode.ScaleToFit);
+                    float by2 = pr.yMax + 8 * S;
+                    if (Btn(new Rect(x, by2, w * 0.3f, 56 * S), "<", sBtn)) galIdx = (galIdx + 1) % f.Length;
+                    Shadow(new Rect(x + w * 0.3f, by2, w * 0.4f, 56 * S), (galIdx + 1) + " / " + f.Length, St(sCenter, 20), Color.white);
+                    if (Btn(new Rect(x + w * 0.7f, by2, w * 0.3f, 56 * S), ">", sBtn)) galIdx = (galIdx - 1 + f.Length) % f.Length;
+                }
+            }
             if (res != null) Msg(res);
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
-                Shadow(new Rect(panel.x, panel.yMax - 168 * S, panel.width, 44 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
-            float by = panel.yMax - 92 * S;
-            if (phonePage != 0 && GUI.Button(new Rect(panel.x + 24 * S, by, 300 * S, 72 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
-            if (GUI.Button(new Rect(panel.xMax - 324 * S, by, 300 * S, 72 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+                Shadow(new Rect(x, a.yMax - 130 * S, w, 44 * S), shopMsg, St(sCenter, 19), new Color(1f, 0.85f, 0.3f));
+            float by = a.yMax - 66 * S;
+            if (phonePage != 0 && Btn(new Rect(x, by, w * 0.48f, 62 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
+            if (Btn(new Rect(x + w * 0.52f, by, w * 0.48f, 62 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
         }
 
         void TaxiFade(Game g)
@@ -1000,40 +1100,154 @@ namespace Kirvana
             Shadow(new Rect(0, H * 0.4f + 80 * S, W, 50 * S), "Hedef: " + g.rideName, sCenter, new Color(1, 1, 1, a));
         }
 
-        // ---------------------------------------------------------------- menu
+        // ---------------------------------------------------------------- menuler
         static readonly string[] qNames = { "DÜŞÜK", "ORTA", "YÜKSEK", "ULTRA" };
+        static readonly string[] qDesc =
+        {
+            "Sade araba modelleri, 512 doku, gölge yok. En akıcı.",
+            "Yakında tam model, 1K doku, sert gölge.",
+            "Tam model, 2K doku, parlak boya ve yansıma, yumuşak gölge.",
+            "En detaylı model, 4K doku, en keskin yansıma, 4x kenar yumuşatma.",
+        };
+        public static int menuPage;   // 0 ana, 1 ayarlar, 2 yapimcilar
+        public static int setTab;
 
         void Menu(Game g)
         {
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
+            if (menuPage == 1) { SettingsPage(g); return; }
+            if (menuPage == 2) { CreditsPage(); return; }
             Shadow(new Rect(0, 26 * S, W, 90 * S), "CEYO CITY", St(sBig, 62), new Color(1f, 0.82f, 0.2f));
-            float bw = 440 * S, bh = 64 * S, x = W * 0.5f - bw / 2, y = 120 * S;
-            if (GUI.Button(new Rect(x, y, bw, bh), "DEVAM ET", sBtn)) g.Pause(false);
+            float bw = 440 * S, bh = 64 * S, x = W * 0.5f - bw / 2, y = 124 * S;
+            if (Btn(new Rect(x, y, bw, bh), "DEVAM ET", sBtn)) g.Pause(false);
             y += bh + 14 * S;
-            if (GUI.Button(new Rect(x, y, bw, bh), "HARİTA", sBtn)) g.SetState(GameState.Map);
+            if (Btn(new Rect(x, y, bw, bh), "HARİTA", sBtn)) g.SetState(GameState.Map);
             y += bh + 14 * S;
-            if (GUI.Button(new Rect(x, y, bw, bh), "GRAFİK: " + qNames[quality], sBtn))
-            {
-                quality = (quality + 1) % 4;
-                PlayerPrefs.SetInt("kalite2", quality);
-                g.ApplyQuality(quality);
-            }
+            if (Btn(new Rect(x, y, bw, bh), "AYARLAR", sBtn)) { menuPage = 1; }
             y += bh + 14 * S;
-            int fps = PlayerPrefs.GetInt("fps", 90);
-            if (GUI.Button(new Rect(x, y, bw * 0.62f, bh), "FPS: " + fps, sBtn))
-                g.ApplyFps(fps == 60 ? 90 : (fps == 90 ? 120 : 60));
-            if (GUI.Button(new Rect(x + bw * 0.65f, y, bw * 0.35f, bh), showFps ? "SAYAÇ ✓" : "SAYAÇ", St(sBtn, 20)))
-            {
-                showFps = !showFps;
-                PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0);
-            }
-            y += bh + 14 * S;
-            if (GUI.Button(new Rect(x, y, bw, bh), "YENİDEN DOĞ", sBtn)) { g.Pause(false); g.Respawn(g.city.hospitalSpawn, ""); }
+            if (Btn(new Rect(x, y, bw * 0.49f, bh), "YENİDEN DOĞ", St(sBtn, 22))) { g.Pause(false); g.Respawn(g.city.hospitalSpawn, ""); }
+            if (Btn(new Rect(x + bw * 0.51f, y, bw * 0.49f, bh), "ANA MENÜ", St(sBtn, 22))) g.ToTitle();
             y += bh + 22 * S;
             Story st = Story.I;
-            string prog = st != null ? (st.progress >= Story.Count ? "Hikâye: TAMAMLANDI" : "Hikâye: " + st.progress + "/" + Story.Count) : "";
-            Shadow(new Rect(0, y, W, 40 * S), prog + "     Para: " + Util.Money(g.money) + "     Görev: " + g.missionsDone, sCenter, Color.white);
-            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "Geliştirici: ceyo0134   •   İnsan modelleri: Quaternius (CC0). Diğer model bilgileri proje sayfasında.", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            string prog = st != null ? (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) : "";
+            Shadow(new Rect(0, y, W, 40 * S), prog + "     " + Loc.T("Para: ") + Util.Money(g.money) + "     " + Loc.T("Görev: ") + g.missionsDone, sCenter, Color.white);
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "Geliştirici: ceyo0134   •   Araba modelleri: Sketchfab (CC-BY)   •   İnsan modelleri: Quaternius (CC0)", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+        }
+
+        void TitleMenu(Game g)
+        {
+            Box(new Rect(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f));
+            Box(new Rect(W * 0.5f, 0, W * 0.12f, H), new Color(0, 0, 0, 0.25f));
+            if (menuPage == 1) { SettingsPage(g); return; }
+            if (menuPage == 2) { CreditsPage(); return; }
+            Shadow(new Rect(60 * S, 60 * S, W * 0.5f, 110 * S), "CEYO CITY", St(sBig, 84, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));
+            Shadow(new Rect(66 * S, 160 * S, W * 0.5f, 34 * S), "açık dünya • hikâye • yarış", St(sLeft, 22, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.75f));
+            float bw = 420 * S, bh = 70 * S, x = 66 * S, y = 240 * S;
+            Story st = Story.I;
+            bool cont = st != null && (st.progress > 0 || g.money != 500);
+            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 30))) { menuPage = 0; g.StartPlay(); return; }
+            y += bh + 16 * S;
+            if (Btn(new Rect(x, y, bw, bh), "AYARLAR", sBtn)) menuPage = 1;
+            y += bh + 16 * S;
+            if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
+            if (st != null)
+                Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.0", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+        }
+
+        void CreditsPage()
+        {
+            Rect p = new Rect(W * 0.5f - 460 * S, 40 * S, 920 * S, H - 80 * S);
+            Box(p, new Color(0.05f, 0.06f, 0.08f, 0.95f));
+            Shadow(new Rect(p.x, p.y + 16 * S, p.width, 60 * S), "YAPIMCILAR", St(sBig, 44), new Color(1f, 0.82f, 0.2f));
+            Shadow(new Rect(p.x + 40 * S, p.y + 100 * S, p.width - 80 * S, p.height - 200 * S),
+                "Geliştirici: ceyo0134\n\nAraba modelleri: Sketchfab sanatçıları (CC Attribution). Tüm isimler proje sayfasındaki listede. Gerçek marka logoları kaldırıldı.\n\nİnsan modelleri ve animasyonlar: Quaternius (CC0)\n\nOyun motoru: Unity 6",
+                St(sLeft, 22, -1, (int)FontStyle.Normal, 1), Color.white);
+            if (Btn(new Rect(p.center.x - 160 * S, p.yMax - 84 * S, 320 * S, 64 * S), "GERİ", sBtn)) menuPage = 0;
+        }
+
+        void SettingRow(Rect a, ref float y, string label, string value, System.Action minus, System.Action plus)
+        {
+            float rh = 58 * S;
+            Box(new Rect(a.x, y, a.width, rh - 6 * S), new Color(1, 1, 1, 0.05f));
+            Shadow(new Rect(a.x + 16 * S, y, a.width * 0.45f, rh - 6 * S), label, St(sLeft, 21, (int)TextAnchor.MiddleLeft), Color.white);
+            Shadow(new Rect(a.x + a.width * 0.45f, y, a.width * 0.2f, rh - 6 * S), value, St(sCenter, 21), new Color(1f, 0.85f, 0.3f));
+            if (minus != null && Btn(new Rect(a.xMax - 230 * S, y + 4 * S, 105 * S, rh - 14 * S), "−", sBtn)) { minus(); Ayarlar.Save(); }
+            if (plus != null && Btn(new Rect(a.xMax - 115 * S, y + 4 * S, 105 * S, rh - 14 * S), "+", sBtn)) { plus(); Ayarlar.Save(); }
+            y += rh;
+        }
+
+        void ToggleRow(Rect a, ref float y, string label, bool on, System.Action flip)
+        {
+            float rh = 58 * S;
+            Box(new Rect(a.x, y, a.width, rh - 6 * S), new Color(1, 1, 1, 0.05f));
+            Shadow(new Rect(a.x + 16 * S, y, a.width * 0.6f, rh - 6 * S), label, St(sLeft, 21, (int)TextAnchor.MiddleLeft), Color.white);
+            if (Btn(new Rect(a.xMax - 230 * S, y + 4 * S, 220 * S, rh - 14 * S), on ? "AÇIK" : "KAPALI", St(sBtn, 21))) { flip(); Ayarlar.Save(); }
+            y += rh;
+        }
+
+        void SettingsPage(Game g)
+        {
+            Rect p = new Rect(W * 0.5f - 520 * S, 24 * S, 1040 * S, H - 48 * S);
+            Box(p, new Color(0.05f, 0.06f, 0.08f, 0.96f));
+            Shadow(new Rect(p.x + 24 * S, p.y + 10 * S, 400 * S, 50 * S), "AYARLAR", St(sLeft, 34), new Color(1f, 0.82f, 0.2f));
+            string[] tabs = { "GRAFİK", "KAMERA", "SES & DİL" };
+            float tw = 210 * S;
+            for (int i = 0; i < 3; i++)
+            {
+                Rect tr = new Rect(p.xMax - (3 - i) * (tw + 8 * S) - 16 * S, p.y + 12 * S, tw, 52 * S);
+                if (i == setTab) Box(new Rect(tr.x - 3 * S, tr.y - 3 * S, tr.width + 6 * S, tr.height + 6 * S), new Color(1f, 0.82f, 0.2f, 0.9f));
+                if (Btn(tr, tabs[i], St(sBtn, 20))) setTab = i;
+            }
+            Rect a = new Rect(p.x + 24 * S, p.y + 80 * S, p.width - 48 * S, p.height - 170 * S);
+            float y = a.y;
+            if (setTab == 0)
+            {
+                Shadow(new Rect(a.x, y, a.width, 34 * S), "Grafik kalitesi", St(sLeft, 22), Color.white);
+                y += 38 * S;
+                float qw = (a.width - 30 * S) / 4f;
+                for (int i = 0; i < 4; i++)
+                {
+                    Rect qr = new Rect(a.x + i * (qw + 10 * S), y, qw, 62 * S);
+                    if (i == quality) Box(new Rect(qr.x - 3 * S, qr.y - 3 * S, qr.width + 6 * S, qr.height + 6 * S), new Color(1f, 0.82f, 0.2f, 0.9f));
+                    if (Btn(qr, qNames[i], St(sBtn, 22)) && quality != i)
+                    {
+                        quality = i;
+                        PlayerPrefs.SetInt("kalite2", quality);
+                        g.ApplyQuality(quality);
+                    }
+                }
+                y += 70 * S;
+                Shadow(new Rect(a.x, y, a.width, 34 * S), qDesc[quality], St(sLeft, 19, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.75f));
+                y += 46 * S;
+                int fps = PlayerPrefs.GetInt("fps", 90);
+                SettingRow(a, ref y, "FPS sınırı", fps.ToString(), () => g.ApplyFps(fps == 120 ? 90 : 60), () => g.ApplyFps(fps == 60 ? 90 : 120));
+                ToggleRow(a, ref y, "FPS sayacı", showFps, () => { showFps = !showFps; PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0); });
+                ToggleRow(a, ref y, "Drift dumanı", Ayarlar.smoke, () => Ayarlar.smoke = !Ayarlar.smoke);
+            }
+            else if (setTab == 1)
+            {
+                SettingRow(a, ref y, "Kamera uzaklığı", Ayarlar.camDist.ToString("0.0") + "x", () => Ayarlar.camDist -= 0.1f, () => Ayarlar.camDist += 0.1f);
+                SettingRow(a, ref y, "Kamera yüksekliği", Ayarlar.camHeight.ToString("0.0") + " m", () => Ayarlar.camHeight -= 0.25f, () => Ayarlar.camHeight += 0.25f);
+                SettingRow(a, ref y, "Görüş açısı (FOV)", Mathf.RoundToInt(Ayarlar.fov) + "°", () => Ayarlar.fov -= 5f, () => Ayarlar.fov += 5f);
+                SettingRow(a, ref y, "Dokunma hassasiyeti", Ayarlar.sens.ToString("0.0"), () => Ayarlar.sens -= 0.1f, () => Ayarlar.sens += 0.1f);
+                ToggleRow(a, ref y, "Kamera kendiliğinden arkaya dönsün", Ayarlar.autoCenter, () => Ayarlar.autoCenter = !Ayarlar.autoCenter);
+                ToggleRow(a, ref y, "Hızlanınca görüş açısı genişlesin", Ayarlar.speedFov, () => Ayarlar.speedFov = !Ayarlar.speedFov);
+                if (Btn(new Rect(a.x, y + 6 * S, 320 * S, 56 * S), "VARSAYILAN", St(sBtn, 21))) Ayarlar.ResetCamera();
+            }
+            else
+            {
+                SettingRow(a, ref y, "Ses düzeyi", "%" + Mathf.RoundToInt(Ayarlar.volume * 100f), () => Ayarlar.volume -= 0.1f, () => Ayarlar.volume += 0.1f);
+                y += 12 * S;
+                Shadow(new Rect(a.x, y, a.width, 34 * S), "Dil / Language", St(sLeft, 22), Color.white);
+                y += 40 * S;
+                float lw = (a.width - 10 * S) / 2f;
+                Rect l1 = new Rect(a.x, y, lw, 64 * S), l2 = new Rect(a.x + lw + 10 * S, y, lw, 64 * S);
+                Box(new Rect((Ayarlar.en ? l2 : l1).x - 3 * S, y - 3 * S, lw + 6 * S, 70 * S), new Color(1f, 0.82f, 0.2f, 0.9f));
+                if (GUI.Button(l1, "TÜRKÇE", sBtn)) { Ayarlar.en = false; Ayarlar.Save(); }
+                if (GUI.Button(l2, "ENGLISH", sBtn)) { Ayarlar.en = true; Ayarlar.Save(); }
+            }
+            if (Btn(new Rect(p.center.x - 170 * S, p.yMax - 80 * S, 340 * S, 64 * S), "GERİ", sBtn)) menuPage = 0;
         }
     }
 }

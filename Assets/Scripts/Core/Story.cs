@@ -41,9 +41,9 @@ namespace Kirvana
         public readonly List<Npc> npcs = new List<Npc>();
         Npc talkNpc;
 
-        public const int Count = 8;
-        static readonly string[] Titles = { "Yeni Başlangıç", "Paket", "Borç Tahsilatı", "Hırsız", "Gece Yarışı", "Zırhlı Minibüs", "Pusu", "Son Hesap" };
-        static readonly string[] Givers = { "B", "S", "K", "B", "S", "K", "D", "B" };
+        public const int Count = 10;
+        static readonly string[] Titles = { "Yeni Başlangıç", "Objektif", "Borç Tahsilatı", "Hırsız", "Gece Yarışı", "Zırhlı Minibüs", "Pusu", "Son Hesap", "Drift Kralı", "Son Takip" };
+        static readonly string[] Givers = { "B", "S", "K", "B", "S", "K", "D", "B", "S", "D" };
 
         void Awake() { I = this; }
 
@@ -250,7 +250,7 @@ namespace Kirvana
             failCheck = null;
             dynFollow = null;
             Missions.I.external = true;
-            Game.I.Big(title.ToUpper(), new Color(1f, 0.85f, 0.25f), 2.5f);
+            Game.I.Big(Loc.T(title).ToUpper(), new Color(1f, 0.85f, 0.25f), 2.5f);
             Sfx.UI(Sfx.pickup, 0.8f);
             IEnumerator e;
             switch (i)
@@ -262,7 +262,9 @@ namespace Kirvana
                 case 4: e = M5(); break;
                 case 5: e = M6(); break;
                 case 6: e = M7(); break;
-                default: e = M8(); break;
+                case 7: e = M8(); break;
+                case 8: e = M9(); break;
+                default: e = M10(); break;
             }
             StartCoroutine(e);
         }
@@ -339,6 +341,15 @@ namespace Kirvana
             else m.ClearTarget();
             if (time > 0f) { timed = true; timer = time; m.timeLeft = time; }
             else { timed = false; m.timeLeft = 0f; }
+        }
+
+        /// <summary>Hedefi gunceller ama sureyi ellemez.</summary>
+        void ObjKeep(string text, Vector3 target, float radius)
+        {
+            Missions m = Missions.I;
+            m.objective = text;
+            dynFollow = null;
+            m.SetTarget(target, radius);
         }
 
         void Follow(string text, Transform t)
@@ -460,6 +471,7 @@ namespace Kirvana
             PlayerPrefs.SetInt("hikaye", progress);
             PlayerPrefs.Save();
             End(false);
+            Invoke("NextCall", 5f);
         }
 
         public void Fail(string why)
@@ -493,6 +505,9 @@ namespace Kirvana
             active = false;
             talking = false;
             speaker = line = "";
+            driftActive = false;
+            if (photoHandler != null) { PhotoMode.OnPhoto -= photoHandler; photoHandler = null; }
+            if (Missions.I != null) Missions.I.raceCps = null;
             timed = false;
             failCheck = null;
             dynFollow = null;
@@ -528,21 +543,63 @@ namespace Kirvana
         {
             Game g = Game.I;
             yield return Say(
-                "Baran: Ceyo! Sonunda geldin be. Kaç yıl oldu?",
+                "Baran: Ceyo! Kaç yıl oldu be? Gel bakalım!",
                 "Ceyo: Uzun hikâye. İş lazım Baran, cebimde 500 lira var.",
-                "Baran: Bir herif Kasırga'sını burada tamir ettirdi, parasını ödemeden kaçırdı.",
-                "Baran: Araba eski otoparkta duruyormuş. Git getir, payını veririm.");
-            Vector3 lot = new Vector3(City.BC(2) + 8.5f, City.CURB, City.BC(4) + 14f);
-            Vehicle dom = Car("g_dominator", lot, 180f);
-            failCheck = () => dom == null || dom.exploded ? "Kasırga hurda oldu!" : null;
-            Obj("Eski otoparka git ve Kasırga'ya bin", lot, 3f);
-            yield return Until(() => InCar(dom));
-            Obj("Kasırga'yı Baran'ın garajına getir", GarageDrop, 5f);
-            yield return Until(() => InCar(dom) && Near(GarageDrop, 6f) && dom.Speed < 4f);
+                "Baran: O BMW'yi senin için hazırladım. Ama önce eski ellerin duruyor mu görelim.",
+                "Baran: Şehrin içinden kontrol noktaları koydum. Süre dolmadan hepsinden geç!");
+            Vehicle car = g.inCar ? g.car : null;
+            if (car == null)
+            {
+                Vehicle near = null;
+                float best = 40f;
+                foreach (Collider c in Physics.OverlapSphere(g.PlayerPos, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    Vehicle v = c.attachedRigidbody != null ? c.attachedRigidbody.GetComponent<Vehicle>() : null;
+                    if (v == null || v.isPolice) continue;
+                    float d = Util.FlatDist(v.transform.position, g.PlayerPos);
+                    if (d < best) { best = d; near = v; }
+                }
+                car = near != null ? near : Car("bavaro_m", GarageDrop, 0f);
+                Obj("Arabaya bin", car.transform.position, 3f);
+                yield return Until(() => g.inCar);
+            }
+            List<Vector3> cps = Missions.RaceRoute(4, 1, 0, 6, g.rnd);
+            float len = Util.FlatDist(g.PlayerPos, cps[0]);
+            for (int i = 1; i < cps.Count; i++) len += Util.FlatDist(cps[i - 1], cps[i]);
+            failCheck = () => !g.inCar ? "Arabadan indin!" : null;
+            for (int c = 3; c > 0; c--) { g.Big(c.ToString(), Color.white, 0.9f); Sfx.UI(Sfx.pickup, 0.6f); yield return Wait(1f); }
+            g.Big("BAŞLA!", new Color(0.4f, 1f, 0.4f), 1f);
+            timed = true; timer = len / 13f + 25f;
+            int pi = 0;
+            while (pi < cps.Count)
+            {
+                if (Near(cps[pi], 10f)) { pi++; Sfx.UI(Sfx.pickup, 0.45f); if (pi >= cps.Count) break; }
+                ObjKeep("Kontrol noktası " + (pi + 1) + "/" + cps.Count, cps[pi], 7f);
+                Missions.I.raceCps = cps; Missions.I.raceIdx = pi;
+                yield return null;
+            }
+            Missions.I.raceCps = null;
+            timed = false; Missions.I.timeLeft = 0f;
+            failCheck = null;
+            Obj("Baran'ın garajına dön", GarageDrop, 5f);
+            yield return Until(() => Near(GarageDrop, 7f) && (!g.inCar || g.car.Speed < 4f));
             yield return Say(
                 "Baran: İşte bu! Hâlâ eski Ceyo'sun.",
-                "Baran: Al bakalım payını. Selin seni arayacak, iyi kızdır... çoğu zaman.");
-            Complete(3000, "Haritada S işaretine git: Selin");
+                "Baran: Al bakalım payını. Bir arkadaşım Selin seni arayacak. İyi kızdır... çoğu zaman.");
+            Complete(2500, "Telefonuna bak: Selin arayacak.");
+        }
+
+        Action<Camera> photoHandler;
+
+        static bool Visible(Camera c, Vector3 p, float maxD)
+        {
+            if (c == null) return false;
+            Vector3 vp = c.WorldToViewportPoint(p);
+            if (vp.z <= 0f || vp.z > maxD || vp.x < 0.08f || vp.x > 0.92f || vp.y < 0.08f || vp.y > 0.92f) return false;
+            RaycastHit h;
+            if (Physics.Linecast(c.transform.position, p, out h, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && h.rigidbody == null && Vector3.Distance(h.point, p) > 2.5f)
+                return false;
+            return true;
         }
 
         IEnumerator M2()
@@ -550,25 +607,40 @@ namespace Kirvana
             Game g = Game.I;
             yield return Say(
                 "Selin: Demek Baran'ın meşhur Ceyo'su sensin.",
-                "Selin: Şehrin doğusunda bir kurye bekliyor. Paketi al, bana getir.",
-                "Ceyo: İçinde ne var?",
-                "Selin: Bilmemen ikimiz için de daha iyi.");
-            Vector3 cp = new Vector3(City.R(City.N) + 10f, 0f, City.BC(2));
-            Pedestrian courier = Extra(cp, -90f);
-            Obj("Kuryeyle buluş", cp, 3f, 170f);
-            yield return Until(() => Near(cp, 7f));
-            yield return Say("Kurye: Geç kaldın! Polis telsizinde adın geçiyor. Al şunu ve kaybol!");
-            if (courier != null) { courier.enabled = true; courier.keep = false; courier.Flee(g.PlayerPos); }
-            Wanted.I.SetStars(1);
-            Obj("Polisten kurtul");
-            yield return Until(() => Wanted.I.stars == 0);
-            Obj("Paketi Selin'e götür", SelinPos, 3f);
-            yield return Until(() => Near(SelinPos, 4.5f) && (!g.inCar || g.car.Speed < 4f));
+                "Selin: Liman Çetesi'nin patronu yeni bir spor araba almış. Plakasını görmem lazım.",
+                "Selin: Telefonunun kamerasıyla arabanın fotoğrafını çek. Sakın fark edilme.",
+                "Ceyo: Fotoğrafçılık da öğrendik yani.");
+            Vector3 spot = new Vector3(City.BC(2) + 8.5f, City.CURB, City.BC(4) + 14f);
+            Vehicle tgt = Car("g_carbonizzare", spot, 180f);
+            List<Gunman> guards = Gang(spot + new Vector3(-4f, 0f, -5f), 2, false, 2.2f);
+            failCheck = () => tgt == null || tgt.exploded ? "Araba hurda oldu, fotoğraf işe yaramaz!" : null;
+            Obj("Liman Çetesi'nin arabasını bul", spot, 4f);
+            yield return Until(() => Near(spot, 45f));
+            bool shot = false;
+            photoHandler = (c) =>
+            {
+                if (tgt != null && Visible(c, tgt.transform.position + Vector3.up * 0.7f, 45f)) { shot = true; g.Message("Kare tamam! Plaka net görünüyor.", 2.5f); }
+                else g.Message("Araba karede değil ya da çok uzak!", 2.2f);
+            };
+            PhotoMode.OnPhoto += photoHandler;
+            Obj("Telefon > Kamera: arabanın fotoğrafını çek", spot, 4f);
+            yield return Until(() => shot);
+            PhotoMode.OnPhoto -= photoHandler;
+            photoHandler = null;
+            yield return Until(() => g.state == GameState.Playing);
+            yield return Wait(0.6f);
+            g.Big("FARK EDİLDİN!", new Color(1f, 0.4f, 0.3f), 1.8f);
+            g.Message("Çeteci: Hey! Sen fotoğraf mı çekiyorsun?! Yakalayın şunu!", 3f);
+            foreach (Gunman gm in guards) if (gm != null) gm.hostile = true;
+            Obj("Çetecilerden kaç (150 m uzaklaş)");
+            yield return Until(() => Util.FlatDist(g.PlayerPos, spot) > 150f);
+            Obj("Fotoğrafı Selin'e götür (polis peşindeyken olmaz)", SelinPos, 3f);
+            yield return Until(() => Near(SelinPos, 4f) && (!g.inCar || g.car.Speed < 3f) && Wanted.I.stars == 0);
             yield return Say(
-                "Selin: Temiz iş. Etkilendim.",
+                "Selin: Mükemmel kare! Plaka da net.",
                 "Selin: Kemal Reis seninle tanışmak istiyor. Şehrin yarısı onun.",
                 "Selin: Dikkatli ol Ceyo. Kemal kimseye borçlu kalmaz... ama herkesi borçlu bırakır.");
-            Complete(6000, "Haritada K işaretine git: Kemal Reis");
+            Complete(6000, "Kemal Reis seni arayacak.");
         }
 
         IEnumerator M3()
@@ -799,8 +871,109 @@ namespace Kirvana
                 "Ceyo: Anlaşma bitti Kemal.",
                 "Komiser Demir: (telsiz) Kemal Reis gözaltına alındı. Şehir sana emanet, Ceyo.",
                 "Baran: Hoş geldin eve, kardeşim.");
-            Complete(100000, "Hikâye bitti! Serbest dolaşmaya, yan görevlere ve araba toplamaya devam et.");
+            Complete(100000, "Kemal bitti. Selin seni arayacak.");
+        }
+
+        // ---------------------------------------------------------------- yeni gorevler (hikaye sonrasi)
+        float driftTotal;
+        bool driftActive;
+
+        public void OnDrift(float score)
+        {
+            if (driftActive) driftTotal += score;
+        }
+
+        IEnumerator M9()
+        {
+            Game g = Game.I;
+            yield return Say(
+                "Selin: Kemal içeride ama yeğeni Tolga rahat durmuyor.",
+                "Tolga: Yarışta şanslıydın. Bir de drift'te görelim seni!",
+                "Tolga: İki dakikada 3000 drift puanı. Yapamazsan bu şehri terk edersin.",
+                "Ceyo: Lastikleri ısıt Tolga. Duman yutacaksın.");
+            if (!g.inCar)
+            {
+                Vehicle dc = Car("nisora_kaze", SelinPos + new Vector3(-6f, 0f, 0f), 90f);
+                Obj("Arabaya bin", dc.transform.position, 3f);
+                yield return Until(() => g.inCar);
+            }
+            const int goal = 3000;
+            driftTotal = 0f;
+            driftActive = true;
+            g.Big("DRİFT KAPIŞMASI!", new Color(1f, 0.85f, 0.25f), 2f);
+            timed = true; timer = 120f;
+            failCheck = () => !g.inCar ? "Arabadan indin!" : null;
+            while (true)
+            {
+                float cur = driftTotal + (g.inCar && g.car != null ? g.car.driftScore : 0f);
+                if (cur >= goal) break;
+                Missions.I.objective = Loc.T("Drift puanı: ") + Mathf.RoundToInt(cur) + " / " + goal + Loc.T("   (el freniyle kaydır)");
+                Missions.I.ClearTarget();
+                yield return null;
+            }
+            driftActive = false;
+            timed = false; Missions.I.timeLeft = 0f;
+            failCheck = null;
+            yield return Say(
+                "Tolga: Bu... bu imkânsız!",
+                "Selin: Duman hâlâ havada Tolga. Kabul et, kaybettin.");
+            Complete(20000, "Komiser Demir seni arayacak.");
+        }
+
+        IEnumerator M10()
+        {
+            Game g = Game.I;
+            yield return Say(
+                "Komiser Demir: Kemal'in sağ kolu Rüstem, kara parayla şehirden kaçıyor.",
+                "Komiser Demir: Benim adamlarım onun arabasına yetişemez. Sen yetişirsin.",
+                "Komiser Demir: Durdur onu, gerisini biz hallederiz.");
+            Vehicle rc = LaneCar("taurino_furia", 90f, 170f);
+            TrafficAI ta = rc.GetComponent<TrafficAI>(); if (ta != null) Destroy(ta);
+            rc.gameObject.AddComponent<FleeAI>().Begin(0.7f);
+            rc.health = 800f;
+            failCheck = () => rc == null ? "Rüstem kaçtı!" : null;
+            Follow("Rüstem'in Taurino'sunu durdur!", rc.transform);
+            timed = true; timer = 180f;
+            Calls.Make("Komiser Demir", null, "Komiser Demir: Telsizden takip ediyorum. Onu kaçırma Ceyo!");
+            float st = 0f;
+            yield return Until(() => Stopped(rc, ref st));
+            timed = false; Missions.I.timeLeft = 0f;
+            if (!rc.exploded) EjectDriver(rc);
+            Wanted.I.Clear();
+            yield return Say(
+                "Komiser Demir: (telsiz) Rüstem yakalandı. Para da kurtarıldı.",
+                "Komiser Demir: Geçmişini unuttum Ceyo. Bu şehir artık senin.");
+            Complete(50000, "Hikâye bitti! Serbest dolaş, arabaları topla, drift yap.");
             g.Big("CEYO CITY\nHİKÂYE TAMAMLANDI", new Color(1f, 0.85f, 0.25f), 6f);
+        }
+
+        // ---------------------------------------------------------------- telefon aramalari
+        /// <summary>Oyun ilk acildiginda Baran arar.</summary>
+        public void Intro()
+        {
+            Game.I.Message("Ceyo City'ye hoş geldin!", 3f);
+            Calls.Make("Baran", null,
+                "Baran: Ceyo! Sonunda şehre geldin!",
+                "Baran: BMW'n hemen yanında, anahtarı üstünde.",
+                "Baran: Garaja gel, haritadaki B işareti. Sana bir iş ayarladım.");
+        }
+
+        void NextCall()
+        {
+            switch (progress)
+            {
+                case 1: Calls.Make("Selin", null, "Selin: Alo, Ceyo? Ben Selin. Baran numaranı verdi.", "Selin: Senin için temiz bir işim var. Haritadaki S işaretine gel."); break;
+                case 2: Calls.Make("Kemal Reis", null, "Kemal Reis: Selin'in bahsettiği çocuk sen misin?", "Kemal Reis: Gel bir tanışalım. K işaretinde bekliyorum."); break;
+                case 3: Calls.Make("Baran", null, "Baran: Ceyo! Garaja gel, acil bir durum var!"); break;
+                case 4: Calls.Make("Selin", null, "Selin: Bu gece güzel bir yarış var. Gel, konuşalım."); break;
+                case 5: Calls.Make("Kemal Reis", null, "Kemal Reis: Yine iş var evlat. Yanıma gel."); break;
+                case 6: Calls.Make("Komiser Demir", null, "Komiser Demir: Ceyo... Ben Komiser Demir. Seninle yüz yüze konuşmamız lazım.", "Komiser Demir: D işaretine gel. Yalnız."); break;
+                case 7: Calls.Make("Baran", null, "Baran: Ceyo, iyi misin? Garaja gel, bir planım var."); break;
+                case 8: Calls.Make("Selin", null, "Selin: Kemal içeride ama Tolga rahat durmuyor.", "Selin: Seni drift kapışmasına çağırıyor. S işaretine gel."); break;
+                case 9: Calls.Make("Komiser Demir", null, "Komiser Demir: Bir işim daha var Ceyo. Son bir iş.", "Komiser Demir: D işaretine gel."); break;
+                case 10: Calls.Make("Baran", null, "Baran: Duydum Ceyo... Artık şehrin efsanesisin!", "Baran: Garaja uğra, kutlayalım!"); break;
+            }
         }
     }
 }
+

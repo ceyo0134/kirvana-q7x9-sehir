@@ -38,6 +38,11 @@ public static class KirvanaBuild
                 AssetDatabase.CreateFolder(parent, Path.GetFileName(d));
             }
         AssetDatabase.Refresh();
+#if UNITY_2022_2_OR_NEWER
+        // araba dokulari icin kalite kademesi gruplari (oyunda Game.CarTextureTier ayarlar)
+        foreach (string gname in new[] { "Arac", "Arac4K" })
+            if (!TextureMipmapLimitGroups.HasGroup(gname)) TextureMipmapLimitGroups.CreateGroup(gname);
+#endif
         Textures();
         Templates();
         Cars();
@@ -151,8 +156,37 @@ public static class KirvanaBuild
             bool icon = p.Contains("/Icon/");
             bool changed = false;
             bool prop = p.Contains("/PropData/");
-            int max = icon ? 512 : (city ? 1024 : (prop ? 256 : 512));
+            bool car = p.StartsWith(CarDir + "/");
+            bool splash = p.Contains("/Icon/splash_");
+            if (splash)
+            {
+                if (ti.textureType != TextureImporterType.Sprite) { ti.textureType = TextureImporterType.Sprite; ti.spriteImportMode = SpriteImportMode.Single; ti.mipmapEnabled = false; ti.maxTextureSize = 2048; ti.SaveAndReimport(); }
+                continue;
+            }
+            int srcW = 0, srcH = 0;
+#if UNITY_2021_2_OR_NEWER
+            if (car) ti.GetSourceTextureWidthAndHeight(out srcW, out srcH);
+#endif
+            int max = icon ? 512 : (city ? 1024 : (prop ? 256 : (car ? 4096 : 512)));
             if (ti.maxTextureSize != max) { ti.maxTextureSize = max; changed = true; }
+            if (car)
+            {
+                bool big = Mathf.Max(srcW, srcH) >= 4096;
+#if UNITY_2022_2_OR_NEWER
+                string grp = big ? "Arac4K" : "Arac";
+                if (ti.mipmapLimitGroupName != grp) { ti.mipmapLimitGroupName = grp; changed = true; }
+#endif
+                // Android: 4K dokular ASTC 8x8 (2 bit/piksel), digerleri ASTC 6x6 -> APK boyutu makul kalir
+                TextureImporterPlatformSettings ps = ti.GetPlatformTextureSettings("Android");
+                TextureImporterFormat fmt = big ? TextureImporterFormat.ASTC_8x8 : TextureImporterFormat.ASTC_6x6;
+                if (!ps.overridden || ps.format != fmt || ps.maxTextureSize != max)
+                {
+                    ps.overridden = true; ps.format = fmt; ps.maxTextureSize = max;
+                    ps.compressionQuality = 50;
+                    ti.SetPlatformTextureSettings(ps);
+                    changed = true;
+                }
+            }
             if (!ti.mipmapEnabled && !icon) { ti.mipmapEnabled = true; changed = true; }
             TextureWrapMode wm = city ? TextureWrapMode.Repeat : TextureWrapMode.Repeat;
             if (ti.wrapMode != wm) { ti.wrapMode = wm; changed = true; }
@@ -323,6 +357,7 @@ public static class KirvanaBuild
                 if (!string.IsNullOrEmpty(tex))
                 {
                     Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>(CarDir + "/" + tex + ".png");
+                    if (t == null) t = AssetDatabase.LoadAssetAtPath<Texture2D>(CarDir + "/" + tex + ".jpg");
                     if (t != null) m.mainTexture = t;
                 }
                 mats[i] = m;
@@ -515,6 +550,7 @@ public static class KirvanaBuild
         if (texAvg.TryGetValue(tex, out c)) return c;
         c = Color.gray;
         string f = CarDir + "/" + tex + ".png";
+        if (!File.Exists(f)) f = CarDir + "/" + tex + ".jpg";
         if (File.Exists(f))
         {
             Texture2D t = new Texture2D(2, 2);
@@ -701,6 +737,15 @@ public static class KirvanaBuild
         body.SetFloat("_Metallic", 0.35f);
         body.SetFloat("_Glossiness", 0.86f);
         EditorUtility.SetDirty(body);
+        // tavan/ayna kapaklari (blackBodyColor): parlak karbon siyahi
+        if (mats.Length > 1 && mats[1] != null)
+        {
+            mats[1].mainTexture = null;
+            mats[1].color = new Color(0.018f, 0.018f, 0.02f, 1f);
+            mats[1].SetFloat("_Metallic", 0.2f);
+            mats[1].SetFloat("_Glossiness", 0.82f);
+            EditorUtility.SetDirty(mats[1]);
+        }
     }
 
     static void TuneCarMats(Material[] mats, float[] area)
@@ -1382,18 +1427,18 @@ public static class KirvanaBuild
 #else
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
 #endif
-        PlayerSettings.bundleVersion = "1.0";
-        // Her derleme ayni anahtarla imzalanir: yeni APK eskisinin USTUNE kurulur, kayitlar silinmez.
-        // (Eskiden her derleme rastgele debug anahtariyla imzalaniyordu; guncelleme icin uygulamayi silmek gerekiyordu.)
-        string ks = Path.GetFullPath("Keystore/ceyocity.keystore");
+        PlayerSettings.bundleVersion = "2.0";
+        // IMZA (v2, Aralik 2026): yeni anahtar. Eski surumun (ceyocity.keystore) ustune KURULMAZ, bir kez silip kurmak gerekir.
+        // Bundan sonraki her derleme bu ayni anahtarla imzalanir: guncellemeler hep USTUNE kurulur, kayitlar silinmez.
+        string ks = Path.GetFullPath("Keystore/ceyocity2.keystore");
         if (File.Exists(ks))
         {
             PlayerSettings.Android.useCustomKeystore = true;
             PlayerSettings.Android.keystoreName = ks;
-            PlayerSettings.Android.keystorePass = "g2jyClAOjORcLCgnvuioMuIo";
-            PlayerSettings.Android.keyaliasName = "ceyocity";
-            PlayerSettings.Android.keyaliasPass = "g2jyClAOjORcLCgnvuioMuIo";
-            Log("Sabit imza anahtari kullaniliyor");
+            PlayerSettings.Android.keystorePass = "Ovf1uFWtpAL9Tt1gLv1HVcos";
+            PlayerSettings.Android.keyaliasName = "ceyocity2";
+            PlayerSettings.Android.keyaliasPass = "Ovf1uFWtpAL9Tt1gLv1HVcos";
+            Log("Sabit imza anahtari (v2) kullaniliyor");
         }
         else Debug.LogWarning("[KIRVANA] Keystore bulunamadi, debug anahtari kullanilacak");
         // surum kodu her derlemede artar (guncelleme olarak kurulabilsin)
@@ -1427,7 +1472,22 @@ public static class KirvanaBuild
         System.Reflection.PropertyInfo ofp = typeof(PlayerSettings.Android).GetProperty("optimizedFramePacing", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
         if (ofp != null) { ofp.SetValue(null, true, null); Log("Optimized Frame Pacing acik"); }
         PlayerSettings.Android.startInFullscreen = true;
-        PlayerSettings.SplashScreen.backgroundColor = new Color(0.07f, 0.07f, 0.1f);
+        // Acilis: Unity logosu yerine Ceyo City logosu + yukleme ekrani gorseli (Unity 6'da Unity logosu zorunlu degil)
+        PlayerSettings.SplashScreen.backgroundColor = new Color(0.02f, 0.02f, 0.04f);
+        Sprite logo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Icon/splash_logo.png");
+        Sprite bgs = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Icon/splash_bg.jpg");
+        try
+        {
+            PlayerSettings.SplashScreen.show = logo != null;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
+            PlayerSettings.SplashScreen.drawMode = PlayerSettings.SplashScreen.DrawMode.AllSequential;
+            PlayerSettings.SplashScreen.animationMode = PlayerSettings.SplashScreen.AnimationMode.Dolly;
+            PlayerSettings.SplashScreen.overlayOpacity = 0.55f;
+            if (bgs != null) { PlayerSettings.SplashScreen.background = bgs; PlayerSettings.SplashScreen.backgroundPortrait = bgs; }
+            if (logo != null) PlayerSettings.SplashScreen.logos = new[] { PlayerSettings.SplashScreenLogo.Create(1.6f, logo) };
+            Log("Acilis ekrani: Ceyo City logosu (Unity logosu kapali)");
+        }
+        catch (Exception e) { Log("Acilis ekrani ayarlanamadi: " + e.Message); }
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/icon.png");
 #if UNITY_2021_2_OR_NEWER
         if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
