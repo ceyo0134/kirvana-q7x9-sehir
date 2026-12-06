@@ -31,10 +31,35 @@ a | link | User Acquisition | User Acquisition |  |  |  | 112 | 793
 a | link | Monetization | Monetization |  |  |  | 112 | 838
 button | button | Share feedback |  |  |  |  | 71 | 881
 button | button |  | collapse |  |  |  | 202 | 880
-a |  | Overview |  |  |  |  | 336 | 180
-a |  | Use with Lobby |  |  |  |  | 336 | 218
-a |  | Documentation |  |  |  |  | 336 | 747
-a |  | Usage |  |  |  |  | 336 | 785
-a |  | Setup guide |  |  |  |  | 336 | 823
-a |  | About |  |  |  |  | 336 | 861
-button | button | Take me home |  |  |  |  | 908 | 380
+h1 |  | Ceyo City |  |  |  |  | 360 | 141
+button | button | Edit dashboard |  |  |  |  | 1255 | 141
+a |  | View diagnostics |  |  |  |  | 1224 | 218
+h3 |  | Waiting for Diagnostics Data? |  |  |  |  | 552 | 332
+button | button | Open editor in Hub |  |  |  |  | 357 | 442
+button | button | Delegate members |  |  |  |  | 531 | 442
+a |  | Developer Data |  |  |  |  | 334 | 482
+a |  | Install Hub |  |  |  |  | 464 | 482
+a |  | Learn more |  |  |  |  | 580 | 482
+h3 |  | DISCOVER |  |  |  |  | 748 | 608
+a | link | View all |  |  |  |  | 1267 | 608
+a |  | BETA Unity's AI tools Get AI assistance in the Unity Editor and Unity Hub |  |  |  |  | 396 | 746
+h3 |  | Unity's AI tools |  |  |  |  | 415 | 696
+a |  | COLLABORATION Build Automation Automatically build your project for multiple pla |  |  |  |  | 657 | 746
+h3 |  | Build Automation |  |  |  |  | 684 | 696
+a |  | COLLABORATION Version Control Collaborate on code and assets with scalable versi |  |  |  |  | 918 | 746
+h3 |  | Version Control |  |  |  |  | 939 | 696
+a | link | COLLABORATION Asset Manager Store, organize, and share your game assets in one p |  |  |  |  | 1179 | 746
+h3 |  | Asset Manager |  |  |  |  | 1199 | 696
+h3 |  | GET STARTED |  |  |  |  | 512 | 933
+a |  | Download Unity Get started with the world's most popular development platform |  |  |  |  | 512 | 993
+a |  | Developer Data Understand how to control your data and how you can benefit |  |  |  |  | 512 | 1062
+a |  | Documentation Browse our developer docs |  |  |  |  | 512 | 1131
+a |  | Learn Free tutorials and courses |  |  |  |  | 512 | 1200
+a |  | On-Demand Training Self-paced Professional Training videos to upskill you with U |  |  |  |  | 512 | 1269
+h3 |  | UNITY GAMING SERVICES RESOURCES |  |  |  |  | 1063 | 933
+a |  | Quick start guide Set up Unity Gaming Services in just a few steps |  |  |  |  | 1063 | 993
+a |  | Common samples |  |  |  |  | 880 | 1075
+a |  | Building Blocks |  |  |  |  | 998 | 1075
+a |  | UGS Overview |  |  |  |  | 869 | 1144
+a |  | Analytics |  |  |  |  | 958 | 1144
+a |  | All videos |  |  |  |  | 1032 | 1144

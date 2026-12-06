@@ -26,17 +26,73 @@ Download Unity
 User Acquisition
 Monetization
 Share feedback
-MULTIPLAYER
-Relay
-Overview
-Use with Lobby
+Ceyo City
+Edit dashboard
+
+Diagnostics
+
+Enjoy new features like ANRs and Sessions available in Unity 6.2 or higher.
+
+View diagnostics
+Waiting for Diagnostics Data?
+
+Make sure Diagnostics Data is enabled in Project Settings in Unity 6.2 or higher. You can also manage it per Build through Build Profiles. Not all versions are supported.
+
+Open editor in Hub
+Delegate members
+Developer Data
+Install Hub
+Learn more
+DISCOVER
+View all
+BETA
+Unity's AI tools
+
+Get AI assistance in the Unity Editor and Unity Hub
+
+COLLABORATION
+Build Automation
+
+Automatically build your project for multiple platforms. Save time, reduce errors, and ship faster.
+
+COLLABORATION
+Version Control
+
+Collaborate on code and assets with scalable version control built for game development.
+
+COLLABORATION
+Asset Manager
+
+Store, organize, and share your game assets in one place. Keep your team aligned and speed up content workflows.
+
+GET STARTED
+Download Unity
+
+Get started with the world's most popular development platform
+
+Developer Data
+
+Understand how to control your data and how you can benefit
+
 Documentation
-Usage
-Setup guide
-About
 
-Page not found
+Browse our developer docs
 
-The page you're looking for has been moved or doesn't exist
+Learn
 
-Take me home
+Free tutorials and courses
+
+On-Demand Training
+
+Self-paced Professional Training videos to upskill you with Unity
+
+UNITY GAMING SERVICES RESOURCES
+Quick start guide
+Set up Unity Gaming Services in just a few steps
+Use cases and samples
+Common samples
+Building Blocks
+Video tutorials
+UGS Overview
+Analytics
+All videos
