@@ -33,3 +33,10 @@ C['r_trash_b'] = dict(src=S('f61aeec1'), rotY=0, fit=('y', 1.1), only_re='Green'
 C['r_dumpster'] = dict(src=S('23f0a1c5'), rotY=0, scale=1.2)
 C['r_lamp'] = dict(src=S('1173b0c4'), rotY=90, scale=1.5, only_re='^polySurface60_', shift=(0, 1.42))
 C['r_lamp_park'] = dict(src=S('1173b0c4'), rotY=0, scale=1.5, only_re='^polySurface77_')
+# calilar (oyun icin hazir cali paketi, LOD1 surumleri ~1k ucgen)
+for k, n in [('a', '001'), ('c', '003')]:
+    C['r_bush_' + k] = dict(src=S('f2d9ffd3'), rotY=0, fit=('y', 2.0), only_re='^Bush_big_' + n + '_LOD1_')
+C['r_watertower'] = dict(src=S('500cfe0c'), rotY=0, fit=('y', 6.7))
+C['r_box_a'] = dict(src=S('3c8b0802'), rotY=0, fit=('y', 0.45))
+C['r_box_b'] = dict(src=S('8986ba51'), rotY=0, fit=('y', 0.45))
+C['r_bush_b'] = dict(src=S('9d9ce79d'), rotY=0, fit=('y', 1.6))

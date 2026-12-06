@@ -85,6 +85,12 @@ namespace Kirvana
                 case "p_dumpster": r = "r_dumpster"; break;
                 case "p_streetlight_old_double": r = "r_lamp_park"; break;
                 case "p_streetlight": r = "r_lamp"; break;
+                case "p_bush_a": r = "r_bush_a"; break;
+                case "p_bush_b": r = "r_bush_b"; break;
+                case "p_bush_c": r = "r_bush_c"; break;
+                case "p_watertower": r = "r_watertower"; break;
+                case "p_box_a": r = "r_box_a"; break;
+                case "p_box_b": r = "r_box_b"; break;
             }
             if (r != null && propPf.ContainsKey(r)) return r;
             if (r != null && r.EndsWith("_b") && propPf.ContainsKey(r.Substring(0, r.Length - 1) + "a")) return r.Substring(0, r.Length - 1) + "a";
@@ -137,10 +143,10 @@ namespace Kirvana
             if (propPf == null || !propPf.TryGetValue(key, out pf)) return null;
             GameObject g = Instantiate(pf, pos, Quaternion.Euler(0, yaw, 0), parent != null ? parent : Static());
             g.transform.localScale = Vector3.one * scale;
-            if (key.StartsWith("p_tree") || key.StartsWith("r_tree") || key.StartsWith("p_bush") || key == "p_planter")
+            if (key.StartsWith("p_tree") || key.StartsWith("r_tree") || key.StartsWith("p_bush") || key.StartsWith("r_bush") || key == "p_planter")
             {
                 g.layer = LayerTree;
-                if (key.StartsWith("p_bush")) g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (key.StartsWith("p_bush") || key.StartsWith("r_bush")) { var br = g.GetComponent<MeshRenderer>(); if (br != null) br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
             }
             if (variant != -1)
             {
