@@ -205,7 +205,12 @@ namespace Kirvana
             yield return null;
             yield return new WaitForEndOfFrame();
             Texture2D tex = null;
-            try { tex = ScreenCapture.CaptureScreenshotAsTexture(); }
+            try
+            {
+                tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                tex.Apply();
+            }
             catch (Exception e) { Debug.Log("Ekran alinamadi: " + e.Message); }
             hideUI = false;
             flashT = 0.3f;

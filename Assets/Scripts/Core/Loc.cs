@@ -36,7 +36,7 @@ namespace Kirvana
             d = new Dictionary<string, string>(1024);
             Fill(d);
             List<string> fl = new List<string>();
-            foreach (string k in d.Keys) if (k.Length >= 4) fl.Add(k);
+            foreach (string k in d.Keys) if (k.Length >= 4 || (k.Length >= 3 && k[0] == ' ')) fl.Add(k);
             fl.Sort((a, b) => b.Length.CompareTo(a.Length));
             frags = fl.ToArray();
         }
