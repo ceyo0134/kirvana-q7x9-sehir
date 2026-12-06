@@ -484,9 +484,13 @@ public static class KirvanaBuild
                 lr.shadowCastingMode = ShadowCastingMode.On;
                 lr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
                 LODGroup grp = root.AddComponent<LODGroup>();
+                // agir modeller (polis, Civic, RAV4...) trafikte daha erken sade modele gecer; oyuncunun arabasi hep tam model (ForceLOD 0)
+                int fullTris = 0;
+                foreach (CarPart cpp in parts) foreach (CarSub sb in cpp.subs) fullTris += sb.I.Length / 3;
+                float lod0h = fullTris > 180000 ? 0.24f : (fullTris > 100000 ? 0.17f : 0.11f);
                 grp.SetLODs(new[]
                 {
-                    new LOD(0.11f, lod0.ToArray()),
+                    new LOD(lod0h, lod0.ToArray()),
                     new LOD(0.012f, new Renderer[] { lr })
                 });
                 grp.RecalculateBounds();
