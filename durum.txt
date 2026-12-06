@@ -1,12 +1,6 @@
-komut 8
-url https://cloud.unity.com/organizations/18968522848575/dashboard
-baslik Ceyo City | Dashboard | Unity Dashboard
+komut 9
+url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/player-authentication/identity-providers
+baslik Ceyo City | Identity Providers - Authentication | Unity Dashboard
 
-> goto "https://cloud.unity.com/"
-> wait 5000
-> fill_secret ***
-> click "button[type=submit]:text-is(\"Continue\")"
-> wait 5000
-> fill ["input[type=password]", "1210_Enver"]
-> click "button[type=submit]:text-is(\"Sign in\")"
-> wait 10000
+> goto "https://cloud.unity.com/home/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/player-authentication/identity-providers"
+> wait 9000

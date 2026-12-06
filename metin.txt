@@ -1,3 +1,5 @@
+Enable Developer Data collection and usage to unlock advanced optimization, insights and full product capabilities
+Configure Developer Data Settings
 Unity
 ​
 Ctrl K
@@ -7,38 +9,56 @@ unity_B1B31CAFDB6C378ECEDE
 EC
 Home
 Development
+Ceyo City
+Overview
+Products
+Diagnostics
+Members
+Environments
+Secrets
+Apps
+Integrations
+Settings
+Shortcuts
+Player Authentication
+Download Unity
 User Acquisition
 Monetization
 Share feedback
-Home
-Manage organization
-Dashboard
-Projects
-Apps
-Development
-PROJECTS
-Projects in unity_B1B31CAFDB6C378ECEDE
-New
-Last created
-View all
-Ceyo City
-Created 25 minutes ago
-User Acquisition
-User Acquisition
-Spend
+LIVEOPS
+Player Authentication
+Identity Providers
+Packages & SDKs
+Documentation
+Setup guide
+About
+Identity Providers
+Documentation
+Add Identity Provider
+You have no identity providers
 
-No data to display
+Add identity providers to provide your players with more options to authenticate and secure their account
 
-Installs
+Unity Player Accounts
 
-No data to display
+Username & Password
 
-Monetization
-Monetization
-Revenue
+Sign in with Apple
 
-No data to display
+Apple Game Center
 
-Impressions
+Google
 
-No data to display
+Google Play Games
+
+Facebook
+
+Steam
+
+Oculus
+
+OpenID Connect
+
+Code Linking
+
+Custom ID
