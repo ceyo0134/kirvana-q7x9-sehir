@@ -271,6 +271,13 @@ def process(key, cfg, outdir, dbgdir):
         allowed = cfg['only_nodes']
         nf = lambda ni: (ni in allowed) or any(a in allowed for a in ancestors(ni, parent))
     T = load_tris(g, nf)
+    # yalniz adi eslesen dugumler (paketten tek model ayirmak icin)
+    if cfg.get('only_re'):
+        rxo = re.compile(cfg['only_re'], re.I)
+        W_, par_ = world_mats(j)
+        nmo = [nd.get('name', '') for nd in j['nodes']]
+        keep = np.array([bool(rxo.search(nmo[n])) or any(rxo.search(nmo[a]) for a in ancestors(n, par_)) for n in T['NODE']])
+        for k in T: T[k] = T[k][keep]
     # disari atilacak dugumler (ornegin taksi lambasi)
     if cfg.get('drop_nodes'):
         rxn = re.compile(cfg['drop_nodes'], re.I)
@@ -300,9 +307,19 @@ def process(key, cfg, outdir, dbgdir):
             if zf < zb:
                 T['P'][:, :, 0] *= -1; T['P'][:, :, 2] *= -1; T['N'][:, :, 0] *= -1; T['N'][:, :, 2] *= -1
                 print('  auto_front: 180 derece cevrildi')
+    # kirpma: ucgen merkezi kutu icinde olanlar (ham, donmus koordinat): (x0, x1, z0, z1)
+    if cfg.get('crop'):
+        x0, x1, z0, z1 = cfg['crop']
+        cen = T['P'].mean(1)
+        keep = (cen[:, 0] >= x0) & (cen[:, 0] <= x1) & (cen[:, 2] >= z0) & (cen[:, 2] <= z1)
+        for k in T: T[k] = T[k][keep]
     allP = T['P'].reshape(-1, 3)
     lo = np.percentile(allP, 0.2, axis=0); hi = np.percentile(allP, 99.8, axis=0)
     s = cfg['length'] / (hi[2] - lo[2]) if cfg.get('length') else cfg.get('scale', 1.0)
+    if cfg.get('fit'):
+        ax_, size_ = cfg['fit']; ai = 'xyz'.index(ax_)
+        mn_, mx_ = allP.min(0), allP.max(0)
+        s = size_ / max(1e-6, mx_[ai] - mn_[ai])
     T['P'] = T['P'] * s
     allP = T['P'].reshape(-1, 3)
     lo = np.percentile(allP, 0.2, axis=0); hi = np.percentile(allP, 99.8, axis=0)
@@ -311,6 +328,8 @@ def process(key, cfg, outdir, dbgdir):
         allP = T['P'].reshape(-1, 3)
         lo = allP.min(0); hi = allP.max(0)
         T['P'] -= np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+        if cfg.get('shift'):
+            T['P'] += np.array([cfg['shift'][0], 0.0, cfg['shift'][1]])
         part = np.zeros(len(T['P']), dtype=int)
         infos = [mat_info(g, m) for m in range(len(j.get('materials', [])))]
         return dict(g=g, T=T, part=part, wheels=[], infos=infos, black=np.zeros(len(part), dtype=bool), img_override={}, scale=s)

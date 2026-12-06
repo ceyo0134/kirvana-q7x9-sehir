@@ -326,7 +326,7 @@ namespace Kirvana
                 cull[City.LayerCar] = 260f * k;
                 cull[City.LayerFurn] = 85f * k;
                 cull[City.LayerPeople] = 110f * k;
-                cull[City.LayerTree] = 200f * k;
+                cull[City.LayerTree] = 150f * k;
                 cam.layerCullDistances = cull;
                 cam.layerCullSpherical = true;
             }

@@ -53,18 +53,56 @@ namespace Kirvana
         static Dictionary<string, List<Material>> propVar;
         static readonly Dictionary<string, Vector3> propSize = new Dictionary<string, Vector3>();
 
-        static readonly string[] SetShops = { "kay_a", "kay_b", "kay_c", "kay_d", "kay_e", "kay_f", "kay_g", "kay_h", "kay_a", "kay_b", "kay_e", "kc_a", "kc_b", "kc_d", "kc_f", "kc_g", "kc_h", "kc_e" };
-        static readonly string[] SetEast = { "kay_c", "kay_d", "kay_e", "kay_f", "kay_g", "kay_h", "kc_i", "kc_j", "kc_k", "kc_l", "kc_n", "kc_m" };
-        static readonly string[] SetSuburb = { "ksub_a", "ksub_b", "ksub_c", "ksub_d", "ksub_e", "ksub_f", "ksub_g", "ksub_h", "ksub_i", "ksub_j", "ksub_k", "ksub_l", "ksub_m", "ksub_n", "ksub_o", "ksub_p", "ksub_q", "ksub_r", "ksub_s", "ksub_t", "ksub_u" };
-        static readonly string[] SetInd = { "kind_a", "kind_b", "kind_c", "kind_d", "kind_e", "kind_f", "kind_g", "kind_h", "kind_i", "kind_j", "kind_k", "kind_l", "kind_m", "kind_n", "kind_o", "kind_p", "kind_q", "kind_r", "kind_s", "kind_t" };
-        static readonly string[] SetTall = { "ks_a", "ks_b", "ks_c", "ks_d", "ks_e" };
-        static readonly string[] Trees = { "p_tree_a", "p_tree_b", "p_tree_c", "p_tree_d", "p_tree_e" };
+        static string[] SetShops = { "kay_a", "kay_b", "kay_c", "kay_d", "kay_e", "kay_f", "kay_g", "kay_h", "kay_a", "kay_b", "kay_e", "kc_a", "kc_b", "kc_d", "kc_f", "kc_g", "kc_h", "kc_e" };
+        static string[] SetEast = { "kay_c", "kay_d", "kay_e", "kay_f", "kay_g", "kay_h", "kc_i", "kc_j", "kc_k", "kc_l", "kc_n", "kc_m" };
+        static string[] SetSuburb = { "ksub_a", "ksub_b", "ksub_c", "ksub_d", "ksub_e", "ksub_f", "ksub_g", "ksub_h", "ksub_i", "ksub_j", "ksub_k", "ksub_l", "ksub_m", "ksub_n", "ksub_o", "ksub_p", "ksub_q", "ksub_r", "ksub_s", "ksub_t", "ksub_u" };
+        static string[] SetInd = { "kind_a", "kind_b", "kind_c", "kind_d", "kind_e", "kind_f", "kind_g", "kind_h", "kind_i", "kind_j", "kind_k", "kind_l", "kind_m", "kind_n", "kind_o", "kind_p", "kind_q", "kind_r", "kind_s", "kind_t" };
+        static string[] SetTall = { "ks_a", "ks_b", "ks_c", "ks_d", "ks_e" };
+        static string[] Trees = { "p_tree_a", "p_tree_b", "p_tree_c", "p_tree_d", "p_tree_e" };
+
+        static bool realSets;
+
+        /// <summary>Gercekci (Sketchfab) model seti varsa onu, yoksa eski Kenney setini dondurur.</summary>
+        static string[] Pick(string prefix, string[] fallback)
+        {
+            List<string> l = new List<string>();
+            foreach (string k in propPf.Keys) if (k.StartsWith(prefix)) l.Add(k);
+            l.Sort(System.StringComparer.Ordinal);
+            return l.Count > 0 ? l.ToArray() : fallback;
+        }
+
+        /// <summary>Eski sokak esyasi anahtarini gercekci karsiligina cevirir (varsa).</summary>
+        static string K(string key)
+        {
+            if (!realSets || key.StartsWith("r_")) return key;
+            string r = null;
+            switch (key)
+            {
+                case "p_bench": r = "r_bench"; break;
+                case "p_trash_a": r = "r_trash_a"; break;
+                case "p_trash_b": r = "r_trash_b"; break;
+                case "p_firehydrant": r = "r_hydrant"; break;
+                case "p_dumpster": r = "r_dumpster"; break;
+                case "p_streetlight_old_double": r = "r_lamp_park"; break;
+                case "p_streetlight": r = "r_lamp"; break;
+            }
+            if (r != null && propPf.ContainsKey(r)) return r;
+            if (r != null && r.EndsWith("_b") && propPf.ContainsKey(r.Substring(0, r.Length - 1) + "a")) return r.Substring(0, r.Length - 1) + "a";
+            return key;
+        }
 
         public static void LoadProps()
         {
             if (propPf != null) return;
             propPf = new Dictionary<string, GameObject>();
             foreach (GameObject g in Resources.LoadAll<GameObject>("Props")) propPf[g.name] = g;
+            SetShops = Pick("r_bs_", SetShops);
+            SetEast = Pick("r_bs_", SetEast);
+            SetSuburb = Pick("r_bh_", SetSuburb);
+            SetInd = Pick("r_bi_", SetInd);
+            SetTall = Pick("r_bt_", SetTall);
+            Trees = Pick("r_tree_", Trees);
+            realSets = SetShops.Length > 0 && SetShops[0].StartsWith("r_");
             propVar = new Dictionary<string, List<Material>>();
             foreach (Material m in Resources.LoadAll<Material>("PropMat"))
             {
@@ -94,11 +132,12 @@ namespace Kirvana
         /// <summary>col: 0 yok, 1 kutu (bina), 2 ince govde (agac/direk), 3 alcak kutu.</summary>
         GameObject Prop(string key, Vector3 pos, float yaw, float scale, int col, int variant, Transform parent = null)
         {
+            key = K(key);
             GameObject pf;
             if (propPf == null || !propPf.TryGetValue(key, out pf)) return null;
             GameObject g = Instantiate(pf, pos, Quaternion.Euler(0, yaw, 0), parent != null ? parent : Static());
             g.transform.localScale = Vector3.one * scale;
-            if (key.StartsWith("p_tree") || key.StartsWith("p_bush") || key == "p_planter")
+            if (key.StartsWith("p_tree") || key.StartsWith("r_tree") || key.StartsWith("p_bush") || key == "p_planter")
             {
                 g.layer = LayerTree;
                 if (key.StartsWith("p_bush")) g.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -271,7 +310,7 @@ namespace Kirvana
         /// <summary>Merkezde kutu kuleler arasina yer yer gokdelen modeli.</summary>
         bool DowntownTower(float cx, float cz)
         {
-            if (!HasProps || rnd.NextDouble() > 0.45) return false;
+            if (!HasProps || rnd.NextDouble() > (realSets ? 0.8 : 0.45)) return false;
             string k = SetTall[Ri(0, SetTall.Length)];
             float sc = Rf(1.0f, 1.25f);
             Vector3 sz = PSize(k) * sc;

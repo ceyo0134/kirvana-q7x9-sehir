@@ -1,0 +1,35 @@
+# dukkan / alcak binalar (on cephe +Z)
+C['r_bs_row'] = dict(src=S('370ca970'), rotY=-90, scale=0.8)
+C['r_bs_twin'] = dict(src=S('4038dd25'), rotY=90, scale=1)
+C['r_bs_brick'] = dict(src=S('3170993b'), rotY=0, scale=1)
+C['r_bs_shop'] = dict(src=S('548d4a0e'), rotY=0, fit=('y', 9))
+C['r_bs_ghetto'] = dict(src=S('a1497340'), rotY=0, fit=('y', 8.5))
+C['r_bs_fire'] = dict(src=S('87edf04d'), rotY=0, scale=1)
+C['r_bs_ofis1'] = dict(src=S('dcf171dc'), rotY=0, fit=('y', 16))
+C['r_bs_ofis2'] = dict(src=S('1f341f82'), rotY=0, fit=('y', 16))
+# gokdelenler
+C['r_bt_sing'] = dict(src=S('2305f0fe'), rotY=0, fit=('y', 68))
+C['r_bt_atl'] = dict(src=S('d96380fb'), rotY=0, fit=('y', 80))
+for k, n in [('a', 'Object_24'), ('b', 'Object_28'), ('c', 'Object_12'), ('d', 'Object_6'), ('e', 'Object_32'), ('f', 'Object_10')]:
+    C['r_bt_' + k] = dict(src=S('e0209ac5'), rotY=0, scale=38, only_re='^' + n + '$')
+# evler
+C['r_bh_shabby'] = dict(src=S('f4678340'), rotY=0, fit=('y', 9))
+C['r_bh_bung'] = dict(src=S('7af6b3aa'), rotY=0, fit=('y', 8.5))
+C['r_bh_wood'] = dict(src=S('5dcfdaa5'), rotY=0, scale=1.1)
+C['r_bh_amer'] = dict(src=S('798ffaea'), rotY=0, scale=1)
+# sanayi
+C['r_bi_ware'] = dict(src=S('08a4f422'), rotY=0, fit=('y', 12), only_re='^Object_2$')
+C['r_bi_fact'] = dict(src=S('0c37b0f9'), rotY=0, scale=1.15)
+C['r_bi_three'] = dict(src=S('320c2725'), rotY=0, scale=1.1)
+C['r_bi_saw'] = dict(src=S('e6e105d3'), rotY=0, fit=('x', 50))
+# agaclar (dusuk ucgenli, yaprak kartli)
+for k, n in [('a', '1'), ('b', '2'), ('c', '5')]:
+    C['r_tree_' + k] = dict(src=S('cdac82eb'), rotY=0, scale=1, only_re='^' + n + '_(bark|png)')
+# sokak esyalari
+C['r_bench'] = dict(src=S('2ee2bc87'), rotY=0, fit=('x', 1.9))
+C['r_hydrant'] = dict(src=S('0ee44866'), rotY=0, fit=('y', 0.85))
+C['r_trash_a'] = dict(src=S('f61aeec1'), rotY=0, fit=('y', 1.1), only_re='Grey')
+C['r_trash_b'] = dict(src=S('f61aeec1'), rotY=0, fit=('y', 1.1), only_re='Green')
+C['r_dumpster'] = dict(src=S('23f0a1c5'), rotY=0, scale=1.2)
+C['r_lamp'] = dict(src=S('1173b0c4'), rotY=90, scale=1.5, only_re='^polySurface60_', shift=(0, 1.42))
+C['r_lamp_park'] = dict(src=S('1173b0c4'), rotY=0, scale=1.5, only_re='^polySurface77_')

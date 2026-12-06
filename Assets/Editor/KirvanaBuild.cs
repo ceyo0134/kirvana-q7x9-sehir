@@ -167,8 +167,20 @@ public static class KirvanaBuild
 #if UNITY_2021_2_OR_NEWER
             if (car) ti.GetSourceTextureWidthAndHeight(out srcW, out srcH);
 #endif
-            int max = icon ? 512 : (city ? 1024 : (prop ? 256 : (car ? 4096 : 512)));
+            bool realProp = prop && Path.GetFileName(p).StartsWith("r_");
+            int max = icon ? 512 : (city ? 1024 : (realProp ? (Path.GetFileName(p).StartsWith("r_b") ? 2048 : 1024) : (prop ? 256 : (car ? 4096 : 512))));
             if (ti.maxTextureSize != max) { ti.maxTextureSize = max; changed = true; }
+            if (realProp)
+            {
+                TextureImporterPlatformSettings ps = ti.GetPlatformTextureSettings("Android");
+                if (!ps.overridden || ps.format != TextureImporterFormat.ASTC_6x6 || ps.maxTextureSize != max)
+                {
+                    ps.overridden = true; ps.format = TextureImporterFormat.ASTC_6x6; ps.maxTextureSize = max; ps.compressionQuality = 50;
+                    ti.SetPlatformTextureSettings(ps);
+                    changed = true;
+                }
+                if (ti.anisoLevel != 4) { ti.anisoLevel = 4; changed = true; }
+            }
             if (car)
             {
                 bool big = Mathf.Max(srcW, srcH) >= 4096;
@@ -989,25 +1001,41 @@ public static class KirvanaBuild
             {
                 string name = ReadStr(br);
                 Color col = new Color(br.ReadSingle(), br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                br.ReadSingle(); br.ReadSingle();
+                float metal = br.ReadSingle(), smooth = br.ReadSingle();   // carconv: (metal, 1 - puruzluluk)
                 br.ReadSingle(); br.ReadSingle(); br.ReadSingle();
-                br.ReadInt32();
+                int alphaMode = br.ReadInt32();
                 string tex = ReadStr(br);
                 string tp = PropDir + "/" + tex + ".png";
-                string ck;
-                if (!string.IsNullOrEmpty(tex) && File.Exists(tp)) ck = Md5(tp);
-                else ck = "c" + ColorUtility.ToHtmlStringRGB(col);
+                if (!File.Exists(tp)) tp = PropDir + "/" + tex + ".jpg";
+                bool real = key.StartsWith("r_");   // gercekci (Sketchfab) sehir modelleri
+                bool hasTex = !string.IsNullOrEmpty(tex) && File.Exists(tp);
+                // yaprak/cit gibi saydam dokular: kesik (cutout); dokusuz saydam (cam): yari saydam
+                int mode = 0;
+                if (real && alphaMode != 0) mode = hasTex ? 1 : 2;
+                string ck = hasTex ? Md5(tp) : "c" + ColorUtility.ToHtmlStringRGBA(col);
+                if (real) ck = "r" + ck + "_" + mode + "_" + ColorUtility.ToHtmlStringRGB(col);
                 Material m;
                 if (!cache.TryGetValue(ck, out m))
                 {
                     m = NewStd("pm_" + ck);
-                    SetMode(m, 0);
-                    Color g = ck.StartsWith("c") ? col.gamma : Color.white;
-                    g.a = 1f;
-                    m.color = g;
-                    m.SetFloat("_Metallic", 0f);
-                    m.SetFloat("_Glossiness", 0.24f);
-                    if (!ck.StartsWith("c")) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                    SetMode(m, mode);
+                    if (real)
+                    {
+                        Color g = col.gamma;
+                        g.a = mode == 2 ? Mathf.Clamp(col.a, 0.25f, 0.85f) : 1f;
+                        m.color = g;
+                        m.SetFloat("_Metallic", Mathf.Clamp(metal, 0f, 0.5f));
+                        m.SetFloat("_Glossiness", mode == 2 ? 0.85f : Mathf.Clamp(smooth, 0.08f, 0.6f));
+                    }
+                    else
+                    {
+                        Color g = !hasTex ? col.gamma : Color.white;
+                        g.a = 1f;
+                        m.color = g;
+                        m.SetFloat("_Metallic", 0f);
+                        m.SetFloat("_Glossiness", 0.24f);
+                    }
+                    if (hasTex) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
                     Save(m, ResPropMat + "/" + m.name + ".mat");
                     cache[ck] = m;
                 }

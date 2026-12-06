@@ -496,8 +496,19 @@ namespace Kirvana
             mb.Box(new Vector3(-0.22f, 6.15f, 1.9f), new Vector3(0.22f, 6.35f, 2.5f), 0, 0, 1, 1, 1);
             Mesh lamp = mb.Build("lamba");
             Material lm = Mats.Color(new Color(0.22f, 0.23f, 0.25f), 0.5f, 0.45f);
+            Material[] lampMats = null;
             GameObject lamps = new GameObject("lambalar");
             lamps.transform.SetParent(root, false);
+            // gercekci sokak lambasi modeli varsa onu kullan
+            GameObject lampPf = null;
+            if (propPf != null) propPf.TryGetValue("r_lamp", out lampPf);
+            if (lampPf != null)
+            {
+                MeshFilter lmf = lampPf.GetComponent<MeshFilter>();
+                if (lmf != null) lamp = lmf.sharedMesh;
+                MeshRenderer lmr = lampPf.GetComponent<MeshRenderer>();
+                if (lmr != null) lampMats = lmr.sharedMaterials;
+            }
             float o = ROAD_HALF + 1.2f;
             for (int i = 0; i <= N; i++)
                 for (int j = 0; j <= N; j++)
@@ -512,7 +523,8 @@ namespace Kirvana
                         g.transform.position = p;
                         g.transform.rotation = Quaternion.Euler(0, yaw, 0);
                         g.AddComponent<MeshFilter>().sharedMesh = lamp;
-                        g.AddComponent<MeshRenderer>().sharedMaterial = lm;
+                        MeshRenderer gmr = g.AddComponent<MeshRenderer>();
+                        if (lampMats != null) gmr.sharedMaterials = lampMats; else gmr.sharedMaterial = lm;
                         BoxCollider bc = g.AddComponent<BoxCollider>();
                         bc.center = new Vector3(0, 3.2f, 0);
                         bc.size = new Vector3(0.3f, 6.4f, 0.3f);
