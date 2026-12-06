@@ -636,26 +636,42 @@ namespace Kirvana
             yield return W(0.5f);
             yield return Shot("38_modifiye_sonra");
             L("modifiye kayit: " + PlayerPrefs.GetString("mod_" + mc.def.model, "-"));
-            // farkli govdelerde spoyler / plaka / numara yerlesimi
-            string[] models = { "taurino_furia", "t_suv", "g_bison", "t_hatch", "g_dominator", "g_sandking", "t_pikap", "g_granger" };
-            int[] spo = { 4, 2, 1, 2, 3, 0, 1, 2 };
-            for (int i = 0; i < models.Length; i++)
+            // TUM arabalarda spoyler yerlesimi (arkadan) + plaka + numara
+            List<CarDef> all = new List<CarDef>(CarLib.Heroes);
+            all.AddRange(CarLib.Civil);
+            for (int i = 0; i < all.Count; i++)
             {
-                CarDef d = CarLib.Find(models[i]);
-                if (d == null) continue;
-                Vector3 pos = sp + new Vector3(0f, 0.5f, -14f - i * 9f);
+                CarDef d = all[i];
+                Vector3 pos = sp + new Vector3(0f, 0.5f, -14f);
                 Vehicle v = CarLib.Spawn(d, pos, 0f);
-                Population.I.Release(v);
-                ModData m = new ModData { paint = (i * 5) % 16, finish = i % 4, spoiler = spo[i], spoilerMat = i % 3, plate = "CEYO " + (10 + i), number = 20 + i, rim = 1 + i, neon = i + 3, caliper = 0 };
+                v.rb.isKinematic = true;
+                int sk = 1 + i % (CarMods.SpoilerKeys.Length - 1);
+                ModData m = new ModData { paint = (i * 5) % 16, spoiler = sk, spoilerMat = i % 3, plate = "CEYO " + (10 + i), number = 20 + i };
                 CarMods.Apply(v, m);
-                yield return W(0.8f);
-                Transform vt = v.transform;
-                Cam(vt.position - vt.forward * 5.2f + vt.right * 2.6f + Vector3.up * 1.7f, vt.position + Vector3.up * 0.7f - vt.forward * 1f);
                 yield return W(0.4f);
-                yield return Shot("39_modifiye_" + models[i]);
-                CarMeta mm = v.GetComponent<CarMeta>();
+                Transform vt = v.transform;
+                Cam(vt.position - vt.forward * 5.4f + vt.right * 2.4f + Vector3.up * 2.1f, vt.position + Vector3.up * 0.8f - vt.forward * 1.2f);
+                yield return W(0.35f);
+                yield return Shot("44_spoyler_" + d.model);
                 CarMods.Geo geo = CarMods.Measure(v);
-                L("modifiye " + models[i] + ": boya=" + (mm != null ? mm.paint : "-") + " jant=" + (mm != null ? string.Join(",", mm.rims) : "-") + " bagaj y=" + geo.trunkY.ToString("0.00") + " plaka y=" + geo.plateY.ToString("0.00") + " z=" + geo.plateZ.ToString("0.00") + " yan x=" + geo.sideX.ToString("0.00"));
+                L("spoyler " + d.model + ": tip=" + CarMods.SpoilerKeys[sk] + " guverte z=" + geo.deckZ.ToString("0.00") + " gen=" + geo.deckW.ToString("0.00") + " bagaj y=" + geo.trunkY.ToString("0.00") + " arka nokta=" + geo.rear.Length);
+                Destroy(v.gameObject);
+            }
+            // jant degisimi: kucuk arabada her jant yakindan
+            {
+                Vehicle v = CarLib.Spawn(CarLib.Find("t_hatch"), sp + new Vector3(0f, 0.5f, -14f), 0f);
+                v.rb.isKinematic = true;
+                for (int r = 0; r <= CarMods.RimDonors.Length; r++)
+                {
+                    CarMods.Apply(v, new ModData { rim = r, rimColor = r % 3 == 2 ? 3 : -1 });
+                    yield return W(0.3f);
+                    Transform vt = v.transform;
+                    Vector3 wc = vt.TransformPoint(v.wheelPos[1]);
+                    Cam(wc + vt.right * 2.6f + vt.forward * 0.9f + Vector3.up * 0.35f, wc);
+                    yield return W(0.3f);
+                    yield return Shot("45_jant_" + r);
+                }
+                Destroy(v.gameObject);
             }
             g.rig.manual = false;
             // yaris egzozu: gaz ver birak (alev)

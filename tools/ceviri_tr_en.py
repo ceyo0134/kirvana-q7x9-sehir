@@ -561,6 +561,8 @@ Tüm arabalar senin!|All cars are yours!
 Can, zırh, silah ve araba tam!|Health, armor, gun and car restored!
 Bu panel sadece kurucuya açık.|This panel is for the founder only.
 GİRİŞ YAP / KAYIT OL|SIGN IN / SIGN UP
+Kuğu Boyun Kanat|Swan-neck wing
+Çift Kanat|Double wing
 '''
 import re, json
 SPK = r'^(Baran|Selin|Kemal Reis|Komiser Demir|Ceyo|Tolga|Çeteci|Kurye): '

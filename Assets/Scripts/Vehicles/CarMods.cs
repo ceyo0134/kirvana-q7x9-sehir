@@ -43,8 +43,9 @@ namespace Kirvana
         public static readonly int[] FinishPrice = { 0, 500, 900, 1400, 6000 };
         public static readonly string[] HeadNames = { "Stok", "Beyaz Xenon", "Sarı", "Buz Mavisi", "Mor" };
         public static readonly Color[] HeadColors = { Color.white, new Color(0.92f, 0.96f, 1f), new Color(1f, 0.78f, 0.25f), new Color(0.45f, 0.75f, 1f), new Color(0.7f, 0.35f, 1f) };
-        public static readonly string[] SpoilerNames = { "Yok", "Kuyruk (Ducktail)", "Sokak Kanadı", "GT Kanat", "Yarış Kanadı" };
-        public static readonly int[] SpoilerPrice = { 0, 1800, 3200, 6500, 9500 };
+        public static readonly string[] SpoilerNames = { "Yok", "Kuyruk (Ducktail)", "Sokak Kanadı", "GT Kanat", "Kuğu Boyun Kanat", "Yarış Kanadı", "Çift Kanat" };
+        public static readonly int[] SpoilerPrice = { 0, 1800, 3200, 6500, 7500, 9500, 8500 };
+        public static readonly string[] SpoilerKeys = { "", "s_lip", "s_street", "s_gt", "s_swan", "s_race", "s_double" };
         public static readonly string[] SpoilerMatNames = { "Gövde rengi", "Karbon", "Mat siyah" };
         public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
         public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
@@ -270,6 +271,20 @@ namespace Kirvana
         {
             public float minZ, maxZ, minY, maxY, width, length;
             public float trunkY, trunkZ, plateY, plateZ, sideX, sideY;
+            public float deckZ, deckW;          // arka ust yuzeyin (bagaj / tavan arkasi) arka kenari ve genisligi
+            public Vector3[] rear = new Vector3[0];
+
+            /// <summary>Govdenin (x,z) civarindaki en ust yuzey yuksekligi.</summary>
+            public float SurfY(float x, float z, float r)
+            {
+                float best = float.MinValue;
+                for (int i = 0; i < rear.Length; i++)
+                {
+                    Vector3 p = rear[i];
+                    if (Mathf.Abs(p.x - x) < r && Mathf.Abs(p.z - z) < r && p.y > best) best = p.y;
+                }
+                return best > float.MinValue ? best : trunkY;
+            }
         }
 
         static readonly Dictionary<string, Geo> geoCache = new Dictionary<string, Geo>();
@@ -317,7 +332,33 @@ namespace Kirvana
                     if (pz < float.MaxValue) g.plateZ = pz - 0.012f;
                 }
                 if (sX > 0.3f) g.sideX = sX;
+                // arka bolgenin ust yuzey noktalari (spoyler oturtmak icin)
+                List<Vector3> rl = new List<Vector3>();
+                float rz = g.minZ + L * 0.32f;
+                for (int i = 0; i < vs.Length; i++)
+                {
+                    Vector3 p = vs[i] + off;
+                    if (p.z < rz && p.y > g.minY + H * 0.35f) rl.Add(p);
+                }
+                if (rl.Count > 40000) { List<Vector3> d2 = new List<Vector3>(); int st = rl.Count / 40000 + 1; for (int i = 0; i < rl.Count; i += st) d2.Add(rl[i]); rl = d2; }
+                g.rear = rl.ToArray();
+                // arka ust yuzeyin arka kenari: ust bolgede (bagaj seviyesine yakin) en arkadaki nokta
+                float dz = float.MaxValue, dw = 0f;
+                for (int i = 0; i < g.rear.Length; i++)
+                {
+                    Vector3 p = g.rear[i];
+                    if (p.y > g.trunkY - 0.07f && Mathf.Abs(p.x) < W * 0.3f && p.z < dz) dz = p.z;
+                }
+                if (dz < float.MaxValue) g.deckZ = dz;
+                for (int i = 0; i < g.rear.Length; i++)
+                {
+                    Vector3 p = g.rear[i];
+                    if (p.y > g.trunkY - 0.2f && p.z < g.deckZ + L * 0.12f && Mathf.Abs(p.x) > dw) dw = Mathf.Abs(p.x);
+                }
+                if (dw > 0.4f) g.deckW = dw * 2f;
             }
+            if (g.deckZ == 0f) g.deckZ = g.minZ + g.length * 0.04f;
+            if (g.deckW <= 0f) g.deckW = g.width * 0.85f;
             geoCache[v.def.model] = g;
             return g;
         }
@@ -516,16 +557,26 @@ namespace Kirvana
             {
                 Transform w = v.wheels[i];
                 if (w == null) continue;
-                MeshFilter mf = w.GetComponent<MeshFilter>();
                 MeshRenderer mr = w.GetComponent<MeshRenderer>();
-                if (mf == null || mr == null) continue;
+                Transform old = w.Find("jant_mod");
                 Transform src = (i % 2 == 0) ? dl : dr;
                 if (src == null) src = dl != null ? dl : dr;
                 MeshFilter smf = src != null ? src.GetComponent<MeshFilter>() : null;
                 MeshRenderer smr = src != null ? src.GetComponent<MeshRenderer>() : null;
-                if (m.rim > 0 && smf != null && smr != null && smf.sharedMesh != null)
+                if (m.rim > 0 && smf != null && smr != null && smf.sharedMesh != null && baseWheelMesh[i] != null)
                 {
-                    mf.sharedMesh = smf.sharedMesh;
+                    // takilan jant: kendi tekerimizin capina, genisligine ve merkezine gore ayri bir nesnede
+                    GameObject j = old != null ? old.gameObject : new GameObject("jant_mod");
+                    if (old == null)
+                    {
+                        j.transform.SetParent(w, false);
+                        j.AddComponent<MeshFilter>();
+                        MeshRenderer nr = j.AddComponent<MeshRenderer>();
+                        nr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                        nr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.BlendProbes;
+                        AddToLod0(nr);
+                    }
+                    j.GetComponent<MeshFilter>().sharedMesh = smf.sharedMesh;
                     Material[] ms = smr.sharedMaterials;
                     Material[] dst = new Material[ms.Length];
                     for (int k = 0; k < ms.Length; k++)
@@ -533,20 +584,37 @@ namespace Kirvana
                         dst[k] = ms[k];
                         if (ms[k] != null && m.rimColor >= 0 && dmeta != null && In(dmeta.rims, ms[k].name)) dst[k] = RimMat(ms[k], m.rimColor);
                     }
-                    mr.sharedMaterials = dst;
-                    Bounds sb = smf.sharedMesh.bounds;
-                    float dr2 = Mathf.Max(sb.extents.y, sb.extents.z);
-                    float k2 = dr2 > 0.05f ? v.radius[i] / dr2 : 1f;
-                    w.localScale = Vector3.one * Mathf.Clamp(k2, 0.6f, 1.6f);
+                    j.GetComponent<MeshRenderer>().sharedMaterials = dst;
+                    Bounds ob = baseWheelMesh[i].bounds, db = smf.sharedMesh.bounds;
+                    float k2 = Mathf.Max(ob.extents.y, ob.extents.z) / Mathf.Max(0.05f, Mathf.Max(db.extents.y, db.extents.z));
+                    float kx = Mathf.Clamp(ob.extents.x / Mathf.Max(0.02f, db.extents.x), 0.6f, 1.7f);
+                    Vector3 sc = new Vector3(kx, k2, k2);
+                    j.transform.localScale = sc;
+                    j.transform.localRotation = Quaternion.identity;
+                    j.transform.localPosition = ob.center - Vector3.Scale(db.center, sc);
+                    if (mr != null) mr.enabled = false;
                 }
                 else
                 {
-                    if (baseWheelMesh[i] != null) mf.sharedMesh = baseWheelMesh[i];
-                    w.localScale = Vector3.one;
-                    // malzemeler RebuildMaterials'ta (jant rengi dahil) ayarlandi
-                    if (m.rim > 0 && baseWheelMats[i] != null) mr.sharedMaterials = baseWheelMats[i];
+                    if (old != null) Destroy(old.gameObject);
+                    if (mr != null) mr.enabled = true;
                 }
+                w.localScale = Vector3.one;
+                MeshFilter mf = w.GetComponent<MeshFilter>();
+                if (mf != null && baseWheelMesh[i] != null) mf.sharedMesh = baseWheelMesh[i];
             }
+        }
+
+        void AddToLod0(Renderer r)
+        {
+            LODGroup lg = GetComponent<LODGroup>();
+            if (lg == null) return;
+            LOD[] lods = lg.GetLODs();
+            if (lods.Length == 0) return;
+            List<Renderer> l = new List<Renderer>(lods[0].renderers);
+            if (!l.Contains(r)) l.Add(r);
+            lods[0].renderers = l.ToArray();
+            lg.SetLODs(lods);
         }
 
         void Lod(ModData m)
@@ -593,8 +661,7 @@ namespace Kirvana
                     GameObject h = new GameObject("kaliper_" + i);
                     h.transform.SetParent(transform, false);
                     hubs[i] = h.transform;
-                    MeshFilter mf = v.wheels[i].GetComponent<MeshFilter>();
-                    float hw = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.extents.x : 0.11f;
+                    float hw = baseWheelMesh[i] != null ? baseWheelMesh[i].bounds.extents.x : 0.11f;
                     float r = v.radius[i];
                     float side = v.wheelPos[i].x < 0f ? 1f : -1f;    // ice dogru
                     GameObject c = Prims.Part(PrimitiveType.Cube, h.transform, new Vector3(side * hw * 0.25f, r * 0.33f, -r * 0.2f), new Vector3(0.05f, r * 0.42f, r * 0.5f), caliperMat);
@@ -636,6 +703,7 @@ namespace Kirvana
             else if (m.spoilerMat == 2) mat = Mats.Color(new Color(0.02f, 0.02f, 0.022f), 0f, 0.25f);
             else mat = CurrentPaint();
             spoiler = Under("spoyler");
+            if (ModelSpoiler(m, g, mat)) return;
             Transform p = spoiler.transform;
             float W = g.width, y = g.trunkY, z = g.trunkZ;
             switch (m.spoiler)
@@ -666,6 +734,57 @@ namespace Kirvana
                     }
                     break;
             }
+        }
+
+        static readonly Dictionary<string, Vector3> strutCache = new Dictionary<string, Vector3>();
+
+        /// <summary>Sketchfab spoyler modeli: arabanin arka ust yuzeyine (genislik, arka kenar, ayak noktalarindaki yukseklik) gore oturtulur.</summary>
+        bool ModelSpoiler(ModData m, CarMods.Geo g, Material mat)
+        {
+            if (m.spoiler <= 0 || m.spoiler >= CarMods.SpoilerKeys.Length) return false;
+            string key = CarMods.SpoilerKeys[m.spoiler];
+            GameObject pf = Resources.Load<GameObject>("Props/" + key);
+            MeshFilter pmf = pf != null ? pf.GetComponent<MeshFilter>() : null;
+            if (pmf == null || pmf.sharedMesh == null) return false;
+            Mesh mesh = pmf.sharedMesh;
+            Bounds pb = mesh.bounds;
+            // ayak (en alt) noktalari: spoylerin govdeye degdigi yer
+            Vector3 strut;
+            if (!strutCache.TryGetValue(key, out strut))
+            {
+                strut = new Vector3(pb.extents.x * 0.6f, pb.min.y, pb.center.z);
+                if (mesh.isReadable)
+                {
+                    Vector3[] vs = mesh.vertices;
+                    float sx = 0f, sz = 0f; int n = 0;
+                    for (int i = 0; i < vs.Length; i++)
+                        if (vs[i].y < pb.min.y + pb.size.y * 0.06f) { sx += Mathf.Abs(vs[i].x); sz += vs[i].z; n++; }
+                    if (n > 0) strut = new Vector3(sx / n, pb.min.y, sz / n);
+                }
+                strutCache[key] = strut;
+            }
+            bool lip = key == "s_lip";
+            float width = Mathf.Clamp(g.deckW * (lip ? 0.9f : 0.95f), 0.9f, 2.1f);
+            float sc = width / Mathf.Max(0.1f, pb.size.x);
+            float depth = pb.size.z * sc;
+            float zc = g.deckZ + depth * 0.5f + (lip ? -0.02f : 0.04f);
+            float sz2 = zc + (strut.z - pb.center.z) * sc;
+            float sxw = Mathf.Max(0.12f, strut.x * sc);
+            float baseY = lip ? g.SurfY(0f, sz2, 0.18f) : Mathf.Min(g.SurfY(-sxw, sz2, 0.12f), g.SurfY(sxw, sz2, 0.12f));
+            GameObject go = Instantiate(pf, spoiler.transform);
+            go.name = key;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one * sc;
+            go.transform.localPosition = new Vector3(0f, baseY - 0.012f - pb.min.y * sc, zc - pb.center.z * sc);
+            MeshRenderer r = go.GetComponent<MeshRenderer>();
+            if (r != null)
+            {
+                Material[] ms = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < ms.Length; i++) ms[i] = mat;
+                r.sharedMaterials = ms;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            return true;
         }
 
         static void Piece(Transform parent, Vector3 pos, Vector3 scale, float rotX, Material mat)

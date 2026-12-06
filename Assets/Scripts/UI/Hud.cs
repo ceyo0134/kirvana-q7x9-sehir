@@ -863,7 +863,7 @@ namespace Kirvana
                 System.Array.Sort(all, (a, b) => a.price.CompareTo(b.price));
                 float rowH = 64 * S;
                 Rect content = new Rect(0, 0, w - 30 * S, all.Length * rowH);
-                scroll = GUI.BeginScrollView(view, scroll, content);
+                scroll = DragScroll(view, scroll, content);
                 for (int i = 0; i < all.Length; i++)
                 {
                     CarDef d = all[i];
@@ -1009,7 +1009,7 @@ namespace Kirvana
             Rect catV = new Rect(panel.x + 12 * S, panel.y + 66 * S, 200 * S, panel.height - 66 * S - 200 * S);
             float rowH = 52 * S;
             Rect catC = new Rect(0, 0, catV.width - 18 * S, ModShop.Cats.Length * (rowH + 4 * S));
-            modCatScroll = GUI.BeginScrollView(catV, modCatScroll, catC);
+            modCatScroll = DragScroll(catV, modCatScroll, catC);
             for (int i = 0; i < ModShop.Cats.Length; i++)
             {
                 Rect r = new Rect(0, i * (rowH + 4 * S), catC.width, rowH);
@@ -1024,7 +1024,7 @@ namespace Kirvana
             Rect optV = new Rect(catV.xMax + 10 * S, catV.y, panel.xMax - catV.xMax - 22 * S, catV.height);
             float ow = optV.width - 22 * S;
             Rect optC = new Rect(0, 0, ow, modOptH > 0 ? modOptH : optV.height);
-            modOptScroll = GUI.BeginScrollView(optV, modOptScroll, optC);
+            modOptScroll = DragScroll(optV, modOptScroll, optC);
             Rect a = new Rect(0, 0, ow, 0);
             float y = 0f, rh = 56 * S, gp = 6 * S;
             string c = ModShop.Cats[ModShop.cat];
@@ -1220,6 +1220,69 @@ namespace Kirvana
             }
         }
 
+        // ---------------------------------------------------------------- parmakla surukleyerek kaydirma
+        // Cubuk yerine listenin kendisi surukleniyor; birakinca biraz kaymaya devam eder. Surukleme sirasinda dugmeye basilmis sayilmaz.
+        Rect dragView;
+        bool dragOn, dragMoved;
+        Vector2 dragStart;
+        float dragVel, flingVel;
+        Rect flingView;
+        float lastScrollT;
+
+        Vector2 DragScroll(Rect view, Vector2 scroll, Rect content)
+        {
+            Event e = Event.current;
+            float maxY = Mathf.Max(0f, content.height - view.height);
+            bool inside = view.Contains(e.mousePosition);
+            switch (e.type)
+            {
+                case EventType.MouseDown:
+                    if (inside) { dragView = view; dragOn = true; dragMoved = false; dragStart = e.mousePosition; dragVel = 0f; flingVel = 0f; }
+                    break;
+                case EventType.MouseDrag:
+                    if (dragOn && dragView == view)
+                    {
+                        if (!dragMoved && Mathf.Abs(e.mousePosition.y - dragStart.y) > 12f * S) { dragMoved = true; GUIUtility.hotControl = 0; GUIUtility.keyboardControl = 0; }
+                        if (dragMoved)
+                        {
+                            scroll.y = Mathf.Clamp(scroll.y - e.delta.y, 0f, maxY);
+                            dragVel = Mathf.Lerp(dragVel, -e.delta.y / Mathf.Max(0.001f, Time.unscaledDeltaTime), 0.5f);
+                            GUIUtility.hotControl = 0;
+                            e.Use();
+                        }
+                    }
+                    break;
+                case EventType.MouseUp:
+                    if (dragOn && dragView == view)
+                    {
+                        dragOn = false;
+                        if (dragMoved) { flingVel = dragVel; flingView = view; dragMoved = false; e.Use(); }
+                    }
+                    break;
+                case EventType.Repaint:
+                    if (!dragOn && flingView == view && Mathf.Abs(flingVel) > 5f)
+                    {
+                        float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+                        scroll.y = Mathf.Clamp(scroll.y + flingVel * dt, 0f, maxY);
+                        flingVel *= Mathf.Exp(-dt * 4f);
+                        if (scroll.y <= 0f || scroll.y >= maxY) flingVel = 0f;
+                    }
+                    break;
+            }
+            scroll.y = Mathf.Clamp(scroll.y, 0f, maxY);
+            Vector2 r = GUI.BeginScrollView(view, scroll, content, false, false, GUIStyle.none, GUIStyle.none);
+            // ince konum cizgisi (sag kenar)
+            if (maxY > 1f && e.type == EventType.Repaint)
+            {
+                GUI.EndScrollView();
+                float bh = Mathf.Max(30f * S, view.height * view.height / content.height);
+                float by = view.y + (view.height - bh) * (scroll.y / maxY);
+                Box(new Rect(view.xMax - 5f * S, by, 4f * S, bh), new Color(1f, 1f, 1f, 0.35f));
+                r = GUI.BeginScrollView(view, scroll, content, false, false, GUIStyle.none, GUIStyle.none);
+            }
+            return new Vector2(r.x, scroll.y);
+        }
+
         // sahip olunan arabalar listesi (cekici + telefon); secilen CarDef doner
         CarDef OwnedList(Game g, Rect view)
         {
@@ -1228,7 +1291,7 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal);
             Rect content = new Rect(0, 0, view.width - 30 * S, Mathf.Max(1, l.Count) * rowH);
             CarDef picked = null;
-            scrollP = GUI.BeginScrollView(view, scrollP, content);
+            scrollP = DragScroll(view, scrollP, content);
             for (int i = 0; i < l.Count; i++)
             {
                 CarDef d = l[i];
@@ -1348,7 +1411,7 @@ namespace Kirvana
                 Rect view = new Rect(x, y, w, a.yMax - y - 84 * S);
                 float rowH = 62 * S;
                 Rect content = new Rect(0, 0, w - 26 * S, ds.Count * rowH);
-                scrollP = GUI.BeginScrollView(view, scrollP, content);
+                scrollP = DragScroll(view, scrollP, content);
                 for (int i = 0; i < ds.Count; i++)
                 {
                     Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
@@ -1483,7 +1546,7 @@ namespace Kirvana
                 Rect view = new Rect(x, y, w, listH);
                 float rowH = 52 * S;
                 Rect content = new Rect(0, 0, w - 26 * S, (o.remotes.Count + 1) * rowH);
-                scrollP = GUI.BeginScrollView(view, scrollP, content);
+                scrollP = DragScroll(view, scrollP, content);
                 Rect me = new Rect(0, 0, content.width, rowH - 4 * S);
                 Box(me, new Color(1, 1, 1, 0.08f));
                 Shadow(new Rect(me.x + 10 * S, me.y, me.width, me.height), (Account.I.IsFounder ? "★ " : "") + Account.I.username + "  (sen)", St(sLeft, 18, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
@@ -1526,7 +1589,7 @@ namespace Kirvana
             Rect lv = new Rect(x, y, w, Mathf.Max(60 * S, bottom - y - 40 * S));
             float rh = 64 * S;
             Rect lc = new Rect(0, 0, w - 26 * S, Mathf.Max(1, o.rooms.Count) * rh);
-            scrollP = GUI.BeginScrollView(lv, scrollP, lc);
+            scrollP = DragScroll(lv, scrollP, lc);
             for (int i = 0; i < o.rooms.Count; i++)
             {
                 Unity.Services.Lobbies.Models.Lobby l = o.rooms[i];
@@ -1712,7 +1775,7 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.2", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.3", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()

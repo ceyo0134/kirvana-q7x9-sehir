@@ -1658,7 +1658,7 @@ public static class KirvanaBuild
 #else
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
 #endif
-        PlayerSettings.bundleVersion = "2.2";
+        PlayerSettings.bundleVersion = "2.3";
         // IMZA (v2, Aralik 2026): yeni anahtar. Eski surumun (ceyocity.keystore) ustune KURULMAZ, bir kez silip kurmak gerekir.
         // Bundan sonraki her derleme bu ayni anahtarla imzalanir: guncellemeler hep USTUNE kurulur, kayitlar silinmez.
         string ks = Path.GetFullPath("Keystore/ceyocity2.keystore");
