@@ -40,7 +40,7 @@ Selin, Kemal Reis ve Komiser Demir'le yolları kesişir; 8 bağlantılı görevl
 | Taurino Furia | Lamborghini Aventador | BlackCube |
 | Corvallo Rosso | Ferrari 458 Italia | vicent091036 |
 | Nisora Kaze GT | Nissan Skyline GTR r35 | Black Snow |
-| Bavaro M-Spor | 2027 BMW M3 CS Handschalter | BMW'S Lost Proxy |
+| Bavaro M-Spor | BMW M3 (G80) | Sketchfab, CC Attribution (BMW logoları siyaha boyandı) |
 | Arrow Strale | McLaren 720s Spider | Mpgs Studios |
 | Ulak Van | 2005 Mercedes-Benz Sprinter | Res1n |
 | Trafik araçları | Generic passenger car pack | Comrade1280 |
