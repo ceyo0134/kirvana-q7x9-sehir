@@ -576,8 +576,11 @@ namespace Kirvana
             AddChat("★ " + from + " sana " + Util.Money(amount) + " gönderdi!");
         }
 
+        public static System.Action<string> OnChat;
+
         public void AddChat(string s)
         {
+            if (OnChat != null) OnChat(s);
             chat.Add(new KeyValuePair<float, string>(Time.unscaledTime, s));
             while (chat.Count > 6) chat.RemoveAt(0);
         }

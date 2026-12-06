@@ -15,6 +15,8 @@ namespace Kirvana
     {
         public static bool Active;
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
+        bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
+        string botCode = "", botPass = "";
         string dir;
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
@@ -28,12 +30,20 @@ namespace Kirvana
             {
                 if (a[i] == "-tour") on = true;
                 if (a[i] == "-tour2") { on = true; two = true; }
+                if (a[i] == "-bot") { on = true; }
                 if (a[i] == "-shotdir" && i + 1 < a.Length) d = a[i + 1];
             }
             if (!on) return false;
             Active = true;
             TourBot t = host.AddComponent<TourBot>();
             t.second = two;
+            for (int i = 0; i + 1 < a.Length; i++)
+            {
+                if (a[i] == "-bot") t.bot = true;
+                if (a[i] == "-kod") t.botCode = a[i + 1];
+                if (a[i] == "-sifre") t.botPass = a[i + 1];
+            }
+            if (System.Array.IndexOf(a, "-bot") >= 0) t.bot = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -41,6 +51,7 @@ namespace Kirvana
 
         void Start()
         {
+            if (bot) { StartCoroutine(Bot()); return; }
             if (second) { StartCoroutine(Second()); return; }
             PlayerPrefs.DeleteAll();
             StartCoroutine(Run());
@@ -111,6 +122,190 @@ namespace Kirvana
             Application.Quit();
         }
 
+        // ---------------------------------------------------------------- ceyobot: oyuncuyla oynayan uzaktan yonetilen oyuncu
+        readonly List<string> chatLog = new List<string>();
+        bool follow = true;
+        int cmdSeen;
+
+        IEnumerator Bot()
+        {
+            Game g = Game.I;
+            while (!g.Loaded) yield return null;
+            L("ceyobot basladi, kod=" + botCode);
+            if (Story.I != null) Story.I.FinishAll();
+            Online.OnChat += s => { chatLog.Add(System.DateTime.UtcNow.ToString("HH:mm:ss") + " " + s); };
+            Account ac = Account.I;
+            float t = 0f;
+            while (!ac.ready && t < 30f) { t += Time.unscaledDeltaTime; yield return null; }
+            ac.SignIn("ceyobot", "Ceyo1234.");
+            t = 0f; yield return null;
+            while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+            if (!ac.signedIn)
+            {
+                ac.SignUp("ceyobot", "Ceyo1234.");
+                t = 0f; yield return null;
+                while (ac.busy && t < 25f) { t += Time.unscaledDeltaTime; yield return null; }
+            }
+            L("hesap: " + ac.signedIn + " " + ac.username + " / " + ac.status);
+            Online o = Online.I;
+            for (int attempt = 0; attempt < 6 && !Online.InRoom; attempt++)
+            {
+                o.Join(null, botCode, botPass);
+                t = 0f; yield return null;
+                while (t < 30f && !Online.InRoom && o.state != 0) { t += Time.unscaledDeltaTime; yield return null; }
+                t = 0f;
+                while (t < 15f && Online.InRoom && !AnyPlaced(o)) { t += Time.unscaledDeltaTime; yield return null; }
+                L("katilma denemesi " + attempt + ": odada=" + Online.InRoom + " / " + o.status);
+                if (!Online.InRoom) yield return W(10f);
+            }
+            WriteBotState("baslangic");
+            if (!Online.InRoom) { L("odaya girilemedi"); yield return W(3f); Application.Quit(); yield break; }
+            // modifiyeli araba ile yanina gel
+            RemotePlayer h = Host(o);
+            Vector3 hp = h != null ? h.pos : g.PlayerPos;
+            PlayerPrefs.SetString("mod_g_entity", JsonUtility.ToJson(new ModData { paint = 10, finish = 3, spoiler = 5, spoilerMat = 1, neon = 7, rim = 2, rimColor = 15, caliper = 3, plate = "CEYOBOT", number = 7, exhaust = 2, smoke = 11 }));
+            Vehicle car = CarLib.Spawn(CarLib.Find("g_entity"), hp + Vector3.up * 2f, 0f);
+            Population.I.Release(car);
+            CarMods.ApplySaved(car);
+            g.EnterCar(car);
+            TeleportNear(car, h);
+            yield return W(1.5f);
+            o.Say("Selam! Ben ceyobot, geldim!");
+            float stateT = 0f, shotT = 5f, stuckT = 0f;
+            float end = Time.unscaledTime + 1800f;
+            while (Online.InRoom && Time.unscaledTime < end)
+            {
+                float dt = Time.unscaledDeltaTime;
+                h = Host(o);
+                ReadCommands(o, car, h);
+                if (g.car != car || car == null)
+                {
+                    if (car == null || car.exploded) { car = CarLib.Spawn(CarLib.Find("g_entity"), g.PlayerPos + Vector3.up * 2f, 0f); CarMods.ApplySaved(car); }
+                    if (g.inCar && g.car != car) g.ExitCar(true);
+                    g.EnterCar(car);
+                }
+                if (h != null && follow) Drive(car, h, dt, ref stuckT);
+                else { car.throttle = 0f; car.brake = 1f; car.steer = 0f; }
+                stateT -= dt; shotT -= dt;
+                if (stateT <= 0f) { stateT = 4f; WriteBotState("oyunda"); }
+                if (shotT <= 0f && h != null)
+                {
+                    shotT = 15f;
+                    Vector3 tp = o.TagPos(h);
+                    g.rig.manual = true;
+                    Vector3 from = car.transform.position + Vector3.up * 2.5f - Util.Flat(tp - car.transform.position).normalized * 4f;
+                    g.cam.transform.position = from;
+                    g.cam.transform.rotation = Quaternion.LookRotation(tp - from);
+                    yield return Shot("bot_goruntu");
+                    g.rig.manual = false;
+                }
+                yield return null;
+            }
+            WriteBotState("bitti");
+            if (Online.InRoom) { o.Say("Ben kaçtım, görüşürüz!"); yield return W(1.5f); o.Leave(); }
+            yield return W(3f);
+            L("ceyobot bitti");
+            Application.Quit();
+        }
+
+        static RemotePlayer Host(Online o)
+        {
+            RemotePlayer best = null;
+            foreach (RemotePlayer r in o.remotes.Values) { if (r.lastT <= 0f) continue; if (best == null || r.id == 0) best = r; }
+            return best;
+        }
+
+        void TeleportNear(Vehicle car, RemotePlayer h)
+        {
+            if (h == null || car == null) return;
+            Vector3 f = Util.Flat(h.rot * Vector3.forward);
+            if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+            f.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, f);
+            Vector3[] tries = { h.pos - f * 9f, h.pos + right * 4f - f * 6f, h.pos - right * 4f - f * 6f, h.pos + f * 9f, h.pos - f * 15f };
+            Vector3 p = h.pos - f * 9f;
+            foreach (Vector3 c in tries) if (Util.Free(c, 2.4f)) { p = c; break; }
+            car.transform.SetPositionAndRotation(p + Vector3.up * 1.2f, Quaternion.LookRotation(f));
+            car.rb.velocity = Vector3.zero; car.rb.angularVelocity = Vector3.zero;
+        }
+
+        void Drive(Vehicle car, RemotePlayer h, float dt, ref float stuckT)
+        {
+            Vector3 hf = Util.Flat(h.rot * Vector3.forward).normalized;
+            Vector3 target = h.inCar ? h.pos - hf * 8f : h.pos - hf * 5f;
+            Vector3 lp = car.transform.InverseTransformPoint(target);
+            float dist = Util.FlatDist(car.transform.position, target);
+            float ang = Mathf.Atan2(lp.x, lp.z) * Mathf.Rad2Deg;
+            if (dist > 70f) { TeleportNear(car, h); stuckT = 0f; return; }
+            float hs = h.vel.magnitude;
+            float want = dist < 6f ? 0f : Mathf.Clamp(hs + (dist - 8f) * 0.8f, 3f, 45f);
+            float sp = car.ForwardSpeed;
+            car.steer = Mathf.Clamp(ang / 30f, -1f, 1f);
+            car.handbrake = 0f;
+            if (Mathf.Abs(ang) > 110f && dist < 25f) { car.throttle = -0.7f; car.brake = 0f; car.steer = -car.steer; }
+            else if (sp < want - 1f) { car.throttle = 1f; car.brake = 0f; }
+            else if (sp > want + 3f) { car.throttle = 0f; car.brake = 0.8f; }
+            else { car.throttle = 0.3f; car.brake = 0f; }
+            if (dist < 6f && hs < 1f) { car.throttle = 0f; car.brake = 1f; }
+            if (Mathf.Abs(sp) < 1f && car.throttle > 0.5f) stuckT += dt; else stuckT = 0f;
+            if (stuckT > 4f) { TeleportNear(car, h); stuckT = 0f; }
+            car.nitroIn = dist > 35f;
+        }
+
+        void ReadCommands(Online o, Vehicle car, RemotePlayer h)
+        {
+            string f = Path.Combine(dir, "komut.txt");
+            if (!File.Exists(f)) return;
+            string[] lines;
+            try { lines = File.ReadAllLines(f); } catch { return; }
+            foreach (string ln in lines)
+            {
+                int bar = ln.IndexOf('|');
+                if (bar <= 0) continue;
+                int n;
+                if (!int.TryParse(ln.Substring(0, bar), out n) || n <= cmdSeen) continue;
+                cmdSeen = n;
+                string c = ln.Substring(bar + 1);
+                if (c == "/gel") TeleportNear(car, h);
+                else if (c == "/takip") follow = true;
+                else if (c == "/dur") follow = false;
+                else if (c == "/drift") StartCoroutine(Drift(car));
+                else if (c == "/korna") StartCoroutine(Horn(car));
+                else o.Say(c);
+                L("komut " + n + ": " + c);
+            }
+        }
+
+        IEnumerator Drift(Vehicle car)
+        {
+            bool f0 = follow; follow = false;
+            float t = 0f;
+            while (t < 3f && car != null) { car.throttle = 1f; car.handbrake = 1f; car.steer = 1f; car.brake = 0f; t += Time.deltaTime; yield return null; }
+            if (car != null) car.handbrake = 0f;
+            follow = f0;
+        }
+
+        IEnumerator Horn(Vehicle car)
+        {
+            for (int i = 0; i < 3; i++) { Hud.horn = true; yield return W(0.25f); Hud.horn = false; yield return W(0.15f); }
+        }
+
+        void WriteBotState(string phase)
+        {
+            Game g = Game.I;
+            Online o = Online.I;
+            StringBuilder b = new StringBuilder();
+            b.AppendLine("durum " + phase + " " + System.DateTime.UtcNow.ToString("HH:mm:ss"));
+            b.AppendLine("odada " + Online.InRoom + " kod " + o.roomCode + " " + o.status);
+            b.AppendLine("ben " + g.PlayerPos.ToString("F0") + " arabada " + g.inCar + " hiz " + (g.car != null ? (g.car.Speed * 3.6f).ToString("0") : "-"));
+            foreach (RemotePlayer r in o.remotes.Values)
+                b.AppendLine("oyuncu " + r.name + " id " + r.id + " konum " + r.pos.ToString("F0") + " arabada " + r.inCar + " model " + r.model + " hiz " + (r.vel.magnitude * 3.6f).ToString("0") + " uzaklik " + Util.FlatDist(r.pos, g.PlayerPos).ToString("0"));
+            b.AppendLine("--- sohbet");
+            int s0 = Mathf.Max(0, chatLog.Count - 30);
+            for (int i = s0; i < chatLog.Count; i++) b.AppendLine(chatLog[i]);
+            try { File.WriteAllText(Path.Combine(dir, "durum.txt"), b.ToString()); } catch { }
+        }
+
         static bool AnyPlaced(Online o)
         {
             foreach (RemotePlayer r in o.remotes.Values) if (r.lastT > 0f) return true;
@@ -120,7 +315,7 @@ namespace Kirvana
         void L(string s)
         {
             log.AppendLine("[" + Time.realtimeSinceStartup.ToString("0.0") + "] " + s);
-            File.WriteAllText(Path.Combine(dir, second ? "tour2.txt" : "tour.txt"), log.ToString());
+            File.WriteAllText(Path.Combine(dir, bot ? "bot_log.txt" : (second ? "tour2.txt" : "tour.txt")), log.ToString());
         }
 
         IEnumerator Shot(string name)
