@@ -1,5 +1,6 @@
-komut hazir
-url about:blank
-baslik 
+komut 1
+url https://login.unity.com/en/sign-in
+baslik Unity ID Account Login | Sign in
 
-tarayici hazir
+> goto "https://cloud.unity.com/"
+> wait 6000

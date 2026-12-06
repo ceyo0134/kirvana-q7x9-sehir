@@ -1,0 +1,19 @@
+a |  |  |  |  |  |  | 578 | 179
+h1 |  | Sign in |  |  |  |  | 683 | 257
+input | email |  |  | email | email | Email | 683 | 338
+button | submit | Continue |  |  |  |  | 683 | 396
+a |  | Create an account |  |  |  |  | 667 | 442
+button | button | Continue with Google | Google |  |  |  | 683 | 520
+button | button | Continue with Apple | Apple |  |  |  | 683 | 572
+button | button | Continue with Facebook | Facebook |  |  |  | 683 | 624
+button | button | Continue with SSO | Enterprise SSO |  |  |  | 683 | 676
+a |  | Legal |  |  |  |  | 274 | 852
+a |  | Privacy Policy |  |  |  |  | 346 | 852
+a |  | Cookies |  |  |  |  | 425 | 852
+a | button | Cookie Settings |  |  |  |  | 508 | 852
+a |  | Do Not Sell or Share My Personal Information |  |  |  |  | 692 | 852
+button | button | English | languageSwitcher.button.label | language-button |  |  | 1037 | 852
+button | submit | Cookie Settings | Privacy, Cookie Settings, Opens the preference center dialog | onetrust-pc-btn-handler |  |  | 889 | 842
+button | submit | Reject All |  | onetrust-reject-all-handler |  |  | 1028 | 842
+button | submit | Accept Cookies |  | onetrust-accept-btn-handler |  |  | 1167 | 842
+button | submit |  | Close |  |  |  | 1282 | 843
