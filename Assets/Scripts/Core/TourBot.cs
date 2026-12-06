@@ -139,6 +139,9 @@ namespace Kirvana
             Game g = Game.I;
             while (!g.Loaded) yield return null;
             L("ceyobot basladi, kod=" + botCode);
+            // sunucuda islemciyi yapay zekaya birak: dusuk kare hizi ve kalite
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = botHost ? 20 : 30;
             if (Story.I != null) Story.I.FinishAll();
             Online.OnChat += s => { chatLog.Add(System.DateTime.UtcNow.ToString("HH:mm:ss") + " " + s); };
             // gelen oyuncu mesajlari yapay zeka beynine: sohbet.txt satirlari "n|kim|mesaj"
