@@ -689,8 +689,8 @@ public static class KirvanaBuild
         body.SetFloat("_Glossiness", 0.6f);
         EditorUtility.SetDirty(body);
         Material inner = mats[0];
-        inner.SetFloat("_Metallic", 0.05f);
-        inner.SetFloat("_Glossiness", 0.3f);
+        inner.SetFloat("_Metallic", 0f);
+        inner.SetFloat("_Glossiness", 0.08f);
         EditorUtility.SetDirty(inner);
         if (mats.Length > 43) { mats[43].SetFloat("_Metallic", 0.3f); mats[43].SetFloat("_Glossiness", 0.4f); EditorUtility.SetDirty(mats[43]); }
         Material under = mats[1];
