@@ -330,9 +330,9 @@ namespace Kirvana
             // yaris yapay zekasi: rota boyunca 30 sn, kac kontrol noktasi gecildi / takilma
             {
                 List<Vector3> rc = Missions.RaceRoute(2, 1, 0, 8, new System.Random(7));
-                Vector3 st = City.Node(2, 1) + City.Dir(0) * 14f + City.RightOf(0) * 1.75f;
-                st.y = 0.5f;
-                Vehicle rv = CarLib.Spawn(CarLib.Find("g_dominator_gtx"), st, Mathf.Atan2(City.Dir(0).x, City.Dir(0).z) * Mathf.Rad2Deg);
+                Vector3 rst = City.Node(2, 1) + City.Dir(0) * 14f + City.RightOf(0) * 1.75f;
+                rst.y = 0.5f;
+                Vehicle rv = CarLib.Spawn(CarLib.Find("g_dominator_gtx"), rst, Mathf.Atan2(City.Dir(0).x, City.Dir(0).z) * Mathf.Rad2Deg);
                 Population.I.Release(rv);
                 rv.isParked = false; rv.handbrake = 0f; rv.brake = 0f;
                 RaceAI ai = rv.gameObject.AddComponent<RaceAI>();
