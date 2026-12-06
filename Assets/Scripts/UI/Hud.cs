@@ -1470,7 +1470,7 @@ namespace Kirvana
             {
                 Shadow(new Rect(x, y, w, 80 * S), "Online oynamak için önce Hesap uygulamasından giriş yap ya da kayıt ol.", St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
                 y += 90 * S;
-                if (Btn(new Rect(x, y, w, 60 * S), "HESAP", sBtn)) phonePage = 4;
+                if (Btn(new Rect(x, y, w, 60 * S), "HESAP", sBtn)) Go(4);
                 return;
             }
             if (Online.InRoom)
@@ -1514,7 +1514,7 @@ namespace Kirvana
                 return;
             }
             Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 28 * S;
-            if (Btn(new Rect(x, y, w * 0.58f, 54 * S), "ODA KUR", sBtn)) { phonePage = 7; if (string.IsNullOrEmpty(newName)) newName = Account.I.username + " odası"; }
+            if (Btn(new Rect(x, y, w * 0.58f, 54 * S), "ODA KUR", sBtn)) { Go(7); if (string.IsNullOrEmpty(newName)) newName = Account.I.username + " odası"; }
             if (Btn(new Rect(x + w * 0.62f, y, w * 0.38f, 54 * S), o.listing ? "..." : "YENİLE", sBtn)) o.Refresh();
             y += 62 * S;
             onCode = GUI.TextField(new Rect(x, y, w * 0.58f, 50 * S), onCode ?? "", 6, tf).ToUpperInvariant();
@@ -1567,7 +1567,7 @@ namespace Kirvana
                 y += 56 * S;
             }
             Shadow(new Rect(x, y, w, 44 * S), "Yarış, drift ve polis-hırsız modları sonraki güncellemede.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.55f)); y += 46 * S;
-            if (Btn(new Rect(x, y, w, 60 * S), "ODAYI KUR", sBtn)) { o.Create(newName, newPass, newMax, newMode); phonePage = 6; }
+            if (Btn(new Rect(x, y, w, 60 * S), "ODAYI KUR", sBtn)) { o.Create(newName, newPass, newMax, newMode); Go(6); }
             y += 66 * S;
             if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, y, w, 50 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
         }
@@ -1659,25 +1659,60 @@ namespace Kirvana
             Shadow(new Rect(0, H - 40 * S, W, 30 * S), "ceyo0134", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
+        // telefon sayfa numarasi -> ana menude ayni sayfa (hesap 3, online 4, oda kur 5)
+        void Go(int phonePg)
+        {
+            Game g = Game.I;
+            if (g != null && g.state == GameState.Title) menuPage = phonePg == 4 ? 3 : (phonePg == 6 ? 4 : 5);
+            else phonePage = phonePg;
+            scrollP = Vector2.zero;
+        }
+
+        void TitlePanel(Game g, string title)
+        {
+            Rect p = new Rect(50 * S, 24 * S, Mathf.Min(700 * S, W * 0.48f), H - 48 * S);
+            Box(p, new Color(0.04f, 0.09f, 0.1f, 0.95f));
+            Shadow(new Rect(p.x + 24 * S, p.y + 14 * S, p.width, 40 * S), title, St(sLeft, 30), new Color(0.45f, 1f, 0.65f));
+            Rect a = new Rect(p.x + 24 * S, p.y + 64 * S, p.width - 48 * S, p.height - 64 * S - 20 * S);
+            if (menuPage == 3) AccountPage(a.x, a.y, a.width, a);
+            else if (menuPage == 4) OnlinePage(a.x, a.y, a.width, a);
+            else CreateRoomPage(a.x, a.y, a.width, a);
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(a.x, a.yMax - 120 * S, a.width, 40 * S), shopMsg, St(sCenter, 19), new Color(1f, 0.85f, 0.3f));
+            float by = a.yMax - 60 * S;
+            if (Btn(new Rect(a.x, by, a.width * 0.48f, 58 * S), "GERİ", sBtn)) { menuPage = menuPage == 5 ? 4 : 0; scrollP = Vector2.zero; }
+        }
+
         void TitleMenu(Game g)
         {
             Box(new Rect(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f));
             Box(new Rect(W * 0.5f, 0, W * 0.12f, H), new Color(0, 0, 0, 0.25f));
+            if (Online.InRoom) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
             if (menuPage == 1) { SettingsPage(g); return; }
             if (menuPage == 2) { CreditsPage(); return; }
+            if (menuPage == 3) { TitlePanel(g, "HESAP"); return; }
+            if (menuPage == 4) { TitlePanel(g, "ONLINE"); return; }
+            if (menuPage == 5) { TitlePanel(g, "ODA KUR"); return; }
             Shadow(new Rect(60 * S, 60 * S, W * 0.5f, 110 * S), "CEYO CITY", St(sBig, 84, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));
             Shadow(new Rect(66 * S, 160 * S, W * 0.5f, 34 * S), "açık dünya • hikâye • yarış", St(sLeft, 22, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.75f));
-            float bw = 420 * S, bh = 70 * S, x = 66 * S, y = 240 * S;
+            float bw = 420 * S, bh = 60 * S, x = 66 * S, y = 214 * S;
             Story st = Story.I;
             bool cont = st != null && (st.progress > 0 || g.money != 500);
-            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 30))) { menuPage = 0; g.StartPlay(); return; }
-            y += bh + 16 * S;
+            Account ac = Account.I;
+            if (ac != null && ac.signedIn)
+                Shadow(new Rect(x + bw + 20 * S, y + 10 * S, W * 0.5f - bw - 90 * S, 40 * S), (ac.IsFounder ? "★ " : "") + ac.username, St(sLeft, 22), ac.IsFounder ? new Color(1f, 0.8f, 0.2f) : new Color(0.6f, 1f, 0.7f));
+            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 28))) { menuPage = 0; g.StartPlay(); return; }
+            y += bh + 12 * S;
+            if (Btn(new Rect(x, y, bw, bh), "ONLINE", sBtn)) { menuPage = 4; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && ac != null && ac.signedIn) Online.I.Refresh(); }
+            y += bh + 12 * S;
+            if (Btn(new Rect(x, y, bw, bh), ac != null && ac.signedIn ? "HESAP" : "GİRİŞ YAP / KAYIT OL", sBtn)) menuPage = 3;
+            y += bh + 12 * S;
             if (Btn(new Rect(x, y, bw, bh), "AYARLAR", sBtn)) menuPage = 1;
-            y += bh + 16 * S;
+            y += bh + 12 * S;
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.1", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.2", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()

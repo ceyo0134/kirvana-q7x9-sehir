@@ -565,6 +565,7 @@ namespace Kirvana
             t["Tüm arabalar senin!"] = "All cars are yours!";
             t["Can, zırh, silah ve araba tam!"] = "Health, armor, gun and car restored!";
             t["Bu panel sadece kurucuya açık."] = "This panel is for the founder only.";
+            t["GİRİŞ YAP / KAYIT OL"] = "SIGN IN / SIGN UP";
         }
     }
 }

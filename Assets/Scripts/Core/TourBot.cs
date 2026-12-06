@@ -879,6 +879,13 @@ namespace Kirvana
             g.ToTitle();
             yield return W(2f);
             yield return Shot("36_acilis_menusu");
+            Hud.menuPage = 3;
+            yield return W(0.5f);
+            yield return Shot("36b_menu_hesap");
+            Hud.menuPage = 4;
+            yield return W(0.5f);
+            yield return Shot("36c_menu_online");
+            Hud.menuPage = 0;
             g.StartPlay();
             yield return W(0.5f);
         }
