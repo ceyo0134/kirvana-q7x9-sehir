@@ -1,1 +1,1 @@
-{"id": 6, "actions": [{"click_text": "Reset your password"}, {"wait": 5000}]}
+{"id": 7, "actions": [{"click": "button:text-is(\"Confirm\")"}, {"wait": 6000}]}
