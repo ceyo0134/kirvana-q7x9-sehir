@@ -223,7 +223,7 @@ namespace Kirvana
             t["Görev başarısız oldu."] = "Mission failed.";
             t["Ceyo! Kaç yıl oldu be? Gel bakalım!"] = "Ceyo! How many years has it been? Come here!";
             t["Uzun hikâye. İş lazım Baran, cebimde 500 lira var."] = "Long story. I need work, Baran. I've got 500 bucks to my name.";
-            t["O BMW'yi senin için hazırladım. Ama önce eski ellerin duruyor mu görelim."] = "I got that BMW ready for you. But first let's see if you've still got it.";
+            t["O Bavaro'yu senin için hazırladım. Ama önce eski ellerin duruyor mu görelim."] = "I got that Bavaro ready for you. But first let's see if you've still got it.";
             t["Şehrin içinden kontrol noktaları koydum. Süre dolmadan hepsinden geç!"] = "I set up checkpoints across the city. Hit them all before time runs out!";
             t["Arabaya bin"] = "Get in the car";
             t["Arabadan indin!"] = "You left the car!";
@@ -342,7 +342,7 @@ namespace Kirvana
             t["Hikâye bitti! Serbest dolaş, arabaları topla, drift yap."] = "Story complete! Roam free, collect cars, drift.";
             t["CEYO CITY\nHİKÂYE TAMAMLANDI"] = "CEYO CITY\nSTORY COMPLETE";
             t["Ceyo! Sonunda şehre geldin!"] = "Ceyo! You finally made it to the city!";
-            t["BMW'n hemen yanında, anahtarı üstünde."] = "Your BMW is right next to you, keys are in it.";
+            t["Bavaro'n hemen yanında, anahtarı üstünde."] = "Your Bavaro is right next to you, keys are in it.";
             t["Garaja gel, haritadaki B işareti. Sana bir iş ayarladım."] = "Come to the garage, the B marker on the map. I've got a job for you.";
             t["Alo, Ceyo? Ben Selin. Baran numaranı verdi."] = "Hello, Ceyo? It's Selin. Baran gave me your number.";
             t["Senin için temiz bir işim var. Haritadaki S işaretine gel."] = "I've got a clean job for you. Come to the S marker on the map.";

@@ -545,7 +545,7 @@ namespace Kirvana
             yield return Say(
                 "Baran: Ceyo! Kaç yıl oldu be? Gel bakalım!",
                 "Ceyo: Uzun hikâye. İş lazım Baran, cebimde 500 lira var.",
-                "Baran: O BMW'yi senin için hazırladım. Ama önce eski ellerin duruyor mu görelim.",
+                "Baran: O Bavaro'yu senin için hazırladım. Ama önce eski ellerin duruyor mu görelim.",
                 "Baran: Şehrin içinden kontrol noktaları koydum. Süre dolmadan hepsinden geç!");
             Vehicle car = g.inCar ? g.car : null;
             if (car == null)
@@ -954,7 +954,7 @@ namespace Kirvana
             Game.I.Message("Ceyo City'ye hoş geldin!", 3f);
             Calls.Make("Baran", null,
                 "Baran: Ceyo! Sonunda şehre geldin!",
-                "Baran: BMW'n hemen yanında, anahtarı üstünde.",
+                "Baran: Bavaro'n hemen yanında, anahtarı üstünde.",
                 "Baran: Garaja gel, haritadaki B işareti. Sana bir iş ayarladım.");
         }
 
