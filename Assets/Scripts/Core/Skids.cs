@@ -174,7 +174,10 @@ namespace Kirvana
             return true;
         }
 
-        public void Puff(Vector3 p, Vector3 carVel, float k)
+        public void Puff(Vector3 p, Vector3 carVel, float k) { Puff(p, carVel, k, Color.clear); }
+
+        /// <summary>tint.a &gt; 0 ise renkli duman (modifiye: lastik dumani rengi).</summary>
+        public void Puff(Vector3 p, Vector3 carVel, float k, Color tint)
         {
             if (!Ayarlar.smoke || smoke == null) return;
             if (smokeBudget <= 0) return;
@@ -183,7 +186,9 @@ namespace Kirvana
             ep.position = p + Vector3.up * 0.25f + Random.insideUnitSphere * 0.15f;
             ep.velocity = carVel * 0.18f + Vector3.up * Random.Range(0.4f, 1f) + Random.insideUnitSphere * 0.5f;
             float g = Random.Range(0.82f, 0.95f);
-            ep.startColor = new Color(g, g, g + 0.02f, Mathf.Lerp(0.28f, 0.7f, k));
+            Color sc = new Color(g, g, g + 0.02f, Mathf.Lerp(0.28f, 0.7f, k));
+            if (tint.a > 0f) sc = new Color(Mathf.Lerp(tint.r, 1f, 0.15f) * g, Mathf.Lerp(tint.g, 1f, 0.15f) * g, Mathf.Lerp(tint.b, 1f, 0.15f) * g, sc.a);
+            ep.startColor = sc;
             ep.startSize = Random.Range(0.8f, 1.35f);
             ep.startLifetime = Random.Range(1.8f, 2.8f);
             smoke.Emit(ep, 1);

@@ -402,19 +402,70 @@ public static class KirvanaBuild
                 parts.Add(cp);
             }
         }
-        TuneCarMats(mats, area);
+        int paintIdx = TuneCarMats(mats, area);
         FixBavaro(key, mats);
         FixCivil(key, mats);
+        if (key == "bavaro_m") paintIdx = 0;
+
+        // --- modifiye icin malzeme rolleri: boya, jant, cam, on far (bunlar palete girmez, calisirken boyanir)
+        int n = mats.Length;
+        bool[] own = new bool[n];
+        List<string> rimL = new List<string>(), glassL = new List<string>(), headL = new List<string>();
+        {
+            Vector3[] cen = new Vector3[n];
+            float[] cw = new float[n], wheelA = new float[n];
+            float zmin = float.MaxValue, zmax = float.MinValue;
+            foreach (CarPart cp in parts)
+            {
+                bool wheelPart = cp.name.StartsWith("wheel");
+                foreach (CarSub sb in cp.subs)
+                    for (int k = 0; k + 2 < sb.I.Length; k += 3)
+                    {
+                        Vector3 a = sb.V[sb.I[k]] + cp.pivot, b = sb.V[sb.I[k + 1]] + cp.pivot, c = sb.V[sb.I[k + 2]] + cp.pivot;
+                        float ar = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
+                        cen[sb.mi] += (a + b + c) / 3f * ar; cw[sb.mi] += ar;
+                        if (wheelPart) wheelA[sb.mi] += ar;
+                        zmin = Mathf.Min(zmin, a.z); zmax = Mathf.Max(zmax, a.z);
+                    }
+            }
+            float zl = Mathf.Max(0.5f, zmax - zmin);
+            // jant: teker parcalarindaki en genis, koyu olmayan malzeme (lastik = en koyu)
+            int tire = -1, rim = -1; float tireLum = 9f, rimA = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                if (wheelA[i] <= 0f) continue;
+                Color c = mats[i].color;
+                if (mats[i].mainTexture != null && !string.IsNullOrEmpty(texName[i])) { Color t = AvgTex(texName[i]); c = new Color(c.r * t.r, c.g * t.g, c.b * t.b); }
+                float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                if (lum < tireLum && wheelA[i] > 0.05f) { tireLum = lum; tire = i; }
+            }
+            for (int i = 0; i < n; i++)
+            {
+                if (wheelA[i] <= 0f || i == tire || alphaMode[i] == 2) continue;
+                if (wheelA[i] > rimA) { rimA = wheelA[i]; rim = i; }
+            }
+            if (rim >= 0 && rim != paintIdx) { own[rim] = true; rimL.Add(mats[rim].name); }
+            for (int i = 0; i < n; i++)
+            {
+                if (cw[i] <= 0f) continue;
+                string nm = mats[i].name.ToLowerInvariant();
+                Vector3 cc = cen[i] / cw[i];
+                bool front = cc.z > zmin + zl * 0.72f;
+                if (alphaMode[i] == 2 && wheelA[i] <= 0f && !front) { own[i] = true; glassL.Add(mats[i].name); }
+                else if (front && (emissive[i] || nm.Contains("headl") || nm.Contains("head_l") || nm.Contains("xenon")) && wheelA[i] <= 0f && alphaMode[i] != 2)
+                { own[i] = true; headL.Add(mats[i].name); }
+            }
+            if (paintIdx >= 0) own[paintIdx] = true;
+        }
 
         // --- palet sinifi: 0 opak duz, 1 saydam duz, -1 kendi malzemesi (dokulu / isikli)
-        int n = mats.Length;
         int[] cls = new int[n];
         List<int> palO = new List<int>(), palT = new List<int>();
         int[] slot = new int[n];
         for (int i = 0; i < n; i++)
         {
             bool tex = mats[i].mainTexture != null;
-            if (tex || emissive[i]) { cls[i] = -1; continue; }
+            if (tex || emissive[i] || own[i]) { cls[i] = -1; continue; }
             if (alphaMode[i] == 2) { cls[i] = 1; slot[i] = palT.Count; palT.Add(i); }
             else { cls[i] = 0; slot[i] = palO.Count; palO.Add(i); }
         }
@@ -524,13 +575,26 @@ public static class KirvanaBuild
                 grp.RecalculateBounds();
             }
         }
-        Log(key + ": cizim " + drawBefore + " -> " + drawAfter + ", LOD1 ucgen " + lodTris);
+        Log(key + ": cizim " + drawBefore + " -> " + drawAfter + ", LOD1 ucgen " + lodTris + ", boya " + (paintIdx >= 0 ? mats[paintIdx].name : "-") + ", jant " + string.Join(",", rimL.ToArray()) + ", cam " + glassL.Count + ", far " + headL.Count);
+        Kirvana.CarMeta meta = root.AddComponent<Kirvana.CarMeta>();
+        meta.paint = paintIdx >= 0 ? mats[paintIdx].name : "";
+        meta.paintTexKeep = paintIdx >= 0 && mats[paintIdx].mainTexture != null && !string.IsNullOrEmpty(texName[paintIdx]) && Lum(AvgTex(texName[paintIdx])) > 0.5f;
+        meta.rims = rimL.ToArray();
+        meta.glass = glassL.ToArray();
+        meta.heads = headL.ToArray();
+        meta.paintIndex = paintIdx;
+        meta.lodSide = lastLodSide;
+        meta.lodPal = lastLodPal ?? new Color[0];
+        lastLodPal = null;
         string pp = ResCars + "/" + key + ".prefab";
         PrefabUtility.SaveAsPrefabAsset(root, pp);
         UnityEngine.Object.DestroyImmediate(root);
     }
 
     static Material lodMat;
+    static Color[] lastLodPal;
+    static int lastLodSide = 1;
+    static float Lum(Color c) { return c.r * 0.3f + c.g * 0.59f + c.b * 0.11f; }
     // Unity 2019 palet dokularini dogrusal okuyordu (renkler bu goruntuye gore ayarli); Unity 6'da ayni gorunum icin dogrusal
 #if UNITY_2022_1_OR_NEWER
     const bool PalLinear = true;
@@ -756,6 +820,8 @@ public static class KirvanaBuild
         }
         alb.SetPixels(pa); alb.Apply(false, false);
         mg.SetPixels(pm); mg.Apply(false, false);
+        lastLodPal = (Color[])pa.Clone();
+        lastLodSide = side;
         // arac basina palet dokusu: ortak malzeme yerine MaterialPropertyBlock kullanmamak icin her araca kendi LOD malzemesi
         string ap = GenMat + "/" + key + "_lod_renk.asset", gp = GenMat + "/" + key + "_lod_metal.asset";
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(ap) != null) AssetDatabase.DeleteAsset(ap);
@@ -850,7 +916,7 @@ public static class KirvanaBuild
         }
     }
 
-    static void TuneCarMats(Material[] mats, float[] area)
+    static int TuneCarMats(Material[] mats, float[] area)
     {
         int paint = -1;
         float best = 0f;
@@ -886,6 +952,7 @@ public static class KirvanaBuild
             m.SetFloat("_Glossiness", sm);
             EditorUtility.SetDirty(m);
         }
+        return paint;
     }
 
     // ---------------------------------------------------------------- goruntu efektleri

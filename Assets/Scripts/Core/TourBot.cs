@@ -519,9 +519,88 @@ namespace Kirvana
         bool driftTest;
 
         /// <summary>v2 ozellikleri: drift izi/dumani, telefon, kamera, arama, ayarlar, acilis menusu, Ingilizce.</summary>
+        /// <summary>Modifiye dukkani: onizleme, kategoriler, satin alma, farkli arabalarda spoyler/plaka yerlesimi.</summary>
+        IEnumerator Modifiye()
+        {
+            Game g = Game.I;
+            g.ApplyQuality(2);
+            g.AddMoney(250000);
+            int mi = Shops.I.kinds.IndexOf(ShopKind.Modifiye);
+            if (mi < 0) { L("modifiye dukkani yok"); yield break; }
+            if (g.inCar) g.ExitCar(true);
+            Vector3 sp = Shops.I.pos[mi];
+            Vehicle mc = CarLib.Spawn(CarLib.Starter, sp + Vector3.up * 0.5f, 0f);
+            Population.I.Release(mc);
+            CarMods.ApplySaved(mc);
+            g.EnterCar(mc);
+            yield return W(1.5f);
+            CarMeta meta = mc.GetComponent<CarMeta>();
+            L("modifiye meta: " + (meta != null ? "boya=" + meta.paint + " jant=" + string.Join(",", meta.rims) + " cam=" + meta.glass.Length + " far=" + meta.heads.Length : "YOK"));
+            Shops.I.open = mi;
+            g.SetState(GameState.Shop);
+            ModShop.Begin(mc);
+            yield return W(1.2f);
+            yield return Shot("38_modifiye_stok");
+            ModData p = ModShop.pending;
+            p.paint = 0; p.finish = 1; p.rim = 2; p.rimColor = 15; p.caliper = 3; p.spoiler = 3; p.spoilerMat = 1; p.height = -2;
+            p.tint = 3; p.neon = 8; p.head = 3; p.smoke = 11; p.plate = "CEYO 34"; p.exhaust = 2; p.number = 7; p.engine = 3; p.turbo = 1; p.brakes = 2;
+            ModShop.Preview();
+            string[] cs = { "BOYA", "JANT", "SPOYLER", "NEON", "YARIŞ NO", "FARLAR", "PERFORMANS" };
+            foreach (string c in cs)
+            {
+                ModShop.cat = System.Array.IndexOf(ModShop.Cats, c);
+                yield return W(1.3f);
+                yield return Shot("38_modifiye_" + c.Replace("Ş", "S").Replace("İ", "I").Replace(" ", "_").ToLowerInvariant());
+            }
+            L("modifiye satin al: " + ModShop.Buy() + "  para=" + g.money);
+            Shops.I.Close();
+            yield return W(0.6f);
+            Transform ct = mc.transform;
+            Cam(ct.position + ct.right * 4.5f - ct.forward * 5.5f + Vector3.up * 1.6f, ct.position + Vector3.up * 0.6f);
+            yield return W(0.5f);
+            yield return Shot("38_modifiye_sonra");
+            L("modifiye kayit: " + PlayerPrefs.GetString("mod_" + mc.def.model, "-"));
+            // farkli govdelerde spoyler / plaka / numara yerlesimi
+            string[] models = { "taurino_furia", "t_suv", "g_bison", "t_hatch", "g_dominator" };
+            int[] spo = { 4, 2, 1, 2, 3 };
+            for (int i = 0; i < models.Length; i++)
+            {
+                CarDef d = CarLib.Find(models[i]);
+                if (d == null) continue;
+                Vector3 pos = sp + new Vector3(0f, 0.5f, -14f - i * 9f);
+                Vehicle v = CarLib.Spawn(d, pos, 0f);
+                Population.I.Release(v);
+                ModData m = new ModData { paint = (i * 5) % 16, finish = i % 4, spoiler = spo[i], spoilerMat = i % 3, plate = "CEYO " + (10 + i), number = 20 + i, rim = 1 + i, neon = i + 3, caliper = 0 };
+                CarMods.Apply(v, m);
+                yield return W(0.8f);
+                Transform vt = v.transform;
+                Cam(vt.position - vt.forward * 5.2f + vt.right * 2.6f + Vector3.up * 1.7f, vt.position + Vector3.up * 0.7f - vt.forward * 1f);
+                yield return W(0.4f);
+                yield return Shot("39_modifiye_" + models[i]);
+                CarMeta mm = v.GetComponent<CarMeta>();
+                CarMods.Geo geo = CarMods.Measure(v);
+                L("modifiye " + models[i] + ": boya=" + (mm != null ? mm.paint : "-") + " jant=" + (mm != null ? string.Join(",", mm.rims) : "-") + " bagaj y=" + geo.trunkY.ToString("0.00") + " plaka y=" + geo.plateY.ToString("0.00") + " z=" + geo.plateZ.ToString("0.00") + " yan x=" + geo.sideX.ToString("0.00"));
+            }
+            g.rig.manual = false;
+            // yaris egzozu: gaz ver birak (alev)
+            drive = true;
+            yield return W(2.5f);
+            drive = false;
+            braking = false;
+            yield return W(0.15f);
+            Transform bt = mc.transform;
+            Cam(bt.position - bt.forward * 4.5f + Vector3.up * 1.2f + bt.right * 1.5f, bt.position + Vector3.up * 0.4f);
+            yield return Shot("38_modifiye_egzoz");
+            g.rig.manual = false;
+            braking = true;
+            yield return W(1.5f);
+            braking = false;
+        }
+
         IEnumerator YeniOzellikler()
         {
             Game g = Game.I;
+            yield return Modifiye();
             g.ApplyQuality(2);
             // drift: arabaya bin, gaz + el freni + direksiyon
             Vehicle dv = null;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Kirvana
 {
-    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci, Cekici }
+    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci, Cekici, Modifiye }
 
     /// <summary>Para harcanan yerler: galeri, tamirci (polisi sifirlar), silahci, hurdaci (araba sat).</summary>
     public class Shops : MonoBehaviour
@@ -16,12 +16,12 @@ namespace Kirvana
         public int open = -1;
         int lastClosed = -1;
         float sellCd;
-        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI", "ÇEKİCİ" };
-        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f), new Color(1f, 0.85f, 0.15f) };
+        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI", "ÇEKİCİ", "MODİFİYE" };
+        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f), new Color(1f, 0.85f, 0.15f), new Color(0.85f, 0.3f, 1f) };
 
         void Awake() { I = this; }
 
-        public bool NeedsCar(ShopKind k) { return k == ShopKind.Tamirci || k == ShopKind.Hurdaci; }
+        public bool NeedsCar(ShopKind k) { return k == ShopKind.Tamirci || k == ShopKind.Hurdaci || k == ShopKind.Modifiye; }
 
         public void Init()
         {
@@ -36,6 +36,9 @@ namespace Kirvana
             Add(ShopKind.Silahci, new Vector3(City.BC(5) + 30.3f, c, City.BC(1) + 8f), Vector3.zero, 0f);
             // Hurdaci: blok (6,3) dogu yolu
             Add(ShopKind.Hurdaci, new Vector3(City.R(6) + 5.25f, 0f, City.BC(3) + 10f), Vector3.zero, 0f);
+            // Modifiye: iki garaj (blok ortalarinda, yolun kenari)
+            Add(ShopKind.Modifiye, new Vector3(City.R(2) + 5.25f, 0f, City.BC(2) + 8f), Vector3.zero, 0f);
+            Add(ShopKind.Modifiye, new Vector3(City.R(5) - 5.25f, 0f, City.BC(4) - 8f), Vector3.zero, 0f);
             // Cekici: baslangic yakini kaldirim; satin alinan arabalar burada listelenir, secince yanina gelir
             Add(ShopKind.Cekici, new Vector3(City.BC(3) + 16f, c, City.BC(3) - 30.3f), Vector3.zero, 0f);
         }
@@ -68,14 +71,21 @@ namespace Kirvana
                     open = i;
                     if (g.inCar && g.car != null) { g.car.throttle = 0; g.car.brake = 1; }
                     g.SetState(GameState.Shop);
+                    if (kinds[i] == ShopKind.Modifiye) ModShop.Begin(g.car);
                     Sfx.UI(Sfx.pickup, 0.5f);
                     return;
                 }
             }
         }
 
+        void LateUpdate()
+        {
+            if (ModShop.active) ModShop.CamTick(Time.unscaledDeltaTime);
+        }
+
         public void Close()
         {
+            if (ModShop.active) ModShop.End();
             lastClosed = open;
             open = -1;
             Game.I.SetState(GameState.Playing);
@@ -155,6 +165,7 @@ namespace Kirvana
             {
                 Vehicle v = CarLib.Spawn(d, sp, yaw);
                 Population.I.Release(v);
+                CarMods.ApplySaved(v);
                 called[d.model] = v;
             }
             Sfx.UI(Sfx.pickup, 0.8f);
@@ -178,6 +189,7 @@ namespace Kirvana
             if (!Util.Free(sp, 2.4f)) sp += Vector3.right * 9f;
             Vehicle v = CarLib.Spawn(d, sp, spawnYaw[open]);
             Population.I.Release(v);
+            CarMods.ApplySaved(v);
             Track(v);
             Close();
             g.EnterCar(v);

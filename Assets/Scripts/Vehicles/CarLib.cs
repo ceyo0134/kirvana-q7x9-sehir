@@ -14,6 +14,8 @@ namespace Kirvana
         public int price;
         public CarRole role;
 
+        public CarDef Clone() { return (CarDef)MemberwiseClone(); }
+
         public CarDef(string model, string name, int price, float mass, float accel, float maxKmh, float grip, float steer, int drive, bool hero = false, CarRole role = CarRole.Normal, bool livery = false)
         {
             this.model = model; this.name = name; this.price = price; this.mass = mass; this.accel = accel; maxSpeed = maxKmh / 3.6f;

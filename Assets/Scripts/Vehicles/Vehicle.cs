@@ -28,6 +28,11 @@ namespace Kirvana
         public float nitro = 1f;
         public bool nitroIn, exploded;
         public float airT, driftScore, driftIdle;
+        // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
+        [System.NonSerialized] public Color smokeTint = Color.clear;
+        [System.NonSerialized] public float enginePitchMul = 1f, engineVolMul = 1f, nitroEff = 1f;
+        [System.NonSerialized] public bool owned;
+        public float SteerAngle { get { return steerAngle; } }
         float smokeT;
         Transform flameL, flameR;
 
@@ -238,10 +243,10 @@ namespace Kirvana
                 {
                     float r2 = Mathf.Clamp01(fwd / (def.maxSpeed * 1.3f));
                     engine += def.accel * def.mass * 1.1f * (1f - r2 * r2);
-                    nitro = Mathf.Max(0f, nitro - dt * 0.22f);
+                    nitro = Mathf.Max(0f, nitro - dt * 0.22f / Mathf.Max(0.5f, nitroEff));
                 }
             }
-            if (!nitroIn) nitro = Mathf.Min(1f, nitro + dt * 0.02f);
+            if (!nitroIn) nitro = Mathf.Min(1f, nitro + dt * 0.02f * nitroEff);
             if (shoveT > 0f) shoveT -= dt;
             int g = 0;
             for (int i = 0; i < 4; i++)
@@ -400,7 +405,7 @@ namespace Kirvana
                     Vector3 p = skidP[i];
                     if (!skidOn[i]) { skidLast[i] = p; skidOn[i] = true; }
                     else if (sk.Segment(skidLast[i], p, skidN[i], k)) skidLast[i] = p;
-                    if (puff && k > 0.35f && (!front[i] || k > 0.7f)) sk.Puff(p, vel, k);
+                    if (puff && k > 0.35f && (!front[i] || k > 0.7f)) sk.Puff(p, vel, k, smokeTint);
                 }
                 else skidOn[i] = false;
             }
@@ -425,8 +430,8 @@ namespace Kirvana
             {
                 float r = Mathf.Clamp01(Mathf.Abs(fwd) / def.maxSpeed);
                 float gearR = Mathf.Repeat(r * 5f, 1f);
-                engineSrc.pitch = 0.55f + r * 0.9f + gearR * 0.35f + throttle * 0.08f;
-                engineSrc.volume = engineOn && health > 0 ? 0.22f + Mathf.Abs(throttle) * 0.18f : 0f;
+                engineSrc.pitch = (0.55f + r * 0.9f + gearR * 0.35f + throttle * 0.08f) * enginePitchMul;
+                engineSrc.volume = engineOn && health > 0 ? (0.22f + Mathf.Abs(throttle) * 0.18f) * engineVolMul : 0f;
             }
             if (isPlayer)
             {

@@ -1,0 +1,846 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Kirvana
+{
+    /// <summary>Bir arabanin modifiye kaydi (model basina PlayerPrefs'te JSON).</summary>
+    [Serializable]
+    public class ModData
+    {
+        public int ver = 1;
+        public int paint = -1;       // renk (CarMods.Colors), -1 = stok
+        public int finish = 0;       // 0 parlak, 1 metalik, 2 mat, 3 inci, 4 krom
+        public int rim = 0;          // 0 stok, 1.. = CarMods.RimDonors
+        public int rimColor = -1;
+        public int caliper = -1;
+        public int spoiler = 0;      // 0 yok, 1 kuyruk, 2 sokak, 3 GT, 4 yaris
+        public int spoilerMat = 0;   // 0 govde rengi, 1 karbon, 2 mat siyah
+        public int height = 0;       // -3..+2 (2,5 cm adim)
+        public int tint = 0;         // 0..3
+        public int neon = -1;
+        public int head = 0;         // 0 stok, 1.. = CarMods.HeadColors
+        public int smoke = 0;        // 0 beyaz, 1.. = renk+1
+        public string plate = "";
+        public int exhaust = 0;      // 0 stok, 1 spor, 2 yaris (alev + patlama)
+        public int number = 0;       // 0 yok, 1-99 yaris numarasi
+        public int engine, brakes, turbo, susp, nitro;
+
+        public ModData Clone() { return (ModData)MemberwiseClone(); }
+    }
+
+    public static class CarMods
+    {
+        public static readonly string[] ColorNames = { "Kırmızı", "Bordo", "Turuncu", "Sarı", "Altın", "Yeşil", "Haki", "Turkuaz", "Mavi", "Lacivert", "Mor", "Pembe", "Beyaz", "Gümüş", "Gri", "Siyah" };
+        public static readonly Color[] Colors =
+        {
+            new Color(0.78f, 0.05f, 0.05f), new Color(0.38f, 0.02f, 0.06f), new Color(0.95f, 0.38f, 0.04f), new Color(0.96f, 0.78f, 0.06f),
+            new Color(0.78f, 0.6f, 0.24f), new Color(0.06f, 0.5f, 0.14f), new Color(0.32f, 0.35f, 0.19f), new Color(0.04f, 0.64f, 0.64f),
+            new Color(0.05f, 0.25f, 0.82f), new Color(0.04f, 0.07f, 0.24f), new Color(0.38f, 0.09f, 0.56f), new Color(0.96f, 0.38f, 0.66f),
+            new Color(0.93f, 0.93f, 0.93f), new Color(0.62f, 0.63f, 0.66f), new Color(0.28f, 0.29f, 0.31f), new Color(0.025f, 0.025f, 0.03f)
+        };
+        public static readonly string[] FinishNames = { "Parlak", "Metalik", "Mat", "İnci", "Krom" };
+        public static readonly int[] FinishPrice = { 0, 500, 900, 1400, 6000 };
+        public static readonly string[] HeadNames = { "Stok", "Beyaz Xenon", "Sarı", "Buz Mavisi", "Mor" };
+        public static readonly Color[] HeadColors = { Color.white, new Color(0.92f, 0.96f, 1f), new Color(1f, 0.78f, 0.25f), new Color(0.45f, 0.75f, 1f), new Color(0.7f, 0.35f, 1f) };
+        public static readonly string[] SpoilerNames = { "Yok", "Kuyruk (Ducktail)", "Sokak Kanadı", "GT Kanat", "Yarış Kanadı" };
+        public static readonly int[] SpoilerPrice = { 0, 1800, 3200, 6500, 9500 };
+        public static readonly string[] SpoilerMatNames = { "Gövde rengi", "Karbon", "Mat siyah" };
+        public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
+        public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
+        public static readonly int[] TintPrice = { 0, 400, 700, 1000 };
+        public static readonly string[] ExhaustNames = { "Stok", "Spor egzoz", "Yarış egzozu (alev)" };
+        public static readonly int[] ExhaustPrice = { 0, 1800, 4500 };
+        public static readonly string[] PerfNames = { "MOTOR", "FREN", "TURBO", "SÜSPANSİYON", "NİTRO" };
+        public static readonly int[] PerfMax = { 3, 3, 1, 3, 3 };
+        public static readonly int[][] PerfPrice =
+        {
+            new[] { 0, 4000, 9000, 16000 }, new[] { 0, 2500, 5000, 9000 }, new[] { 0, 15000 }, new[] { 0, 2000, 4500, 8000 }, new[] { 0, 3000, 6000, 10000 }
+        };
+        // jant degisimi: bu arabalarin tekerleri (oran ayarlanarak) takilir
+        public static readonly string[] RimDonors = { "taurino_furia", "arrow_strale", "corvallo_rosso", "g_entity", "nisora_kaze", "bavaro_m", "g_dominator_gtx", "g_alpha", "g_baller", "t_spor" };
+        public static readonly int[] RimPrice = { 6500, 6000, 5500, 5200, 4800, 4200, 3600, 3400, 3000, 2600 };
+
+        public static string RimName(int i)
+        {
+            if (i <= 0) return "Stok";
+            CarDef d = CarLib.Find(RimDonors[i - 1]);
+            return (d != null ? d.name : RimDonors[i - 1]) + " jantı";
+        }
+
+        public static ModData Load(string model)
+        {
+            string js = PlayerPrefs.GetString("mod_" + model, "");
+            if (string.IsNullOrEmpty(js)) return new ModData();
+            try { ModData m = JsonUtility.FromJson<ModData>(js); return m ?? new ModData(); }
+            catch { return new ModData(); }
+        }
+
+        public static void Save(string model, ModData m)
+        {
+            PlayerPrefs.SetString("mod_" + model, JsonUtility.ToJson(m));
+            PlayerPrefs.Save();
+        }
+
+        public static void ApplySaved(Vehicle v)
+        {
+            if (v == null || v.def == null) return;
+            v.owned = true;
+            ModData m = Load(v.def.model);
+            if (IsStock(m) && v.GetComponent<ModRig>() == null) return;
+            Apply(v, m);
+        }
+
+        public static bool IsStock(ModData m) { return Total(new ModData(), m, false) == 0 && m.paint < 0 && string.IsNullOrEmpty(m.plate) && m.number == 0; }
+
+        public static void Apply(Vehicle v, ModData m)
+        {
+            if (v == null) return;
+            ModRig r = v.GetComponent<ModRig>();
+            if (r == null) { r = v.gameObject.AddComponent<ModRig>(); r.Init(v); }
+            r.Apply(m);
+        }
+
+        /// <summary>Performans parcalarini taban arac degerlerine uygular.</summary>
+        public static CarDef Perf(CarDef b, ModData m)
+        {
+            CarDef d = b.Clone();
+            d.accel = b.accel * (1f + 0.07f * m.engine + 0.12f * m.turbo);
+            d.maxSpeed = b.maxSpeed * (1f + 0.035f * m.engine + 0.05f * m.turbo);
+            d.brake = b.brake * (1f + 0.15f * m.brakes);
+            d.grip = b.grip * (1f + 0.045f * m.susp);
+            return d;
+        }
+
+        // ---- fiyatlar: 'from' kayitli durum, 'to' secilen. Stoga donmek ucretsiz.
+        public struct Line { public string name; public int price; }
+
+        public static List<Line> Cart(ModData from, ModData to)
+        {
+            List<Line> l = new List<Line>();
+            if (to.paint != from.paint && to.paint >= 0) l.Add(new Line { name = "Boya: " + ColorNames[to.paint], price = 1500 });
+            if (to.finish != from.finish && to.finish > 0) l.Add(new Line { name = "Kaplama: " + FinishNames[to.finish], price = FinishPrice[to.finish] });
+            if (to.rim != from.rim && to.rim > 0) l.Add(new Line { name = RimName(to.rim), price = RimPrice[to.rim - 1] });
+            if (to.rimColor != from.rimColor && to.rimColor >= 0) l.Add(new Line { name = "Jant rengi: " + ColorNames[to.rimColor], price = 900 });
+            if (to.caliper != from.caliper && to.caliper >= 0) l.Add(new Line { name = "Kaliper: " + ColorNames[to.caliper], price = 700 });
+            if ((to.spoiler != from.spoiler || to.spoilerMat != from.spoilerMat) && to.spoiler > 0) l.Add(new Line { name = "Spoyler: " + SpoilerNames[to.spoiler], price = SpoilerPrice[to.spoiler] + (to.spoilerMat == 1 ? 1200 : 0) });
+            if (to.height != from.height && to.height != 0) l.Add(new Line { name = "Yükseklik: " + HeightNames[to.height + 3], price = 1200 });
+            if (to.tint != from.tint && to.tint > 0) l.Add(new Line { name = "Cam filmi: " + TintNames[to.tint], price = TintPrice[to.tint] });
+            if (to.neon != from.neon && to.neon >= 0) l.Add(new Line { name = "Neon: " + ColorNames[to.neon], price = 3000 });
+            if (to.head != from.head && to.head > 0) l.Add(new Line { name = "Far: " + HeadNames[to.head], price = 900 });
+            if (to.smoke != from.smoke && to.smoke > 0) l.Add(new Line { name = "Lastik dumanı: " + ColorNames[to.smoke - 1], price = 1200 });
+            if ((to.plate ?? "") != (from.plate ?? "") && !string.IsNullOrEmpty(to.plate)) l.Add(new Line { name = "Plaka: " + to.plate, price = 500 });
+            if (to.exhaust != from.exhaust && to.exhaust > 0) l.Add(new Line { name = ExhaustNames[to.exhaust], price = ExhaustPrice[to.exhaust] });
+            if (to.number != from.number && to.number > 0) l.Add(new Line { name = "Yarış numarası: " + to.number, price = 600 });
+            int[] f = { from.engine, from.brakes, from.turbo, from.susp, from.nitro }, t = { to.engine, to.brakes, to.turbo, to.susp, to.nitro };
+            for (int i = 0; i < 5; i++)
+                if (t[i] > f[i])
+                {
+                    int p = 0;
+                    for (int k = f[i] + 1; k <= t[i]; k++) p += PerfPrice[i][k];
+                    l.Add(new Line { name = PerfNames[i] + " seviye " + t[i], price = p });
+                }
+            return l;
+        }
+
+        public static int Total(ModData from, ModData to, bool unused = true)
+        {
+            int s = 0;
+            foreach (Line ln in Cart(from, to)) s += ln.price;
+            return s;
+        }
+
+        // ---------------------------------------------------------------- piksel yazi (plaka / numara)
+        static readonly string[] Glyphs =
+        {
+            "0E11111F111111", "1E11111E11111E", "0E11101010110E", "1E11111111111E", "1F10101E10101F", "1F10101E101010", "0E11101711110F",
+            "1111111F111111", "0E04040404040E", "0702020202120C", "11121418141211", "1010101010101F", "111B1515111111",
+            "11111915131111", "0E11111111110E", "1E11111E101010", "0E11111115120D", "1E11111E141211", "0F10100E01011E", "1F040404040404",
+            "1111111111110E", "11111111110A04", "1111111515150A", "11110A040A1111", "1111110A040404", "1F01020408101F",
+            "0E11131519110E", "040C040404040E", "0E11010204081F", "1F02040201110E", "02060A121F0202", "1F101E0101110E", "0608101E11110E",
+            "1F010204080808", "0E11110E11110E", "0E11110F01020C"
+        };
+
+        static int[] Glyph(char ch)
+        {
+            string g = null;
+            if (ch >= 'A' && ch <= 'Z') g = Glyphs[ch - 'A'];
+            else if (ch >= '0' && ch <= '9') g = Glyphs[26 + ch - '0'];
+            else if (ch == '-') g = "0000001F000000";
+            if (g == null) return null;
+            int[] rows = new int[7];
+            for (int i = 0; i < 7 && i * 2 + 1 < g.Length; i++) rows[i] = Convert.ToInt32(g.Substring(i * 2, 2), 16);
+            return rows;
+        }
+
+        public static string CleanPlate(string s)
+        {
+            if (s == null) return "";
+            s = s.ToUpperInvariant().Replace('Ç', 'C').Replace('Ğ', 'G').Replace('İ', 'I').Replace('Ö', 'O').Replace('Ş', 'S').Replace('Ü', 'U');
+            System.Text.StringBuilder b = new System.Text.StringBuilder();
+            foreach (char c in s)
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-') { if (b.Length < 8) b.Append(c); }
+            return b.ToString();
+        }
+
+        static void DrawText(Color32[] px, int w, int h, string text, int x0, int y0, int sc, Color32 col)
+        {
+            int x = x0;
+            foreach (char ch in text)
+            {
+                int[] g = Glyph(ch);
+                if (g != null)
+                    for (int r = 0; r < 7; r++)
+                        for (int c = 0; c < 5; c++)
+                            if ((g[r] & (1 << (4 - c))) != 0)
+                                for (int yy = 0; yy < sc; yy++)
+                                    for (int xx = 0; xx < sc; xx++)
+                                    {
+                                        int px_ = x + c * sc + xx, py = y0 + (6 - r) * sc + yy;
+                                        if (px_ >= 0 && px_ < w && py >= 0 && py < h) px[py * w + px_] = col;
+                                    }
+                x += 6 * sc;
+            }
+        }
+
+        public static Texture2D PlateTex(string text)
+        {
+            int w = 256, h = 64;
+            Color32[] px = new Color32[w * h];
+            Color32 white = new Color32(245, 245, 240, 255), black = new Color32(15, 15, 18, 255), blue = new Color32(20, 60, 170, 255);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool border = x < 4 || y < 4 || x >= w - 4 || y >= h - 4;
+                    px[y * w + x] = border ? black : (x < 30 ? blue : white);
+                }
+            DrawText(px, w, h, "TR", 4, 8, 2, white);
+            int tw = text.Length * 24 - 4;
+            DrawText(px, w, h, text, 30 + (w - 30 - tw) / 2, 18, 4, black);
+            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, true);
+            t.SetPixels32(px);
+            t.Apply(true);
+            t.anisoLevel = 4;
+            return t;
+        }
+
+        public static Texture2D NumberTex(int n)
+        {
+            int s = 96;
+            Color32[] px = new Color32[s * s];
+            float r = s * 0.48f;
+            for (int y = 0; y < s; y++)
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Mathf.Sqrt((x - s / 2f + 0.5f) * (x - s / 2f + 0.5f) + (y - s / 2f + 0.5f) * (y - s / 2f + 0.5f));
+                    px[y * s + x] = d > r ? new Color32(0, 0, 0, 0) : (d > r - 5f ? new Color32(15, 15, 18, 255) : new Color32(245, 245, 240, 255));
+                }
+            string t = n.ToString();
+            int sc = 5, tw = t.Length * 6 * sc - sc;
+            DrawText(px, s, s, t, (s - tw) / 2, (s - 7 * sc) / 2, sc, new Color32(15, 15, 18, 255));
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, true);
+            tex.SetPixels32(px);
+            tex.Apply(true);
+            return tex;
+        }
+
+        static Texture2D glowTex;
+        public static Texture2D GlowTex()
+        {
+            if (glowTex != null) return glowTex;
+            int n = 64;
+            glowTex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            Color[] px = new Color[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                    float d = Mathf.Max(Mathf.Abs(dx) * 0.85f, Mathf.Abs(dy)) * 0.6f + Mathf.Sqrt(dx * dx + dy * dy) * 0.4f;
+                    float a = Mathf.Clamp01(1f - d);
+                    px[y * n + x] = new Color(1, 1, 1, a * a);
+                }
+            glowTex.SetPixels(px);
+            glowTex.Apply();
+            glowTex.wrapMode = TextureWrapMode.Clamp;
+            return glowTex;
+        }
+
+        // ---------------------------------------------------------------- govde olculeri (model basina bir kez)
+        public class Geo
+        {
+            public float minZ, maxZ, minY, maxY, width, length;
+            public float trunkY, trunkZ, plateY, plateZ, sideX, sideY;
+        }
+
+        static readonly Dictionary<string, Geo> geoCache = new Dictionary<string, Geo>();
+
+        public static Geo Measure(Vehicle v)
+        {
+            Geo g;
+            if (geoCache.TryGetValue(v.def.model, out g)) return g;
+            g = new Geo();
+            Bounds b = v.body;
+            g.minZ = b.min.z; g.maxZ = b.max.z; g.minY = b.min.y; g.maxY = b.max.y; g.width = b.size.x; g.length = b.size.z;
+            g.trunkZ = b.min.z + b.size.z * 0.07f; g.trunkY = b.min.y + b.size.y * 0.72f;
+            g.plateZ = b.min.z - 0.01f; g.plateY = Mathf.Clamp(b.min.y + b.size.y * 0.35f, 0.35f, 0.85f);
+            g.sideX = b.max.x; g.sideY = b.min.y + b.size.y * 0.42f;
+            Transform bt = v.transform.Find("body");
+            MeshFilter mf = bt != null ? bt.GetComponent<MeshFilter>() : null;
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable)
+            {
+                Vector3[] vs = mf.sharedMesh.vertices;
+                Vector3 off = bt.localPosition;
+                float L = g.length, W = g.width;
+                float tY = float.MinValue, sX = 0f;
+                List<float> rearY = new List<float>();
+                float zA = g.minZ + L * 0.03f, zB = g.minZ + L * 0.12f;
+                float midZ = (g.minZ + g.maxZ) * 0.5f, H = g.maxY - g.minY;
+                for (int i = 0; i < vs.Length; i++)
+                {
+                    Vector3 p = vs[i] + off;
+                    float ax = Mathf.Abs(p.x);
+                    if (p.z > zA && p.z < zB && ax < W * 0.35f && p.y > tY) tY = p.y;
+                    if (p.z < g.minZ + L * 0.05f && ax < W * 0.3f) rearY.Add(p.y);
+                    if (Mathf.Abs(p.z - midZ) < L * 0.12f && p.y > g.minY + H * 0.32f && p.y < g.minY + H * 0.5f && ax > sX) sX = ax;
+                }
+                if (tY > float.MinValue) g.trunkY = tY;
+                if (rearY.Count > 10)
+                {
+                    rearY.Sort();
+                    g.plateY = Mathf.Clamp(rearY[rearY.Count * 45 / 100], 0.32f, 0.95f);
+                    float pz = float.MaxValue;
+                    for (int i = 0; i < vs.Length; i++)
+                    {
+                        Vector3 p = vs[i] + off;
+                        if (Mathf.Abs(p.y - g.plateY) < 0.1f && Mathf.Abs(p.x) < W * 0.2f && p.z < pz) pz = p.z;
+                    }
+                    if (pz < float.MaxValue) g.plateZ = pz - 0.012f;
+                }
+                if (sX > 0.3f) g.sideX = sX;
+            }
+            geoCache[v.def.model] = g;
+            return g;
+        }
+    }
+
+    /// <summary>Arabaya takili modifiye durumu: taban malzemeleri saklar, secilen parcalari uygular/geri alir.</summary>
+    public class ModRig : MonoBehaviour
+    {
+        Vehicle v;
+        CarMeta meta;
+        CarDef baseDef;
+        Vector3[] baseWheelPos;
+        MeshRenderer[] rends;
+        Material[][] baseMats;
+        Mesh[] baseWheelMesh = new Mesh[4];
+        Material[][] baseWheelMats = new Material[4][];
+        readonly Dictionary<Material, Material> inst = new Dictionary<Material, Material>();
+        Material lodBase, lodInst;
+        GameObject spoiler, neon, plateGo, numL, numR;
+        Transform[] hubs;
+        GameObject[] calipers;
+        Material caliperMat;
+        ModData cur;
+        int spoilerKey = -1;
+        string plateText = "";
+        int numShown;
+        bool backfire;
+        float prevThrottle, popT, popCd;
+        Transform flameL, flameR;
+        AudioSource popSrc;
+        static AudioClip popClip;
+
+        public void Init(Vehicle veh)
+        {
+            v = veh;
+            meta = GetComponent<CarMeta>();
+            baseDef = v.def;
+            baseWheelPos = (Vector3[])v.wheelPos.Clone();
+            List<MeshRenderer> l = new List<MeshRenderer>();
+            foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (mr.gameObject.name == "lod1" || mr.gameObject.name == "lod1w") continue;
+                l.Add(mr);
+            }
+            rends = l.ToArray();
+            baseMats = new Material[rends.Length][];
+            for (int i = 0; i < rends.Length; i++) baseMats[i] = rends[i].sharedMaterials;
+            for (int i = 0; i < 4; i++)
+            {
+                Transform w = v.wheels[i];
+                if (w == null) continue;
+                MeshFilter mf = w.GetComponent<MeshFilter>();
+                MeshRenderer mr = w.GetComponent<MeshRenderer>();
+                if (mf != null) baseWheelMesh[i] = mf.sharedMesh;
+                if (mr != null) baseWheelMats[i] = mr.sharedMaterials;
+            }
+            Transform lod = transform.Find("lod1");
+            if (lod != null) { MeshRenderer lr = lod.GetComponent<MeshRenderer>(); if (lr != null) lodBase = lr.sharedMaterial; }
+        }
+
+        Material Inst(Material b)
+        {
+            Material m;
+            if (!inst.TryGetValue(b, out m)) { m = new Material(b); m.name = b.name + "_mod"; inst[b] = m; }
+            return m;
+        }
+
+        static bool In(string[] names, string n)
+        {
+            if (names == null || string.IsNullOrEmpty(n)) return false;
+            foreach (string s in names) if (s == n) return true;
+            return false;
+        }
+
+        // taban malzemeye bakarak her renderer'da yerine konacak malzemeyi sec
+        void RebuildMaterials(ModData m)
+        {
+            string paint = meta != null ? meta.paint : "";
+            for (int i = 0; i < rends.Length; i++)
+            {
+                MeshRenderer r = rends[i];
+                if (r == null) continue;
+                int wi = WheelIndex(r.transform);
+                if (wi >= 0 && m.rim > 0) continue;    // degistirilmis jant: kendi malzemesi (asagida)
+                Material[] src = baseMats[i];
+                Material[] dst = new Material[src.Length];
+                for (int k = 0; k < src.Length; k++)
+                {
+                    Material b = src[k];
+                    dst[k] = b;
+                    if (b == null) continue;
+                    if (b.name == paint && (m.paint >= 0 || m.finish > 0)) dst[k] = PaintMat(b, m);
+                    else if (meta != null && In(meta.rims, b.name) && m.rimColor >= 0) dst[k] = RimMat(b, m.rimColor);
+                    else if (meta != null && In(meta.glass, b.name) && m.tint > 0) dst[k] = TintMat(b, m.tint);
+                    else if (meta != null && In(meta.heads, b.name) && m.head > 0) dst[k] = HeadMat(b, m.head);
+                }
+                r.sharedMaterials = dst;
+            }
+        }
+
+        int WheelIndex(Transform t)
+        {
+            for (int i = 0; i < 4; i++) if (v.wheels[i] != null && v.wheels[i] == t) return i;
+            return -1;
+        }
+
+        Material PaintMat(Material b, ModData m)
+        {
+            Material p = Inst(b);
+            Color c = m.paint >= 0 ? CarMods.Colors[m.paint] : b.color;
+            p.color = new Color(c.r, c.g, c.b, 1f);
+            p.mainTexture = (m.paint >= 0 && (meta == null || !meta.paintTexKeep)) ? null : b.mainTexture;
+            float met, sm;
+            switch (m.finish)
+            {
+                case 1: met = 0.62f; sm = 0.84f; break;
+                case 2: met = 0.05f; sm = 0.2f; break;
+                case 3: met = 0.38f; sm = 0.93f; break;
+                case 4: met = 1f; sm = 0.96f; break;
+                default: met = 0.18f; sm = 0.9f; break;
+            }
+            if (m.paint < 0 && m.finish == 0) { met = b.GetFloat("_Metallic"); sm = b.GetFloat("_Glossiness"); }
+            p.SetFloat("_Metallic", met);
+            p.SetFloat("_Glossiness", sm);
+            return p;
+        }
+
+        Material RimMat(Material b, int ci)
+        {
+            Material p = Inst(b);
+            p.color = CarMods.Colors[ci];
+            p.SetFloat("_Metallic", 0.55f);
+            p.SetFloat("_Glossiness", 0.78f);
+            return p;
+        }
+
+        Material TintMat(Material b, int t)
+        {
+            Material p = Inst(b);
+            Color c = b.color;
+            float k = 1f - 0.27f * t;
+            p.color = new Color(c.r * k, c.g * k, c.b * k, Mathf.Lerp(c.a, 0.94f, t / 3f));
+            return p;
+        }
+
+        Material HeadMat(Material b, int h)
+        {
+            Material p = Inst(b);
+            Color hc = CarMods.HeadColors[h];
+            Color be = b.IsKeywordEnabled("_EMISSION") ? b.GetColor("_EmissionColor") : Color.white;
+            float inten = Mathf.Max(1.2f, Mathf.Max(be.r, Mathf.Max(be.g, be.b)));
+            p.EnableKeyword("_EMISSION");
+            p.SetColor("_EmissionColor", hc * inten);
+            p.color = Color.Lerp(b.color, hc, 0.5f);
+            return p;
+        }
+
+        public void Apply(ModData m)
+        {
+            if (v == null) return;
+            m.plate = CarMods.CleanPlate(m.plate);
+            RebuildMaterials(m);
+            Rims(m);
+            Lod(m);
+            Calipers(m);
+            Spoiler(m);
+            Neon(m);
+            Plate(m);
+            Number(m);
+            // yukseklik
+            for (int i = 0; i < 4 && i < baseWheelPos.Length; i++) v.wheelPos[i] = baseWheelPos[i] + Vector3.up * (-m.height * 0.025f);
+            v.smokeTint = m.smoke > 0 ? CarMods.Colors[m.smoke - 1] : Color.clear;
+            v.enginePitchMul = m.exhaust == 0 ? 1f : (m.exhaust == 1 ? 0.92f : 0.86f);
+            v.engineVolMul = m.exhaust == 0 ? 1f : (m.exhaust == 1 ? 1.35f : 1.6f);
+            backfire = m.exhaust == 2;
+            v.def = CarMods.Perf(baseDef, m);
+            v.nitroEff = 1f + 0.3f * m.nitro;
+            cur = m.Clone();
+        }
+
+        void Rims(ModData m)
+        {
+            Transform dl = null, dr = null;
+            CarMeta dmeta = null;
+            if (m.rim > 0 && m.rim <= CarMods.RimDonors.Length)
+            {
+                GameObject pf = CarLib.Prefab(CarMods.RimDonors[m.rim - 1]);
+                if (pf != null)
+                {
+                    dl = pf.transform.Find("wheel-front-left");
+                    dr = pf.transform.Find("wheel-front-right");
+                    dmeta = pf.GetComponent<CarMeta>();
+                }
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                Transform w = v.wheels[i];
+                if (w == null) continue;
+                MeshFilter mf = w.GetComponent<MeshFilter>();
+                MeshRenderer mr = w.GetComponent<MeshRenderer>();
+                if (mf == null || mr == null) continue;
+                Transform src = (i % 2 == 0) ? dl : dr;
+                if (src == null) src = dl != null ? dl : dr;
+                MeshFilter smf = src != null ? src.GetComponent<MeshFilter>() : null;
+                MeshRenderer smr = src != null ? src.GetComponent<MeshRenderer>() : null;
+                if (m.rim > 0 && smf != null && smr != null && smf.sharedMesh != null)
+                {
+                    mf.sharedMesh = smf.sharedMesh;
+                    Material[] ms = smr.sharedMaterials;
+                    Material[] dst = new Material[ms.Length];
+                    for (int k = 0; k < ms.Length; k++)
+                    {
+                        dst[k] = ms[k];
+                        if (ms[k] != null && m.rimColor >= 0 && dmeta != null && In(dmeta.rims, ms[k].name)) dst[k] = RimMat(ms[k], m.rimColor);
+                    }
+                    mr.sharedMaterials = dst;
+                    Bounds sb = smf.sharedMesh.bounds;
+                    float dr2 = Mathf.Max(sb.extents.y, sb.extents.z);
+                    float k2 = dr2 > 0.05f ? v.radius[i] / dr2 : 1f;
+                    w.localScale = Vector3.one * Mathf.Clamp(k2, 0.6f, 1.6f);
+                }
+                else
+                {
+                    if (baseWheelMesh[i] != null) mf.sharedMesh = baseWheelMesh[i];
+                    w.localScale = Vector3.one;
+                    // malzemeler RebuildMaterials'ta (jant rengi dahil) ayarlandi
+                    if (m.rim > 0 && baseWheelMats[i] != null) mr.sharedMaterials = baseWheelMats[i];
+                }
+            }
+        }
+
+        void Lod(ModData m)
+        {
+            if (lodBase == null || meta == null || meta.paintIndex < 0 || meta.lodPal == null || meta.paintIndex >= meta.lodPal.Length) return;
+            Transform lod = transform.Find("lod1");
+            if (lod == null) return;
+            List<MeshRenderer> lr = new List<MeshRenderer>();
+            lr.Add(lod.GetComponent<MeshRenderer>());
+            foreach (Transform w in v.wheels) if (w != null) { Transform lw = w.Find("lod1w"); if (lw != null) lr.Add(lw.GetComponent<MeshRenderer>()); }
+            if (m.paint < 0)
+            {
+                foreach (MeshRenderer r in lr) if (r != null) r.sharedMaterial = lodBase;
+                return;
+            }
+            if (lodInst == null) { lodInst = new Material(lodBase); lodInst.name = lodBase.name + "_mod"; }
+            int side = Mathf.Max(1, meta.lodSide);
+            Texture2D t = new Texture2D(side, side, TextureFormat.RGBA32, false, true);
+            t.filterMode = FilterMode.Point; t.wrapMode = TextureWrapMode.Clamp;
+            Color[] pal = new Color[side * side];
+            for (int i = 0; i < pal.Length; i++) pal[i] = i < meta.lodPal.Length ? meta.lodPal[i] : Color.gray;
+            pal[meta.paintIndex] = CarMods.Colors[m.paint];
+            t.SetPixels(pal); t.Apply(false, false);
+            if (lodInst.mainTexture != null && lodInst.mainTexture != lodBase.mainTexture) Destroy(lodInst.mainTexture);
+            lodInst.mainTexture = t;
+            foreach (MeshRenderer r in lr) if (r != null) r.sharedMaterial = lodInst;
+        }
+
+        void Calipers(ModData m)
+        {
+            if (m.caliper < 0)
+            {
+                if (hubs != null) foreach (Transform h in hubs) if (h != null) h.gameObject.SetActive(false);
+                return;
+            }
+            if (caliperMat == null) caliperMat = new Material(Mats.Color(Color.red, 0.3f, 0.7f));
+            caliperMat.color = CarMods.Colors[m.caliper];
+            if (hubs == null)
+            {
+                hubs = new Transform[4];
+                for (int i = 0; i < 4; i++)
+                {
+                    if (v.wheels[i] == null) continue;
+                    GameObject h = new GameObject("kaliper_" + i);
+                    h.transform.SetParent(transform, false);
+                    hubs[i] = h.transform;
+                    MeshFilter mf = v.wheels[i].GetComponent<MeshFilter>();
+                    float hw = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.extents.x : 0.11f;
+                    float r = v.radius[i];
+                    float side = v.wheelPos[i].x < 0f ? 1f : -1f;    // ice dogru
+                    GameObject c = Prims.Part(PrimitiveType.Cube, h.transform, new Vector3(side * hw * 0.25f, r * 0.33f, -r * 0.2f), new Vector3(0.05f, r * 0.42f, r * 0.5f), caliperMat);
+                    c.transform.localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                    c.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            foreach (Transform h in hubs) if (h != null) h.gameObject.SetActive(true);
+        }
+
+        Transform Body()
+        {
+            Transform b = transform.Find("body");
+            return b != null ? b : transform;
+        }
+
+        GameObject Under(string name)
+        {
+            GameObject g = new GameObject(name);
+            Transform b = Body();
+            g.transform.SetParent(b, false);
+            // arac yerel koordinatlari -> govde yerel (govde hareketiyle birlikte oynasin)
+            g.transform.localPosition = -b.localPosition;
+            g.transform.localRotation = Quaternion.identity;
+            return g;
+        }
+
+        void Spoiler(ModData m)
+        {
+            int key = m.spoiler * 100 + m.spoilerMat * 10 + (m.paint + 1) * 1000 + m.finish * 100000;
+            if (key == spoilerKey && (spoiler != null || m.spoiler == 0)) return;
+            spoilerKey = key;
+            if (spoiler != null) Destroy(spoiler);
+            spoiler = null;
+            if (m.spoiler <= 0) return;
+            CarMods.Geo g = CarMods.Measure(v);
+            Material mat;
+            if (m.spoilerMat == 1) mat = Mats.Color(new Color(0.045f, 0.045f, 0.05f), 0.4f, 0.85f);
+            else if (m.spoilerMat == 2) mat = Mats.Color(new Color(0.02f, 0.02f, 0.022f), 0f, 0.25f);
+            else mat = CurrentPaint();
+            spoiler = Under("spoyler");
+            Transform p = spoiler.transform;
+            float W = g.width, y = g.trunkY, z = g.trunkZ;
+            switch (m.spoiler)
+            {
+                case 1:
+                    Piece(p, new Vector3(0, y + 0.02f, g.minZ + g.length * 0.035f), new Vector3(W * 0.74f, 0.035f, 0.17f), -14f, mat);
+                    break;
+                case 2:
+                    Piece(p, new Vector3(0, y + 0.14f, z), new Vector3(W * 0.8f, 0.03f, 0.25f), -5f, mat);
+                    for (int s = -1; s <= 1; s += 2) Piece(p, new Vector3(s * W * 0.27f, y + 0.07f, z + 0.02f), new Vector3(0.035f, 0.14f, 0.08f), 0f, mat);
+                    break;
+                case 3:
+                    Piece(p, new Vector3(0, y + 0.3f, z - 0.02f), new Vector3(W * 0.94f, 0.035f, 0.3f), -7f, mat);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Piece(p, new Vector3(s * W * 0.47f, y + 0.28f, z - 0.02f), new Vector3(0.02f, 0.16f, 0.36f), 0f, mat);
+                        Piece(p, new Vector3(s * W * 0.28f, y + 0.15f, z + 0.02f), new Vector3(0.04f, 0.3f, 0.1f), 0f, mat);
+                    }
+                    break;
+                default:
+                    Piece(p, new Vector3(0, y + 0.42f, z - 0.06f), new Vector3(W * 1.0f, 0.04f, 0.36f), -9f, mat);
+                    Piece(p, new Vector3(0, y + 0.48f, z - 0.21f), new Vector3(W * 1.0f, 0.03f, 0.14f), -24f, mat);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        Piece(p, new Vector3(s * W * 0.5f, y + 0.42f, z - 0.1f), new Vector3(0.025f, 0.24f, 0.48f), 0f, mat);
+                        Piece(p, new Vector3(s * W * 0.2f, y + 0.2f, z + 0.12f), new Vector3(0.04f, 0.4f, 0.09f), 0f, mat);
+                        Piece(p, new Vector3(s * W * 0.2f, y + 0.455f, z + 0.03f), new Vector3(0.04f, 0.05f, 0.22f), 0f, mat);
+                    }
+                    break;
+            }
+        }
+
+        static void Piece(Transform parent, Vector3 pos, Vector3 scale, float rotX, Material mat)
+        {
+            GameObject g = Prims.Part(PrimitiveType.Cube, parent, pos, scale, mat);
+            g.transform.localRotation = Quaternion.Euler(rotX, 0f, 0f);
+        }
+
+        Material CurrentPaint()
+        {
+            string paint = meta != null ? meta.paint : "";
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] == null) continue;
+                Material[] src = baseMats[i];
+                Material[] now = rends[i].sharedMaterials;
+                for (int k = 0; k < src.Length && k < now.Length; k++)
+                    if (src[k] != null && src[k].name == paint) return now[k];
+            }
+            return Mats.Color(new Color(0.5f, 0.5f, 0.52f), 0.3f, 0.8f);
+        }
+
+        void Neon(ModData m)
+        {
+            if (m.neon < 0) { if (neon != null) Destroy(neon); neon = null; return; }
+            Color c = CarMods.Colors[m.neon];
+            if (neon == null)
+            {
+                neon = new GameObject("neon");
+                neon.transform.SetParent(transform, false);
+                GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(q.GetComponent<Collider>());
+                q.transform.SetParent(neon.transform, false);
+                q.transform.localPosition = new Vector3(v.body.center.x, 0.04f, v.body.center.z);
+                q.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                q.transform.localScale = new Vector3(v.width * 1.6f, v.length * 1.25f, 1f);
+                Material gm = new Material(Shader.Find("Sprites/Default"));
+                gm.mainTexture = CarMods.GlowTex();
+                gm.renderQueue = 2470;
+                MeshRenderer qr = q.GetComponent<MeshRenderer>();
+                qr.sharedMaterial = gm;
+                qr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                qr.receiveShadows = false;
+                for (int s = -1; s <= 1; s += 2)
+                    Prims.Part(PrimitiveType.Cube, neon.transform, new Vector3(s * v.width * 0.42f, 0.2f, v.body.center.z), new Vector3(0.03f, 0.02f, v.length * 0.6f), Mats.EmitUnique(c, 3f));
+            }
+            foreach (MeshRenderer r in neon.GetComponentsInChildren<MeshRenderer>())
+            {
+                Material mm = r.sharedMaterial;
+                if (mm.shader.name == "Sprites/Default") mm.color = new Color(c.r, c.g, c.b, 0.85f);
+                else { mm.color = c; mm.SetColor("_EmissionColor", c * 3f); }
+            }
+        }
+
+        void Plate(ModData m)
+        {
+            if (string.IsNullOrEmpty(m.plate)) { if (plateGo != null) Destroy(plateGo); plateGo = null; plateText = ""; return; }
+            if (plateGo != null && plateText == m.plate) return;
+            if (plateGo != null) Destroy(plateGo);
+            plateText = m.plate;
+            CarMods.Geo g = CarMods.Measure(v);
+            plateGo = Under("plaka");
+            GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(q.GetComponent<Collider>());
+            q.transform.SetParent(plateGo.transform, false);
+            q.transform.localPosition = new Vector3(0f, g.plateY, g.plateZ);
+            q.transform.localRotation = Quaternion.identity;   // Unity quad'i -Z'ye bakar: arkadan gorunur
+            q.transform.localScale = new Vector3(0.52f, 0.13f, 1f);
+            Material pm = new Material(Mats.Color(Color.white, 0f, 0.45f));
+            pm.mainTexture = CarMods.PlateTex(m.plate);
+            MeshRenderer r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = pm;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        void Number(ModData m)
+        {
+            if (m.number <= 0) { if (numL != null) Destroy(numL); if (numR != null) Destroy(numR); numL = numR = null; numShown = 0; return; }
+            if (numL != null && numShown == m.number) return;
+            if (numL != null) Destroy(numL);
+            if (numR != null) Destroy(numR);
+            numShown = m.number;
+            CarMods.Geo g = CarMods.Measure(v);
+            Material cm = Resources.Load<Material>("Mat/Cutout");
+            Material nm = cm != null ? new Material(cm) : new Material(Mats.Color(Color.white));
+            nm.mainTexture = CarMods.NumberTex(m.number);
+            nm.color = Color.white;
+            float zc = (g.minZ + g.maxZ) * 0.5f - g.length * 0.04f;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                GameObject h = Under(s < 0 ? "numara_sol" : "numara_sag");
+                GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(q.GetComponent<Collider>());
+                q.transform.SetParent(h.transform, false);
+                q.transform.localPosition = new Vector3(s * (g.sideX + 0.008f), g.sideY, zc);
+                q.transform.localRotation = Quaternion.Euler(0f, s < 0 ? 90f : -90f, 0f);
+                q.transform.localScale = Vector3.one * 0.5f;
+                MeshRenderer r = q.GetComponent<MeshRenderer>();
+                r.sharedMaterial = nm;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (s < 0) numL = h; else numR = h;
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (v == null) return;
+            if (hubs != null)
+                for (int i = 0; i < 4; i++)
+                {
+                    if (hubs[i] == null || v.wheels[i] == null || !hubs[i].gameObject.activeSelf) continue;
+                    hubs[i].localPosition = v.wheels[i].localPosition;
+                    hubs[i].localRotation = Quaternion.Euler(0f, i < 2 ? v.SteerAngle : 0f, 0f);
+                }
+            if (!backfire || !v.isPlayer) { if (flameL != null) { flameL.gameObject.SetActive(false); flameR.gameObject.SetActive(false); } return; }
+            float dt = Time.deltaTime;
+            popCd -= dt;
+            float r = Mathf.Clamp01(v.ForwardSpeed / Mathf.Max(1f, v.def.maxSpeed));
+            if (prevThrottle > 0.7f && v.throttle < 0.2f && r > 0.25f && popCd <= 0f && v.engineOn) { Pop(); popCd = 0.35f; }
+            else if (v.throttle < 0.1f && r > 0.45f && popCd <= 0f && UnityEngine.Random.value < dt * 2.5f && v.engineOn) { Pop(); popCd = 0.25f; }
+            prevThrottle = v.throttle;
+            popT -= dt;
+            if (flameL != null)
+            {
+                bool on = popT > 0f;
+                flameL.gameObject.SetActive(on);
+                flameR.gameObject.SetActive(on);
+                if (on) { float k = 0.25f + UnityEngine.Random.value * 0.3f; flameL.localScale = new Vector3(0.11f, 0.11f, k); flameR.localScale = flameL.localScale; }
+            }
+        }
+
+        void Pop()
+        {
+            if (flameL == null)
+            {
+                Material fm = Mats.Emit(new Color(1f, 0.45f, 0.1f), 3.5f);
+                float z = v.body.min.z - 0.15f;
+                flameL = Prims.Part(PrimitiveType.Cube, transform, new Vector3(-0.35f, 0.36f, z), new Vector3(0.11f, 0.11f, 0.3f), fm).transform;
+                flameR = Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.35f, 0.36f, z), new Vector3(0.11f, 0.11f, 0.3f), fm).transform;
+            }
+            popT = 0.07f + UnityEngine.Random.value * 0.05f;
+            if (popClip == null) popClip = MakePop();
+            if (popSrc == null)
+            {
+                popSrc = gameObject.AddComponent<AudioSource>();
+                popSrc.spatialBlend = 0f;
+                popSrc.playOnAwake = false;
+            }
+            popSrc.pitch = UnityEngine.Random.Range(0.85f, 1.2f);
+            popSrc.PlayOneShot(popClip, 0.55f * Ayarlar.volume);
+        }
+
+        static AudioClip MakePop()
+        {
+            int sr = 22050, n = (int)(sr * 0.11f);
+            float[] d = new float[n];
+            System.Random rnd = new System.Random(7);
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)sr;
+                float noise = (float)rnd.NextDouble() * 2f - 1f;
+                lp += (noise - lp) * 0.35f;
+                float env = Mathf.Exp(-t * 38f);
+                d[i] = Mathf.Clamp((lp * 0.9f + Mathf.Sin(t * 2f * Mathf.PI * 75f) * 0.6f) * env, -1f, 1f);
+            }
+            AudioClip c = AudioClip.Create("egzoz_patlama", n, 1, sr, false);
+            c.SetData(d, 0);
+            return c;
+        }
+
+        void OnDestroy()
+        {
+            foreach (Material m in inst.Values) if (m != null) Destroy(m);
+            if (lodInst != null) Destroy(lodInst);
+        }
+    }
+}

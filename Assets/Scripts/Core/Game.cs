@@ -123,6 +123,7 @@ namespace Kirvana
             first.health = 1000f;
             Population.I.Release(first);
             if (Shops.I != null) Shops.I.Track(first);
+            CarMods.ApplySaved(first);
 
             money = PlayerPrefs.GetInt("para2", 500);
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;

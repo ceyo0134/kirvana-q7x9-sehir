@@ -843,6 +843,7 @@ namespace Kirvana
             Shops sh = Shops.I;
             if (sh == null || sh.open < 0) { g.SetState(GameState.Playing); return; }
             ShopKind k = sh.OpenKind;
+            if (k == ShopKind.Modifiye) { ModShopMenu(g); return; }
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
             Rect panel = new Rect(W * 0.5f - 500 * S, 30 * S, 1000 * S, H - 60 * S);
             Box(panel, new Color(0.08f, 0.09f, 0.12f, 0.95f));
@@ -914,6 +915,301 @@ namespace Kirvana
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
                 Shadow(new Rect(panel.x, panel.yMax - 170 * S, panel.width, 50 * S), shopMsg, sCenter, new Color(1f, 0.85f, 0.3f));
             if (Shops.I.open >= 0 && Btn(new Rect(panel.x + panel.width * 0.5f - 160 * S, panel.yMax - 96 * S, 320 * S, 76 * S), "ÇIK", sBtn)) sh.Close();
+        }
+
+        // ---------------------------------------------------------------- modifiye dukkani
+        Vector2 modCatScroll, modOptScroll;
+
+        void ModSet(System.Action<ModData> f)
+        {
+            if (ModShop.pending == null) return;
+            f(ModShop.pending);
+            ModShop.Preview();
+            Sfx.UI(Sfx.pickup, 0.25f);
+        }
+
+        string PriceTag(bool owned, bool stock, int price)
+        {
+            if (owned) return "TAKILI";
+            if (stock) return "STOK";
+            return Util.Money(price);
+        }
+
+        // satir: secili / takili gosterimi + fiyat
+        bool ModRow(Rect r, string label, string tag, bool selected, bool owned)
+        {
+            Box(r, selected ? new Color(0.85f, 0.3f, 1f, 0.35f) : new Color(1, 1, 1, 0.06f));
+            if (selected) Box(new Rect(r.x, r.y, 6 * S, r.height), new Color(0.85f, 0.3f, 1f, 1f));
+            GUIStyle st = St(sLeft, 21, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold);
+            Shadow(new Rect(r.x + 16 * S, r.y, r.width * 0.62f, r.height), label, st, Color.white);
+            Shadow(new Rect(r.x + r.width * 0.6f, r.y, r.width * 0.38f, r.height), tag, St(sLeft, 19, (int)TextAnchor.MiddleRight, (int)FontStyle.Bold), owned ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.9f, 0.5f));
+            return GUI.Button(r, "", GUIStyle.none);
+        }
+
+        // renk izgarasi: -1 = stok/yok hucresi
+        void ColorGrid(Rect area, ref float y, int cur, int saved, string stockLabel, int price, System.Action<int> set)
+        {
+            int cols = 4;
+            float gap = 8 * S, cw = (area.width - gap * (cols - 1)) / cols, ch = 58 * S;
+            for (int i = -1; i < CarMods.Colors.Length; i++)
+            {
+                int ix = i + 1;
+                Rect c = new Rect(area.x + (ix % cols) * (cw + gap), y + (ix / cols) * (ch + gap), cw, ch);
+                bool sel = cur == i;
+                if (sel) Box(new Rect(c.x - 3 * S, c.y - 3 * S, c.width + 6 * S, c.height + 6 * S), Color.white);
+                if (i < 0)
+                {
+                    Box(c, new Color(0.2f, 0.2f, 0.22f, 1f));
+                    Shadow(c, stockLabel, St(sCenter, 17), Color.white);
+                }
+                else
+                {
+                    Box(c, CarMods.Colors[i]);
+                    if (saved == i) Shadow(new Rect(c.x, c.yMax - 22 * S, c.width, 20 * S), "✓", St(sCenter, 16), Color.white);
+                }
+                if (GUI.Button(c, "", GUIStyle.none)) set(i);
+            }
+            int rows = (CarMods.Colors.Length + 1 + cols - 1) / cols;
+            y += rows * (ch + gap);
+            string nm = cur >= 0 ? CarMods.ColorNames[cur] : stockLabel;
+            Shadow(new Rect(area.x, y, area.width, 30 * S), nm + "   " + (cur == saved ? "(takılı)" : (cur < 0 ? "" : Util.Money(price))), St(sLeft, 19), new Color(1f, 0.9f, 0.5f));
+            y += 36 * S;
+        }
+
+        void ModShopMenu(Game g)
+        {
+            Shops sh = Shops.I;
+            Event ev = Event.current;
+            Rect panel = new Rect(W - 620 * S, 14 * S, 606 * S, H - 28 * S);
+            // arac goruntusunde parmakla kaydirinca kamera doner
+            if (ev.type == EventType.MouseDrag && ev.mousePosition.x < panel.x)
+            {
+                ModShop.userYaw += ev.delta.x * 0.35f;
+                ModShop.userPitch = Mathf.Clamp(ModShop.userPitch + ev.delta.y * 0.15f, -12f, 40f);
+                ev.Use();
+            }
+            Box(panel, new Color(0.05f, 0.055f, 0.075f, 0.9f));
+            Shadow(new Rect(panel.x + 20 * S, panel.y + 10 * S, 360 * S, 50 * S), "MODİFİYE", St(sLeft, 36), Shops.Colors[(int)ShopKind.Modifiye]);
+            Shadow(new Rect(panel.xMax - 300 * S, panel.y + 16 * S, 280 * S, 44 * S), Util.Money(g.money), St(sMoney, 28), new Color(0.45f, 0.95f, 0.45f));
+            Rect exitR = new Rect(panel.xMax - 196 * S, panel.yMax - 78 * S, 180 * S, 64 * S);
+            if (ModShop.pending == null || ModShop.car == null)
+            {
+                Shadow(new Rect(panel.x + 24 * S, panel.y + 90 * S, panel.width - 48 * S, 200 * S),
+                    ModShop.car != null && ModShop.car.def.role != CarRole.Normal ? "Polis, taksi ve otobüse modifiye yapılmaz." : "Bu araba senin değil.\nGaleriden satın aldığın arabalara modifiye yapabilirsin.", St(sLeft, 23), Color.white);
+                if (Btn(exitR, "ÇIK", sBtn)) sh.Close();
+                return;
+            }
+            ModData p = ModShop.pending, sv = ModShop.saved;
+            Shadow(new Rect(20 * S, 16 * S, panel.x - 40 * S, 40 * S), ModShop.car.def.name, St(sLeft, 30), Color.white);
+            Shadow(new Rect(20 * S, 56 * S, panel.x - 40 * S, 30 * S), "Kaydırarak arabayı döndür", St(sLeft, 17), new Color(1, 1, 1, 0.6f));
+
+            // kategoriler
+            Rect catV = new Rect(panel.x + 12 * S, panel.y + 66 * S, 200 * S, panel.height - 66 * S - 200 * S);
+            float rowH = 52 * S;
+            Rect catC = new Rect(0, 0, catV.width - 18 * S, ModShop.Cats.Length * (rowH + 4 * S));
+            modCatScroll = GUI.BeginScrollView(catV, modCatScroll, catC);
+            for (int i = 0; i < ModShop.Cats.Length; i++)
+            {
+                Rect r = new Rect(0, i * (rowH + 4 * S), catC.width, rowH);
+                bool sel = ModShop.cat == i;
+                Box(r, sel ? new Color(0.85f, 0.3f, 1f, 0.55f) : new Color(1, 1, 1, 0.07f));
+                Shadow(new Rect(r.x + 10 * S, r.y, r.width - 12 * S, r.height), ModShop.Cats[i], St(sLeft, 18, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
+                if (GUI.Button(r, "", GUIStyle.none) && !sel) { ModShop.cat = i; ModShop.userYaw = 0f; ModShop.userPitch = 0f; modOptScroll = Vector2.zero; }
+            }
+            GUI.EndScrollView();
+
+            // secenekler
+            Rect optV = new Rect(catV.xMax + 10 * S, catV.y, panel.xMax - catV.xMax - 22 * S, catV.height);
+            float ow = optV.width - 22 * S;
+            Rect optC = new Rect(0, 0, ow, modOptH > 0 ? modOptH : optV.height);
+            modOptScroll = GUI.BeginScrollView(optV, modOptScroll, optC);
+            Rect a = new Rect(0, 0, ow, 0);
+            float y = 0f, rh = 56 * S, gp = 6 * S;
+            string c = ModShop.Cats[ModShop.cat];
+            GUIStyle sub = St(sLeft, 19, -1, (int)FontStyle.Bold);
+            if (c == "BOYA")
+            {
+                ColorGrid(a, ref y, p.paint, sv.paint, "STOK", 1500, i => ModSet(m => m.paint = i));
+                Shadow(new Rect(0, y, ow, 30 * S), "KAPLAMA", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+                for (int i = 0; i < CarMods.FinishNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.FinishNames[i], PriceTag(sv.finish == i, i == 0, CarMods.FinishPrice[i]), p.finish == i, sv.finish == i)) ModSet(m => m.finish = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 60 * S), "Polis seni ararken boyatırsan aranma silinir.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 64 * S;
+            }
+            else if (c == "JANT")
+            {
+                for (int i = 0; i <= CarMods.RimDonors.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.RimName(i), PriceTag(sv.rim == i, i == 0, i > 0 ? CarMods.RimPrice[i - 1] : 0), p.rim == i, sv.rim == i)) ModSet(m => m.rim = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 30 * S), "JANT RENGİ", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+                ColorGrid(a, ref y, p.rimColor, sv.rimColor, "STOK", 900, i => ModSet(m => m.rimColor = i));
+            }
+            else if (c == "KALİPER")
+                ColorGrid(a, ref y, p.caliper, sv.caliper, "YOK", 700, i => ModSet(m => m.caliper = i));
+            else if (c == "SPOYLER")
+            {
+                for (int i = 0; i < CarMods.SpoilerNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.SpoilerNames[i], PriceTag(sv.spoiler == i, i == 0, CarMods.SpoilerPrice[i]), p.spoiler == i, sv.spoiler == i)) ModSet(m => m.spoiler = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 30 * S), "MALZEME", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+                for (int i = 0; i < CarMods.SpoilerMatNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.SpoilerMatNames[i], i == 1 ? "+" + Util.Money(1200) : "-", p.spoilerMat == i, sv.spoilerMat == i)) ModSet(m => m.spoilerMat = ii);
+                    y += rh + gp;
+                }
+            }
+            else if (c == "SÜSPANSİYON")
+            {
+                Shadow(new Rect(0, y, ow, 30 * S), "YÜKSEKLİK", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+                for (int h = -3; h <= 2; h++)
+                {
+                    int hh = h;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.HeightNames[h + 3], PriceTag(sv.height == h, h == 0, 1200), p.height == h, sv.height == h)) ModSet(m => m.height = hh);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "Spor süspansiyon (yol tutuş) PERFORMANS bölümünde.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "CAM FİLMİ")
+            {
+                for (int i = 0; i < CarMods.TintNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.TintNames[i], PriceTag(sv.tint == i, i == 0, CarMods.TintPrice[i]), p.tint == i, sv.tint == i)) ModSet(m => m.tint = ii);
+                    y += rh + gp;
+                }
+            }
+            else if (c == "NEON")
+                ColorGrid(a, ref y, p.neon, sv.neon, "KAPALI", 3000, i => ModSet(m => m.neon = i));
+            else if (c == "FARLAR")
+            {
+                for (int i = 0; i < CarMods.HeadNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.HeadNames[i], PriceTag(sv.head == i, i == 0, 900), p.head == i, sv.head == i)) ModSet(m => m.head = ii);
+                    y += rh + gp;
+                }
+            }
+            else if (c == "LASTİK DUMANI")
+                ColorGrid(a, ref y, p.smoke - 1, sv.smoke - 1, "BEYAZ", 1200, i => ModSet(m => m.smoke = i + 1));
+            else if (c == "PLAKA")
+            {
+                Shadow(new Rect(0, y, ow, 30 * S), "Plaka yazısı (en fazla 8 harf/rakam)", sub, new Color(1, 1, 1, 0.8f)); y += 36 * S;
+                GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(30 * S), alignment = TextAnchor.MiddleCenter };
+                string cur = p.plate ?? "";
+                string nw = GUI.TextField(new Rect(0, y, ow, 70 * S), cur, 12, tf);
+                if (nw != cur) { string cl = CarMods.CleanPlate(nw); ModSet(m => m.plate = cl); }
+                y += 80 * S;
+                if (ModRow(new Rect(0, y, ow, rh), "Plakayı kaldır", "-", string.IsNullOrEmpty(p.plate), string.IsNullOrEmpty(sv.plate))) ModSet(m => m.plate = "");
+                y += rh + gp;
+                if (ModRow(new Rect(0, y, ow, rh), "CEYO 34", Util.Money(500), p.plate == "CEYO 34", sv.plate == "CEYO 34")) ModSet(m => m.plate = "CEYO 34");
+                y += rh + gp;
+                Shadow(new Rect(0, y, ow, 30 * S), "Fiyat: " + Util.Money(500), St(sLeft, 19), new Color(1f, 0.9f, 0.5f)); y += 36 * S;
+            }
+            else if (c == "EGZOZ")
+            {
+                for (int i = 0; i < CarMods.ExhaustNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.ExhaustNames[i], PriceTag(sv.exhaust == i, i == 0, CarMods.ExhaustPrice[i]), p.exhaust == i, sv.exhaust == i)) ModSet(m => m.exhaust = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "Yarış egzozu gazı bırakınca alev ve patlama yapar.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "YARIŞ NO")
+            {
+                float bw = 90 * S;
+                Box(new Rect(0, y, ow, 80 * S), new Color(1, 1, 1, 0.06f));
+                Shadow(new Rect(0, y, ow, 80 * S), p.number > 0 ? "#" + p.number : "YOK", St(sCenter, 36), Color.white);
+                if (Btn(new Rect(6 * S, y + 6 * S, bw, 68 * S), "−", sBtn)) ModSet(m => m.number = Mathf.Max(0, m.number - 1));
+                if (Btn(new Rect(ow - bw - 6 * S, y + 6 * S, bw, 68 * S), "+", sBtn)) ModSet(m => m.number = Mathf.Min(99, m.number + 1));
+                y += 90 * S;
+                if (Btn(new Rect(0, y, ow * 0.48f, 60 * S), "+10", sBtn)) ModSet(m => m.number = Mathf.Min(99, m.number + 10));
+                if (Btn(new Rect(ow * 0.52f, y, ow * 0.48f, 60 * S), "KALDIR", sBtn)) ModSet(m => m.number = 0);
+                y += 70 * S;
+                Shadow(new Rect(0, y, ow, 30 * S), "Fiyat: " + Util.Money(600), St(sLeft, 19), new Color(1f, 0.9f, 0.5f)); y += 36 * S;
+            }
+            else if (c == "PERFORMANS")
+            {
+                int[] cur = { p.engine, p.brakes, p.turbo, p.susp, p.nitro }, own = { sv.engine, sv.brakes, sv.turbo, sv.susp, sv.nitro };
+                for (int i = 0; i < 5; i++)
+                {
+                    Rect r = new Rect(0, y, ow, 96 * S);
+                    Box(r, new Color(1, 1, 1, 0.06f));
+                    Shadow(new Rect(r.x + 14 * S, r.y + 6 * S, ow, 34 * S), CarMods.PerfNames[i], St(sLeft, 21, -1, (int)FontStyle.Bold), Color.white);
+                    int mx = CarMods.PerfMax[i];
+                    for (int lv = 1; lv <= mx; lv++)
+                    {
+                        Rect d = new Rect(r.x + 14 * S + (lv - 1) * 46 * S, r.y + 50 * S, 38 * S, 30 * S);
+                        Box(d, lv <= cur[i] ? (lv <= own[i] ? new Color(0.45f, 1f, 0.45f) : new Color(1f, 0.85f, 0.3f)) : new Color(1, 1, 1, 0.15f));
+                    }
+                    string nxt = cur[i] < mx ? "Sonraki: " + Util.Money(CarMods.PerfPrice[i][cur[i] + 1]) : "EN ÜST";
+                    Shadow(new Rect(r.x + 14 * S + mx * 46 * S + 10 * S, r.y + 48 * S, 220 * S, 34 * S), nxt, St(sLeft, 17), new Color(1f, 0.9f, 0.5f));
+                    int ii = i;
+                    if (Btn(new Rect(r.xMax - 150 * S, r.y + 18 * S, 64 * S, 60 * S), "−", sBtn) && cur[i] > 0) ModSet(m => SetPerf(m, ii, -1));
+                    if (Btn(new Rect(r.xMax - 78 * S, r.y + 18 * S, 64 * S, 60 * S), "+", sBtn) && cur[i] < mx) ModSet(m => SetPerf(m, ii, 1));
+                    y += 96 * S + gp;
+                }
+            }
+            GUI.EndScrollView();
+            modOptH = Mathf.Max(y + 10 * S, optV.height);
+
+            // sepet
+            Rect bot = new Rect(panel.x + 12 * S, panel.yMax - 196 * S, panel.width - 24 * S, 104 * S);
+            Box(bot, new Color(1, 1, 1, 0.05f));
+            System.Collections.Generic.List<CarMods.Line> cart = CarMods.Cart(sv, p);
+            int total = ModShop.Total();
+            string lines = "";
+            for (int i = 0; i < cart.Count && i < 2; i++) lines += cart[i].name + "  " + Util.Money(cart[i].price) + "\n";
+            if (cart.Count > 2) lines += "+" + (cart.Count - 2) + " parça daha";
+            if (cart.Count == 0) lines = "Sepet boş. Bir parça seç, arabada gör.";
+            Shadow(new Rect(bot.x + 12 * S, bot.y + 6 * S, bot.width - 24 * S, bot.height), lines, St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.85f));
+            bool changed = JsonUtility.ToJson(sv) != JsonUtility.ToJson(p);
+            Rect buyR = new Rect(panel.x + 16 * S, panel.yMax - 78 * S, panel.width - 228 * S, 64 * S);
+            GUI.color = changed ? (g.money >= total ? new Color(0.5f, 1f, 0.55f) : new Color(1f, 0.55f, 0.5f)) : new Color(1, 1, 1, 0.5f);
+            if (Btn(buyR, changed ? "SATIN AL  " + Util.Money(total) : "SATIN AL", sBtn) && changed) Msg(ModShop.Buy());
+            GUI.color = Color.white;
+            if (Btn(exitR, "ÇIK", sBtn)) sh.Close();
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(20 * S, H * 0.36f, panel.x - 40 * S, 90 * S), shopMsg, St(sCenter, 26), new Color(1f, 0.85f, 0.3f));
+
+            // performans cubuklari (sol alt): beyaz = takili, yesil/kirmizi = secilen
+            float[] s0 = ModShop.Stats(sv), s1 = ModShop.Stats(p);
+            string[] sn = { "HIZ", "İVME", "FREN", "YOL TUTUŞ" };
+            float bx = 24 * S, bw2 = Mathf.Min(380 * S, panel.x - 220 * S), by = H - 4 * 40 * S - 20 * S;
+            for (int i = 0; i < 4; i++)
+            {
+                float yy = by + i * 40 * S;
+                Shadow(new Rect(bx, yy, 150 * S, 32 * S), sn[i], St(sLeft, 18, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
+                Rect br = new Rect(bx + 150 * S, yy + 6 * S, bw2, 20 * S);
+                Box(br, new Color(0, 0, 0, 0.55f));
+                float lo = Mathf.Min(s0[i], s1[i]), hi = Mathf.Max(s0[i], s1[i]);
+                Box(new Rect(br.x, br.y, br.width * lo, br.height), new Color(0.92f, 0.92f, 0.95f));
+                if (hi > lo) Box(new Rect(br.x + br.width * lo, br.y, br.width * (hi - lo), br.height), s1[i] > s0[i] ? new Color(0.4f, 1f, 0.45f) : new Color(1f, 0.4f, 0.35f));
+            }
+        }
+
+        float modOptH;
+
+        static void SetPerf(ModData m, int i, int d)
+        {
+            switch (i)
+            {
+                case 0: m.engine = Mathf.Clamp(m.engine + d, 0, CarMods.PerfMax[0]); break;
+                case 1: m.brakes = Mathf.Clamp(m.brakes + d, 0, CarMods.PerfMax[1]); break;
+                case 2: m.turbo = Mathf.Clamp(m.turbo + d, 0, CarMods.PerfMax[2]); break;
+                case 3: m.susp = Mathf.Clamp(m.susp + d, 0, CarMods.PerfMax[3]); break;
+                default: m.nitro = Mathf.Clamp(m.nitro + d, 0, CarMods.PerfMax[4]); break;
+            }
         }
 
         // sahip olunan arabalar listesi (cekici + telefon); secilen CarDef doner
