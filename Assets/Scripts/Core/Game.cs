@@ -136,7 +136,12 @@ namespace Kirvana
             sun.shadowNormalBias = 0.5f;
             sg.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
             RenderSettings.sun = sun;
+#if UNITY_2022_1_OR_NEWER
+            // Unity 2022+: gokyuzu ortam isigi oyunda kendiliginden hesaplanmiyor (golgeler kapkara kaliyordu) -> acik renkler
+            if (false)
+#else
             if (RenderSettings.skybox != null)
+#endif
             {
                 RenderSettings.ambientMode = AmbientMode.Skybox;
                 RenderSettings.ambientIntensity = 1.05f;
@@ -144,9 +149,9 @@ namespace Kirvana
             else
             {
                 RenderSettings.ambientMode = AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = new Color(0.62f, 0.7f, 0.82f);
-                RenderSettings.ambientEquatorColor = new Color(0.55f, 0.56f, 0.58f);
-                RenderSettings.ambientGroundColor = new Color(0.3f, 0.29f, 0.27f);
+                RenderSettings.ambientSkyColor = new Color(0.66f, 0.75f, 0.9f);
+                RenderSettings.ambientEquatorColor = new Color(0.62f, 0.64f, 0.66f);
+                RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.31f);
             }
             RenderSettings.reflectionIntensity = 1f;
             RenderSettings.fog = true;
