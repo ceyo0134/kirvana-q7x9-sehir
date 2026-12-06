@@ -1,6 +1,6 @@
-komut 14
-url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/player-authentication/identity-providers
-baslik Ceyo City | Identity Providers - Authentication | Unity Dashboard
+komut 15
+url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/products
+baslik Ceyo City | Products | Unity Dashboard
 
-> click_xy [903, 508]
-> wait 4000
+> click_text "Products"
+> wait 6000
