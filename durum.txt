@@ -1,6 +1,8 @@
-komut 2
+komut 3
 url https://login.unity.com/en/sign-in
 baslik Unity ID Account Login | Sign in
 
-> goto "https://cloud.unity.com/"
-> wait 6000
+> click "#onetrust-reject-all-handler"
+> fill_secret ***
+> click_text "Continue"
+> wait 5000
