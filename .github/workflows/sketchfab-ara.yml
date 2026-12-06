@@ -2,6 +2,11 @@ name: Sketchfab Ara
 
 on:
   workflow_dispatch:
+    inputs:
+      sorgu:
+        description: istege bagli arama listesi (JSON)
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -12,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pillow
-      - run: python3 tools/sf_search.py sonuc
+      - run: python3 tools/sf_search.py sonuc '${{ inputs.sorgu }}'
       - name: Sonuclari sketchfab dalina gonder
         run: |
           cd sonuc

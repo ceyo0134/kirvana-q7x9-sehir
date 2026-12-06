@@ -23,6 +23,8 @@ Q = {
     'coupe': 'sports coupe car',
     'minivan': 'minivan',
 }
+if len(sys.argv) > 2 and sys.argv[2].strip():
+    Q = json.loads(sys.argv[2])   # istege bagli: {"anahtar": "arama"}
 LIC = ['by', 'cc0']
 
 def get(url):
