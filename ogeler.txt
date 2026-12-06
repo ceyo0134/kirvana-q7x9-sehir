@@ -1,12 +1,12 @@
-a |  |  |  |  |  |  | 578 | 179
-h1 |  | Sign in |  |  |  |  | 683 | 257
-input | email | *** |  | email | email | Email | 683 | 338
-button | submit | Continue |  |  |  |  | 683 | 396
-a |  | Create an account |  |  |  |  | 667 | 442
-button | button | Continue with Google | Google |  |  |  | 683 | 520
-button | button | Continue with Apple | Apple |  |  |  | 683 | 572
-button | button | Continue with Facebook | Facebook |  |  |  | 683 | 624
-button | button | Continue with SSO | Enterprise SSO |  |  |  | 683 | 676
+a |  |  |  |  |  |  | 578 | 269
+h1 |  | Enter password |  |  |  |  | 683 | 347
+button | button |  | Go back |  |  |  | 533 | 387
+label |  | Password * |  | _r_2_-label |  |  | 683 | 425
+input | password |  |  | _r_2_ | password |  | 665 | 459
+button | button |  | toggle password visibility |  |  |  | 825 | 459
+button | submit | Sign in |  |  |  |  | 683 | 517
+a |  | Reset your password |  |  |  |  | 683 | 563
+a |  | Sign into a different account |  |  |  |  | 683 | 595
 a |  | Legal |  |  |  |  | 274 | 852
 a |  | Privacy Policy |  |  |  |  | 346 | 852
 a |  | Cookies |  |  |  |  | 425 | 852

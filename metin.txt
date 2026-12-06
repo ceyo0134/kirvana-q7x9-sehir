@@ -1,17 +1,14 @@
-Sign in
+Enter password
 
-to continue to Unity
+***
 
+Password
+ *
+ 
 ​
-Continue
-
-New to Unity? Create an account
-
-or
-Continue with Google
-Continue with Apple
-Continue with Facebook
-Continue with SSO
+Sign in
+Reset your password
+Sign into a different account
 Legal
 Privacy Policy
 Cookies

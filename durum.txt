@@ -1,8 +1,6 @@
-komut 3
+komut 4
 url https://login.unity.com/en/sign-in
 baslik Unity ID Account Login | Sign in
 
-> click "#onetrust-reject-all-handler"
-> fill_secret ***
-> click_text "Continue"
-> wait 5000
+> click "button[type=submit]:text-is(\"Continue\")"
+> wait 6000
