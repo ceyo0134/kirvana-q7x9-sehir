@@ -26,6 +26,16 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Unity 6 surumunu sec
+        id: ver
+        run: |
+          V=$(curl -s "https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=ubuntu-6000.0" | jq -r '.results[].name' | grep -E '^ubuntu-6000\.0\.[0-9]+f[0-9]+-android-3$' | sed -E 's/^ubuntu-(.*)-android-3$/\1/' | sort -V | tail -1)
+          [ -n "$V" ] || V=6000.0.32f1
+          echo "Secilen Unity: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\n' "$V" > ProjectSettings/ProjectVersion.txt
+
+
       - name: Hazır lisans var mı?
         run: |
           if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then echo "HAVE_ULF=1" >> "$GITHUB_ENV"; fi
@@ -65,8 +75,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: Library-Linux-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: Library-Linux-
+          key: Library6-Linux-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library6-Linux-
 
       - name: Unity ile Linux test sürümü derle
         uses: game-ci/unity-builder@v4
@@ -75,7 +85,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 2019.4.15f1
+          unityVersion: ${{ steps.ver.outputs.v }}
           targetPlatform: StandaloneLinux64
           buildName: CeyoCity
           buildMethod: KirvanaBuild.Linux

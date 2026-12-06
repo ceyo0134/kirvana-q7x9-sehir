@@ -3,13 +3,13 @@ name: APK Derle
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, unity6]
 
 permissions:
   contents: write
 
 concurrency:
-  group: apk-derle
+  group: apk-derle-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +27,16 @@ jobs:
           tool-cache: false
 
       - uses: actions/checkout@v4
+
+      - name: Unity 6 surumunu sec
+        id: ver
+        run: |
+          V=$(curl -s "https://hub.docker.com/v2/repositories/unityci/editor/tags?page_size=100&name=ubuntu-6000.0" | jq -r '.results[].name' | grep -E '^ubuntu-6000\.0\.[0-9]+f[0-9]+-android-3$' | sed -E 's/^ubuntu-(.*)-android-3$/\1/' | sort -V | tail -1)
+          [ -n "$V" ] || V=6000.0.32f1
+          echo "Secilen Unity: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\n' "$V" > ProjectSettings/ProjectVersion.txt
+
 
       - name: Hazır lisans var mı?
         run: |
@@ -67,8 +77,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: Library
-          key: Library-Android-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: Library-Android-
+          key: Library6-Android-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library6-Android-
 
       - name: Unity ile APK derle
         uses: game-ci/unity-builder@v4
@@ -77,7 +87,7 @@ jobs:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 2019.4.15f1
+          unityVersion: ${{ steps.ver.outputs.v }}
           targetPlatform: Android
           androidExportType: androidPackage
           buildName: CeyoCity
@@ -95,7 +105,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-${{ github.run_number }}"
           sudo cp build/Android/CeyoCity.apk CeyoCity.apk
+          if [ "${{ github.ref_name }}" != "main" ]; then
+            gh release delete unity6-deneme --repo "${{ github.repository }}" --yes --cleanup-tag 2>/dev/null || true
+            gh release create unity6-deneme CeyoCity.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Unity 6 deneme" --notes "Unity 6 deneme surumu" --prerelease --latest=false
+            exit 0
+          fi
+          TAG="build-${{ github.run_number }}"
           gh release create "$TAG" CeyoCity.apk --repo "${{ github.repository }}" --title "Ceyo City APK #${{ github.run_number }}" --notes "Ceyo City — GTA tarzı açık dünya (Unity). Doğrudan indir: CeyoCity.apk" --latest
           echo "İndirme: https://github.com/${{ github.repository }}/releases/latest/download/CeyoCity.apk"

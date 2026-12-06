@@ -60,7 +60,9 @@ public static class KirvanaBuild
             if (string.IsNullOrEmpty(path)) path = "build/Android/CeyoCity.apk";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             EditorUserBuildSettings.buildAppBundle = false;
+#if !UNITY_2022_1_OR_NEWER
             EditorUserBuildSettings.androidBuildSystem = AndroidBuildSystem.Gradle;
+#endif
             BuildPlayerOptions o = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -1397,9 +1399,17 @@ public static class KirvanaBuild
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
         PlayerSettings.allowedAutorotateToLandscapeLeft = true;
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
+#if UNITY_2022_1_OR_NEWER
+        // Unity 6: 64 bit IL2CPP (daha hizli kod, Play Store sarti)
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android, Il2CppCompilerConfiguration.Release);
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+#else
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel21;
+#endif
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
