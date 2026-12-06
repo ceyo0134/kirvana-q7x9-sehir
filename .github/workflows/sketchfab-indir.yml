@@ -1,0 +1,31 @@
+name: Sketchfab Indir
+
+on:
+  workflow_dispatch:
+    inputs:
+      uids:
+        description: model uid listesi (virgulle)
+        required: true
+      token:
+        description: Sketchfab API anahtari
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  indir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Indir
+        run: |
+          echo "::add-mask::${{ inputs.token }}"
+          python3 tools/sf_download.py "${{ inputs.token }}" "${{ inputs.uids }}" modeller
+          ls -la modeller
+      - name: Gizli release ekine yukle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view sf-modeller --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create sf-modeller --repo "${{ github.repository }}" --title "Sketchfab modelleri (kaynak)" --notes "oyun icin kaynak modeller" --prerelease --latest=false
+          gh release upload sf-modeller modeller/* --repo "${{ github.repository }}" --clobber
