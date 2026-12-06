@@ -1,0 +1,23 @@
+name: Sketchfab Ara
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ara:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: python3 tools/sf_search.py sonuc
+      - name: Sonuclari sketchfab dalina gonder
+        run: |
+          cd sonuc
+          git init -q
+          git config user.email "bot@ceyo"; git config user.name "bot"
+          git checkout -q -b sketchfab
+          git add -A; git commit -qm "arama sonuclari"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" sketchfab
