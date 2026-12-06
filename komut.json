@@ -1,1 +1,1 @@
-{"id": 15, "actions": [{"click_text": "Products"}, {"wait": 6000}]}
+{"id": 16, "actions": [{"goto": "https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/relay"}, {"wait": 7000}]}
