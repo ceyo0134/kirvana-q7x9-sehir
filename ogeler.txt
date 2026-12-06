@@ -37,3 +37,15 @@ h1 |  | Identity Providers |  |  |  |  | 574 | 135
 a |  | Documentation |  |  |  |  | 1074 | 135
 button | button | Add Identity Provider | select id provider |  |  |  | 1248 | 135
 h2 |  | You have no identity providers |  |  |  |  | 911 | 244
+li | menuitem | Unity Player Accounts |  |  |  |  | 1244 | 174
+li | menuitem | Username & Password |  |  |  |  | 1244 | 206
+li | menuitem | Sign in with Apple |  |  |  |  | 1244 | 238
+li | menuitem | Apple Game Center |  |  |  |  | 1244 | 270
+li | menuitem | Google |  |  |  |  | 1244 | 302
+li | menuitem | Google Play Games |  |  |  |  | 1244 | 334
+li | menuitem | Facebook |  |  |  |  | 1244 | 366
+li | menuitem | Steam |  |  |  |  | 1244 | 398
+li | menuitem | Oculus |  |  |  |  | 1244 | 430
+li | menuitem | OpenID Connect |  |  |  |  | 1244 | 462
+li | menuitem | Code Linking |  |  |  |  | 1244 | 494
+li | menuitem | Custom ID |  |  |  |  | 1244 | 526

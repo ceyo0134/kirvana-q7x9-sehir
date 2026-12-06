@@ -62,3 +62,27 @@ OpenID Connect
 Code Linking
 
 Custom ID
+
+Unity Player Accounts
+
+Username & Password
+
+Sign in with Apple
+
+Apple Game Center
+
+Google
+
+Google Play Games
+
+Facebook
+
+Steam
+
+Oculus
+
+OpenID Connect
+
+Code Linking
+
+Custom ID
