@@ -59,9 +59,12 @@ namespace Kirvana
         float cruise, stuckT, reverseT, obsT, obstacle = 999f, honkT;
         public bool lost;
         public float lostT;
+        /// <summary>Kac saniyedir yerinde sayiyor (kirmizi isik haric). Population bunu silmek icin kullanir.</summary>
+        public float blockedT;
         int sigI, sigJ, sigDir;
-        Vector3 sigStop;
-        bool sigActive;
+        Vector3 sigStop, sigExit;
+        bool sigActive, boxWait;
+        float boxT;
 
         public void Begin(int ti, int tj, int dir, int lane)
         {
@@ -99,9 +102,9 @@ namespace Kirvana
             for (float t = 6f; t < len; t += 8f) Add(start + f * t, false);
             Add(stop, true);
             // yon sec
-            int[] opts = { dir, (dir + 1) & 3, (dir + 3) & 3 };
-            float x = (float)Game.I.rnd.NextDouble();
-            int first = x < 0.5f ? 0 : (x < 0.75f ? 1 : 2);
+            // sola donus kavsakta karsidan gelenle carpisip kilitlenmeye yol aciyordu: once duz ya da saga, olmazsa sola
+            int[] opts = Game.I.rnd.NextDouble() < 0.65 ? new[] { dir, (dir + 1) & 3, (dir + 3) & 3 } : new[] { (dir + 1) & 3, dir, (dir + 3) & 3 };
+            int first = 0;
             int nd = dir;
             for (int k = 0; k < 3; k++)
             {
@@ -112,6 +115,7 @@ namespace Kirvana
             }
             Vector3 nf = City.Dir(nd), nr = City.RightOf(nd);
             Vector3 exit = node + nf * (City.ROAD_HALF + 2.5f) + nr * off;
+            sigExit = exit + nf * 4f;
             if (nd == dir)
             {
                 Add(Vector3.Lerp(stop, exit, 0.5f), true);
@@ -131,6 +135,20 @@ namespace Kirvana
             City.Step(nd, out ndi, out ndj);
             dir = nd;
             ti += ndi; tj += ndj;
+        }
+
+        bool ExitBlocked()
+        {
+            Vector3 nf = City.Dir(dir);
+            Vector3 he = new Vector3(1.3f + Mathf.Abs(nf.x) * 2.2f, 0.7f, 1.3f + Mathf.Abs(nf.z) * 2.2f);
+            Collider[] cs = Physics.OverlapBox(sigExit + Vector3.up * 0.9f, he, Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < cs.Length; i++)
+            {
+                Rigidbody r = cs[i].attachedRigidbody;
+                if (r == null || r == v.rb) continue;
+                if (r.velocity.sqrMagnitude < 9f) return true;   // cikista duran/yavas arac var
+            }
+            return false;
         }
 
         void Update()
@@ -169,6 +187,7 @@ namespace Kirvana
             Drive.SteerTo(v, aim);
 
             float target = cruise;
+            bool atLight = false;
             for (int k = idx; k < path.Count && k < idx + 3; k++)
                 if (slow[k] && Util.FlatDist(pos, path[k]) < 16f) { target = Mathf.Min(target, 6.5f); break; }
             // trafik isigi
@@ -181,8 +200,16 @@ namespace Kirvana
                 {
                     int st = Signals.State(sigI, sigJ, sigDir);
                     float need = 1.1f + v.length * 0.5f;
-                    if (st == 2 || (st == 1 && toStop > need + 5f))
-                        target = Mathf.Min(target, Mathf.Max(0f, (toStop - need) * 0.6f));
+                    bool stop = st == 2 || (st == 1 && toStop > need + 5f);
+                    // kavsagi tikama: cikis serit dolu ise yesilde bile cizgide bekle
+                    if (!stop && toStop < need + 6f && toStop > need - 1f)
+                    {
+                        boxT -= dt;
+                        if (boxT <= 0f) { boxT = 0.3f; boxWait = ExitBlocked(); }
+                        stop = boxWait;
+                    }
+                    if (stop) target = Mathf.Min(target, Mathf.Max(0f, (toStop - need) * 0.6f));
+                    atLight = stop;
                 }
             }
             obsT -= dt;
@@ -210,6 +237,8 @@ namespace Kirvana
                 return;
             }
             Drive.Speed(v, target);
+            if (Mathf.Abs(sp) < 0.6f && !atLight) blockedT += dt;
+            else if (Mathf.Abs(sp) > 2f) blockedT = 0f;
             if (target > 3f && Mathf.Abs(sp) < 0.4f && obstacle > 900f)
             {
                 stuckT += dt;

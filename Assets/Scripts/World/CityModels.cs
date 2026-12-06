@@ -8,15 +8,16 @@ namespace Kirvana
     /// <summary>Trafik isiklari: kavsak basina iki faz (dogu-bati / kuzey-guney).</summary>
     public static class Signals
     {
-        public const float Cycle = 22f;
+        public const float Cycle = 26f;
 
-        /// <summary>0 yesil, 1 sari, 2 kirmizi. dir: City.Dir yonu (0/2 dogu-bati, 1/3 kuzey-guney).</summary>
+        /// <summary>0 yesil, 1 sari, 2 kirmizi. dir: City.Dir yonu (0/2 dogu-bati, 1/3 kuzey-guney).
+        /// Fazlar arasinda 2.5 sn tum-kirmizi: sarida giren arac kavsagi bosaltmadan karsi yon yesil yanmasin.</summary>
         public static int State(int i, int j, int dir)
         {
             if (i <= 0 || j <= 0 || i >= City.N || j >= City.N) return 0;
-            float t = Mathf.Repeat(Time.time + ((i * 7 + j * 3) % 5) * 4.4f, Cycle);
+            float t = Mathf.Repeat(Time.time + ((i * 7 + j * 3) % 5) * 5.2f, Cycle);
             if ((dir & 1) == 0) return t < 8.5f ? 0 : (t < 10.5f ? 1 : 2);
-            return t < 11.5f ? 2 : (t < 19.5f ? 0 : (t < 21.5f ? 1 : 2));
+            return t < 13f ? 2 : (t < 21.5f ? 0 : (t < 23.5f ? 1 : 2));
         }
     }
 

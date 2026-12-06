@@ -190,20 +190,83 @@ def fix_normals(cardir):
         write_kld(f, sP, sN, mi, sI)
         print('%-28s v %6d -> %6d  ucgen %6d' % (os.path.basename(f), len(P), len(sP), len(sI) // 3))
 
-def main(cardir, target=6500):
+def read_kcr2_parts(path):
+    """KCR2 -> [(ad, pivot, P(yerel), N, M, I)] parca parca."""
+    b = open(path, 'rb').read()
+    assert b[:4] == b'KCR2'
+    o = 4
+    nm = struct.unpack_from('<i', b, o)[0]; o += 4
+    for i in range(nm):
+        _, o = rs(b, o); o += 16 + 8 + 12 + 4; _, o = rs(b, o)
+    np_ = struct.unpack_from('<i', b, o)[0]; o += 4
+    out = []
+    for p in range(np_):
+        name, o = rs(b, o)
+        piv = np.array(struct.unpack_from('<3f', b, o), np.float32); o += 12
+        ns = struct.unpack_from('<i', b, o)[0]; o += 4
+        P, N, M, I = [], [], [], []; base = 0
+        for s in range(ns):
+            mi, nv = struct.unpack_from('<2i', b, o); o += 8
+            P.append(np.frombuffer(b, '<f4', nv * 3, o).reshape(nv, 3)); o += nv * 12
+            N.append(np.frombuffer(b, '<f4', nv * 3, o).reshape(nv, 3)); o += nv * 12
+            o += nv * 8
+            ni = struct.unpack_from('<i', b, o)[0]; o += 4
+            I.append(np.frombuffer(b, '<i4', ni, o) + base); o += ni * 4
+            M.append(np.full(nv, mi, np.float32)); base += nv
+        if not P: continue
+        out.append((name, piv, np.vstack(P).astype(np.float32), np.vstack(N).astype(np.float32), np.concatenate(M), np.concatenate(I).astype(np.uint32)))
+    return out
+
+def write_kld2(out, items):
+    """KLD2: parca listesi (ad, pivot, KLD1 govdesi). Tekerler ayri: uzak modelde de donerler."""
+    with open(out, 'wb') as fo:
+        fo.write(b'KLD2'); fo.write(struct.pack('<i', len(items)))
+        for name, piv, sP, sN, mi, sI in items:
+            nb = name.encode(); fo.write(struct.pack('<i', len(nb)) + nb + struct.pack('<3f', *piv))
+            fo.write(struct.pack('<i', len(sP)))
+            fo.write(sP.astype('<f4').tobytes()); fo.write(sN.astype('<f4').tobytes()); fo.write(mi.astype('<i4').tobytes())
+            fo.write(struct.pack('<i', len(sI))); fo.write(sI.astype('<i4').tobytes())
+
+def main(cardir, target=12000, wheel_target=520):
     for f in sorted(glob.glob(os.path.join(cardir, '*.bytes'))):
         if f.endswith('.lod.bytes'): continue
         key = os.path.basename(f)[:-6]
-        nm, P, N, M, I = read_kcr2(f)
-        tris = len(I) // 3
+        parts = read_kcr2_parts(f)
+        tris = sum(len(p[5]) // 3 for p in parts)
         if tris < 3000: print(key, 'kucuk, atlandi', tris); continue
         cols = read_mats(f)
         glass = [i for i, (c, t) in enumerate(cols) if c[3] < 0.95]
-        sP, mi, sI = simplify_groups(P, M, I, target, True, glass)
+        body = [p for p in parts if not p[0].startswith('wheel')]
+        wheels = [p for p in parts if p[0].startswith('wheel')]
+        # cam oldugu gibi kalir (pencere deligi olmasin) ama cok ucgenli saydam malzeme (izgara, far ici) sadelestirilir
+        cnt = {}
+        for name, piv, pP, pN, pM, pI in body:
+            fm = pM[pI.reshape(-1, 3)[:, 0]].astype(int)
+            for mi_, c_ in zip(*np.unique(fm, return_counts=True)): cnt[mi_] = cnt.get(mi_, 0) + c_
+        glass = [i for i in glass if cnt.get(i, 0) < 2500]
+        # govde: teker disi tum parcalar tek mesh (pivot eklenmis)
+        P, M, I, base = [], [], [], 0
+        for name, piv, pP, pN, pM, pI in body:
+            P.append(pP + piv); M.append(pM); I.append(pI + base); base += len(pP)
+        items = []
+        bt = target - wheel_target * len(wheels)
+        aP, aM, aI = np.vstack(P), np.concatenate(M), np.concatenate(I).astype(np.uint32)
+        sP, mi, sI = simplify_groups(aP, aM, aI, bt, True, glass)
+
         sP, sN, mi, sI = split_normals(sP, mi, sI)
-        write_kld(os.path.join(cardir, key + '.lod.bytes'), sP, sN, mi, sI)
-        print('%-22s %6d -> %5d ucgen' % (key, tris, len(sI) // 3))
+        items.append(('body', np.zeros(3, np.float32), sP, sN, mi, sI))
+        wt = 0
+        for name, piv, pP, pN, pM, pI in wheels:
+            n = len(pI) // 3
+            if n > wheel_target * 1.3:
+                wP, wmi, wI = simplify_groups(pP, pM, pI, wheel_target, False)
+            else:
+                wP, wmi, wI = pP, pM.astype(np.int32), pI
+            wP, wN, wmi, wI = split_normals(np.asarray(wP, np.float32), wmi, wI)
+            items.append((name, piv, wP, wN, wmi, wI)); wt += len(wI) // 3
+        write_kld2(os.path.join(cardir, key + '.lod.bytes'), items)
+        print('%-22s %6d -> govde %5d + teker %4d ucgen' % (key, tris, len(sI) // 3, wt))
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[2] == 'normal': fix_normals(sys.argv[1]); sys.exit()
-    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6500)
+    main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 11000)

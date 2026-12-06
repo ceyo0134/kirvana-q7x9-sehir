@@ -33,7 +33,7 @@ CFG = {
   'g_entity':        dict(src=S('c657f51f'), rotY=0, length=4.61, wheel_node_re=r'TYRE'),
   'g_carbonizzare':  dict(src=S('29bb8dfd'), rotY=0, length=4.91, wheel_node_re=r'M_Tire_High'),
   'g_baller':        dict(src=S('5462d65a'), rotY=0, length=4.88, tire_mat=r'^tyre$', drop_mats=r'^rM_Badge_Max1$', black_mats=r'RimBadge'),
-  't_arazi':         dict(src=S('4528c95e'), rotY=0, length=4.1, wheels_manual=[(0.84, 0.61, 1.37, 0.56, 0.28)]),
+  't_arazi':         dict(src=S('4528c95e'), rotY=0, length=4.1, wheels_manual=[(0.835, 0.493, 1.35, 0.535, 0.3), (0.80, 0.493, 1.396, 0.535, 0.29)]),
   'g_granger_polis': dict(src=S('74583036'), rotY=90, length=4.75, tire_mat=r'Tire', emblems=False, auto_front=(r'Headlight', r'Brakelight|Taillight')),
   't_steyson':       dict(src=S('aa0becb6'), rotY=90, length=5.2, tire_mat=r'Tire', emblems=False, auto_front=(r'Headlight', r'Brakelight|Taillight')),
   'g_bison':         dict(src=S('b7e63d37'), rotY=180, length=5.6, wheel_node_re=r'^Wheel00', black_mats=r'Badge'),

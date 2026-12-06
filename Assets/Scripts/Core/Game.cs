@@ -262,7 +262,7 @@ namespace Kirvana
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
                 if (sun != null) sun.shadows = LightShadows.None;
-                if (pop != null) { pop.trafficTarget = 12; pop.pedTarget = 16; }
+                if (pop != null) { pop.trafficTarget = 10; pop.pedTarget = 16; }
                 cam.farClipPlane = 320f;
                 RenderSettings.fogStartDistance = 90f;
                 RenderSettings.fogEndDistance = 310f;
@@ -275,7 +275,7 @@ namespace Kirvana
                 QualitySettings.shadowCascades = 1;
                 QualitySettings.shadowResolution = ShadowResolution.Medium;
                 if (sun != null) sun.shadows = LightShadows.Hard;
-                if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 24; }
+                if (pop != null) { pop.trafficTarget = 13; pop.pedTarget = 22; }
                 cam.farClipPlane = 340f;
                 RenderSettings.fogStartDistance = 115f;
                 RenderSettings.fogEndDistance = 335f;
@@ -288,7 +288,7 @@ namespace Kirvana
                 QualitySettings.shadowCascades = 2;
                 QualitySettings.shadowResolution = ShadowResolution.High;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 22; pop.pedTarget = 30; }
+                if (pop != null) { pop.trafficTarget = 16; pop.pedTarget = 28; }
                 cam.farClipPlane = 400f;
                 RenderSettings.fogStartDistance = 140f;
                 RenderSettings.fogEndDistance = 395f;
@@ -303,7 +303,7 @@ namespace Kirvana
                 QualitySettings.shadowCascades = 2;
                 QualitySettings.shadowResolution = ShadowResolution.High;
                 if (sun != null) sun.shadows = LightShadows.Soft;
-                if (pop != null) { pop.trafficTarget = 24; pop.pedTarget = 32; }
+                if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 30; }
                 cam.farClipPlane = 450f;
                 RenderSettings.fogStartDistance = 165f;
                 RenderSettings.fogEndDistance = 445f;
@@ -315,7 +315,7 @@ namespace Kirvana
         void ApplyFx(int q)
         {
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
-            QualitySettings.lodBias = q == 3 ? 1.8f : (q == 2 ? 1.35f : (q == 1 ? 1.0f : 0.7f));
+            QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.6f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
             if (ppLayer != null) ppLayer.enabled = q >= 1;
             if (cam != null)

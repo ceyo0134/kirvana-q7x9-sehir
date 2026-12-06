@@ -13,8 +13,12 @@ namespace Kirvana
     /// <summary>Isin (raycast) suspansiyonlu arac fizigi. Oyuncu, trafik ve polis ayni sinifi kullanir.</summary>
     public class Vehicle : MonoBehaviour
     {
+        public static readonly List<Vehicle> All = new List<Vehicle>();
         public CarDef def;
         public Rigidbody rb;
+        [System.NonSerialized] public LODGroup lodGroup;
+        [System.NonSerialized] public int lodForced = -1;
+        [System.NonSerialized] public bool lodPinned;   // test galerisi: LOD butcesi dokunmaz
         public bool isPlayer, isPolice, isParked;
         public bool engineOn = true;
         public float health = 1000f;
@@ -119,6 +123,13 @@ namespace Kirvana
 
             if (d.role == CarRole.Police) DressPolice(d.livery);
             else if (d.role == CarRole.Taxi && !d.livery) DressTaxi();
+            lodGroup = GetComponent<LODGroup>();
+            if (!All.Contains(this)) All.Add(this);
+        }
+
+        void OnDestroy()
+        {
+            All.Remove(this);
         }
 
         void Repaint(Color col)
@@ -166,6 +177,7 @@ namespace Kirvana
             isParked = false;
             LODGroup lg = GetComponent<LODGroup>();
             if (lg != null) lg.ForceLOD(p ? 0 : -1);
+            lodForced = p ? 0 : -1;
             rb.interpolation = p ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             rb.collisionDetectionMode = p ? CollisionDetectionMode.ContinuousDynamic : CollisionDetectionMode.Discrete;
             if (p && engineSrc == null)

@@ -483,15 +483,31 @@ public static class KirvanaBuild
                 lr.sharedMaterial = lodMat;
                 lr.shadowCastingMode = ShadowCastingMode.On;
                 lr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                // uzak modelde tekerler: kendi teker transformunun cocugu -> uzaktaki trafikte de doner
+                List<Renderer> lod1R = new List<Renderer> { lr };
+                foreach (KeyValuePair<string, Mesh> wl in lodWheels)
+                {
+                    Transform wt = root.transform.Find(wl.Key);
+                    if (wt == null) continue;
+                    GameObject wg = new GameObject("lod1w");
+                    wg.transform.SetParent(wt, false);
+                    wg.AddComponent<MeshFilter>().sharedMesh = wl.Value;
+                    MeshRenderer wr = wg.AddComponent<MeshRenderer>();
+                    wr.sharedMaterial = lodMat;
+                    wr.shadowCastingMode = ShadowCastingMode.On;
+                    wr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                    lod1R.Add(wr);
+                    lodTris += wl.Value.triangles.Length / 3;
+                }
                 LODGroup grp = root.AddComponent<LODGroup>();
                 // agir modeller (polis, Civic, RAV4...) trafikte daha erken sade modele gecer; oyuncunun arabasi hep tam model (ForceLOD 0)
                 int fullTris = 0;
                 foreach (CarPart cpp in parts) foreach (CarSub sb in cpp.subs) fullTris += sb.I.Length / 3;
-                float lod0h = fullTris > 180000 ? 0.24f : (fullTris > 100000 ? 0.17f : 0.11f);
+                float lod0h = fullTris > 180000 ? 0.2f : (fullTris > 100000 ? 0.15f : 0.11f);
                 grp.SetLODs(new[]
                 {
                     new LOD(lod0h, lod0.ToArray()),
-                    new LOD(0.012f, new Renderer[] { lr })
+                    new LOD(0.012f, lod1R.ToArray())
                 });
                 grp.RecalculateBounds();
             }
@@ -573,9 +589,31 @@ public static class KirvanaBuild
     }
 
     /// <summary>Uzak gorunum: vertex kumeleme ile sadelestirilmis tek parca, tek malzemeli arac.</summary>
+    static List<KeyValuePair<string, Mesh>> lodWheels = new List<KeyValuePair<string, Mesh>>();
+
+    /// <summary>KLD2 teker parcasi: govde LOD'u ile ayni palet UV'si, tekerin kendi (donen) transformuna baglanir.</summary>
+    static Mesh WheelLod(string key, string name, int n, List<Vector3> P, List<Vector3> N, List<int> M, List<int> T)
+    {
+        int side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(n)));
+        Vector2[] uv = new Vector2[P.Count];
+        for (int i = 0; i < P.Count; i++) { int mi = Mathf.Clamp(M[i], 0, n - 1); uv[i] = new Vector2((mi % side + 0.5f) / side, (mi / side + 0.5f) / side); }
+        Mesh m = new Mesh();
+        m.name = key + "_lod1_" + name;
+        m.SetVertices(P);
+        m.SetNormals(N);
+        m.uv = uv;
+        m.SetTriangles(T, 0, false);
+        m.RecalculateBounds();
+        string mp = GenMesh + "/" + m.name + ".asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+        AssetDatabase.CreateAsset(m, mp);
+        return m;
+    }
+
     static Mesh BuildLod1(string key, List<CarPart> parts, Material[] mats, string[] texName, out int triCount)
     {
         triCount = 0;
+        lodWheels.Clear();
         int n = mats.Length;
         // her malzeme icin LOD rengi
         if (lodMat == null)
@@ -596,7 +634,32 @@ public static class KirvanaBuild
             // tools/make_lods.py: malzeme grubu basina quadric sadelestirme (kenarlar ve camlar korunur)
             using (BinaryReader lr = new BinaryReader(new MemoryStream(File.ReadAllBytes(lodFile))))
             {
-                if (new string(lr.ReadChars(4)) == "KLD1")
+                string magic = new string(lr.ReadChars(4));
+                if (magic == "KLD2")
+                {
+                    int np = lr.ReadInt32();
+                    for (int pi = 0; pi < np; pi++)
+                    {
+                        string pname = new string(lr.ReadChars(lr.ReadInt32()));
+                        lr.ReadSingle(); lr.ReadSingle(); lr.ReadSingle();   // pivot (prefab'daki parca transformunda zaten var)
+                        int nv = lr.ReadInt32();
+                        List<Vector3> pp = new List<Vector3>(nv), pn = new List<Vector3>(nv);
+                        List<int> pm = new List<int>(nv), pt = new List<int>();
+                        for (int k = 0; k < nv; k++) pp.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle()));
+                        for (int k = 0; k < nv; k++) pn.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle()));
+                        for (int k = 0; k < nv; k++) pm.Add(Mathf.Clamp(lr.ReadInt32(), 0, n - 1));
+                        int ni = lr.ReadInt32();
+                        for (int k = 0; k < ni; k++) pt.Add(lr.ReadInt32());
+                        if (pname == "body")
+                        {
+                            P.AddRange(pp); Nn.AddRange(pn); matL.AddRange(pm); T.AddRange(pt);
+                            for (int k = 0; k < nv; k++) cntL.Add(1);
+                        }
+                        else if (pt.Count > 0) lodWheels.Add(new KeyValuePair<string, Mesh>(pname, WheelLod(key, pname, n, pp, pn, pm, pt)));
+                    }
+                    fromFile = true;
+                }
+                else if (magic == "KLD1")
                 {
                     int nv = lr.ReadInt32();
                     for (int k = 0; k < nv; k++) P.Add(new Vector3(lr.ReadSingle(), lr.ReadSingle(), lr.ReadSingle()));

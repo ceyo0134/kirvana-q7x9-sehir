@@ -30,6 +30,40 @@ namespace Kirvana
             if (!loose.Contains(v)) loose.Add(v);
         }
 
+        readonly List<KeyValuePair<float, Vehicle>> lodTmp = new List<KeyValuePair<float, Vehicle>>();
+
+        /// <summary>
+        /// Ayni anda en fazla K araba tam modelde cizilir (en yakinlar); digerleri sade modele (LOD1) zorlanir.
+        /// Kavsakta 15 araba yan yana gelince her biri 100-400 bin ucgenle ciziliyordu (15 FPS).
+        /// </summary>
+        void LodBudget(Camera cam)
+        {
+            if (cam == null) return;
+            int q = Game.QualityLevel();
+            int K = q == 0 ? 0 : (q == 1 ? 2 : (q == 2 ? 3 : 5));
+            Vector3 cp = cam.transform.position;
+            lodTmp.Clear();
+            for (int i = 0; i < Vehicle.All.Count; i++)
+            {
+                Vehicle v = Vehicle.All[i];
+                if (v == null || v.isPlayer || v.lodPinned || v.lodGroup == null) continue;
+                float d2 = (v.transform.position - cp).sqrMagnitude;
+                if (d2 > 55f * 55f)
+                {
+                    if (v.lodForced != -1) { v.lodGroup.ForceLOD(-1); v.lodForced = -1; }
+                    continue;
+                }
+                lodTmp.Add(new KeyValuePair<float, Vehicle>(d2, v));
+            }
+            lodTmp.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int i = 0; i < lodTmp.Count; i++)
+            {
+                Vehicle v = lodTmp[i].Value;
+                int want = i < K ? -1 : 1;
+                if (v.lodForced != want) { v.lodGroup.ForceLOD(want); v.lodForced = want; }
+            }
+        }
+
         void Update()
         {
             Game g = Game.I;
@@ -39,6 +73,7 @@ namespace Kirvana
             tick = 0.35f;
             Vector3 pp = g.PlayerPos;
             Camera cam = g.cam;
+            LodBudget(cam);
 
             // ---- trafik
             for (int i = TrafficAI.All.Count - 1; i >= 0; i--)
@@ -56,8 +91,14 @@ namespace Kirvana
                     continue;
                 }
                 float d = Util.FlatDist(a.transform.position, pp);
-                bool vis = Util.InView(cam, a.transform.position) && d < 170f;
-                if (d > 230f || (d > 150f && !vis) || (a.lost && (!vis || a.lostT > 25f)) || (a.v.transform.up.y < 0.2f && !vis))
+                bool vis = Util.InView(cam, a.transform.position) && d < 140f;
+                bool flipped = a.v.transform.up.y < 0.3f;
+                // uzaklasan, gorunmeyen, sikisan, devrilen ya da yoldan cikan trafik silinir
+                if (d > 150f || (d > 85f && !vis)
+                    || (a.lost && (!vis || a.lostT > 12f))
+                    || (flipped && (!vis || d > 40f))
+                    || (a.blockedT > 10f && !vis) || (a.blockedT > 25f && d > 20f) || a.blockedT > 45f
+                    || a.v.exploded && !vis)
                     Destroy(a.gameObject);
             }
             int spawned = 0;
@@ -124,7 +165,7 @@ namespace Kirvana
                     nv.handbrake = 1f; nv.brake = 1f;
                     parked[s] = nv;
                 }
-                else if (has && d > 190f && v != g.car) { Destroy(v.gameObject); parked.Remove(s); }
+                else if (has && v != g.car && (d > 170f || (d > 140f && !Util.InView(cam, v.transform.position)))) { Destroy(v.gameObject); parked.Remove(s); }
             }
             for (int s = 0; s < c.heroSpots.Count; s++)
             {
@@ -152,7 +193,7 @@ namespace Kirvana
                 if (v == null) { loose.RemoveAt(i); continue; }
                 if (v == g.car) continue;
                 float d = Util.FlatDist(v.transform.position, pp);
-                if (d > 200f && !Util.InView(cam, v.transform.position)) { Destroy(v.gameObject); loose.RemoveAt(i); }
+                if (d > 170f || (d > 110f && !Util.InView(cam, v.transform.position))) { Destroy(v.gameObject); loose.RemoveAt(i); }
             }
         }
 
@@ -210,9 +251,9 @@ namespace Kirvana
                 Vector3 pos;
                 City.RandomLane(g.rnd, out ti, out tj, out dir, out lane, out pos);
                 float d = Util.FlatDist(pos, pp);
-                if (d < (warm ? 22f : 55f) || d > 160f) continue;
+                if (d < (warm ? 22f : 55f) || d > 130f) continue;
                 if (!warm && Util.InView(cam, pos + Vector3.up, 0.05f) && d < 130f) continue;
-                if (!Util.Free(pos, 2.4f)) continue;
+                if (!Util.Free(pos, 4.5f) || !Util.Free(pos + City.Dir(dir) * 8f, 3f)) continue;
                 Vector3 f = City.Dir(dir);
                 bool patrol = Wanted.I.stars == 0 && g.rnd.NextDouble() < 0.07;
                 Vehicle v = CarLib.Spawn(patrol ? CarLib.PoliceFor(1, g.rnd) : CarLib.RandomTraffic(g.rnd), pos + Vector3.up * 0.35f, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg);

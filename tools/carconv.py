@@ -329,9 +329,14 @@ def process(key, cfg, outdir, dbgdir):
         T['MATNAME_MATCH'] = np.array([bool(m >= 0 and rx.search(tn[m])) for m in T['M']])
     if cfg.get('wheels_manual'):
         wheels = []
-        for (cx, cy, cz, r, hw) in cfg['wheels_manual']:
+        wm = cfg['wheels_manual']
+        if len(wm) == 2:   # [(on: cx,cy,cz,r,hw), (arka: cx,cy,cz,r,hw)] -> arka cz pozitif yazilir
+            wm_list = [(wm[0], 1), (wm[1], -1)]
+        else:
+            wm_list = [(wm[0], 1), (wm[0], -1)]
+        for (cx, cy, cz, r, hw), sz in wm_list:
             for sx in (1, -1):
-                for sz in (1, -1):
+                if True:
                     wheels.append(dict(name='wheel-' + ('front' if sz > 0 else 'back') + '-' + ('left' if sx > 0 else 'right'),
                                        c=np.array([cx * sx, cy, cz * sz]), r=r, x0=min(cx * sx - hw, cx * sx + hw), x1=max(cx * sx - hw, cx * sx + hw)))
         # sira: front-left, front-right, back-left, back-right ile uyumlu (find_wheels sirasi: sx 1,-1 dis dongu)

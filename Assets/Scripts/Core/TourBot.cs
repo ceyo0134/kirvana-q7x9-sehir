@@ -455,7 +455,7 @@ namespace Kirvana
                     yield return W(0.6f);
                     yield return Shot("18_galeri_lod_" + gi);
                 }
-                foreach (Vehicle v in gal) { LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(0); }
+                foreach (Vehicle v in gal) { v.lodPinned = true; LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(0); }
                 // kalite kademeleri: ayni araba 4 kalitede (DUSUK model/doku farki gorunsun)
                 {
                     int bvi = defs.FindIndex(dd => dd.model == "bavaro_m");
