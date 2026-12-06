@@ -1,1 +1,1 @@
-{"id": 9, "actions": [{"goto": "https://cloud.unity.com/home/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/player-authentication/identity-providers"}, {"wait": 9000}]}
+{"id": 10, "actions": [{"click_text": "Add Identity Provider"}, {"wait": 2500}]}
