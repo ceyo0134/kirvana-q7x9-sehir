@@ -1,3 +1,10 @@
+#if UNITY_6000_0_OR_NEWER
+using PhysMat = UnityEngine.PhysicsMaterial;
+using PhysMatCombine = UnityEngine.PhysicsMaterialCombine;
+#else
+using PhysMat = UnityEngine.PhysicMaterial;
+using PhysMatCombine = UnityEngine.PhysicMaterialCombine;
+#endif
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -415,20 +422,20 @@ namespace Kirvana
         float bornT = -1f;
         float shoveT;
 
-        static PhysicMaterial slideMat;
+        static PhysMat slideMat;
         /// <summary>Arac govdesi icin kaygan malzeme: arabalar birbirine/duvara "yapisip" takilmaz, siyrilip gecer.</summary>
-        public static PhysicMaterial SlideMat
+        public static PhysMat SlideMat
         {
             get
             {
                 if (slideMat == null)
                 {
-                    slideMat = new PhysicMaterial("arac_kaygan");
+                    slideMat = new PhysMat("arac_kaygan");
                     slideMat.dynamicFriction = 0.08f;
                     slideMat.staticFriction = 0.1f;
-                    slideMat.frictionCombine = PhysicMaterialCombine.Minimum;
+                    slideMat.frictionCombine = PhysMatCombine.Minimum;
                     slideMat.bounciness = 0.08f;
-                    slideMat.bounceCombine = PhysicMaterialCombine.Maximum;
+                    slideMat.bounceCombine = PhysMatCombine.Maximum;
                 }
                 return slideMat;
             }

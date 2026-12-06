@@ -333,20 +333,20 @@ namespace Kirvana
                 Vector3 rst = City.Node(2, 1) + City.Dir(0) * 14f + City.RightOf(0) * 1.75f;
                 rst.y = 0.5f;
                 Vehicle rv = CarLib.Spawn(CarLib.Find("g_dominator_gtx"), rst, Mathf.Atan2(City.Dir(0).x, City.Dir(0).z) * Mathf.Rad2Deg);
-                Population.I.Release(rv);
                 rv.isParked = false; rv.handbrake = 0f; rv.brake = 0f;
                 RaceAI ai = rv.gameObject.AddComponent<RaceAI>();
                 ai.Begin(rc, 0.79f);
                 ai.go = true;
                 Missions.I.raceCps = rc; Missions.I.raceIdx = 0; Missions.I.SetTarget(rc[0], 7f);
                 float t0 = 0f, maxSp = 0f, slowT = 0f;
-                while (t0 < 30f && !ai.finished)
+                while (t0 < 30f && !ai.finished && rv != null)
                 {
                     t0 += Time.deltaTime; maxSp = Mathf.Max(maxSp, rv.Speed);
                     if (rv.Speed < 1.5f) slowT += Time.deltaTime;
                     Missions.I.raceIdx = Mathf.Min(ai.next, rc.Count - 1);
                     yield return null;
                 }
+                if (rv == null) { L("yaris AI: araba silindi"); yield break; }
                 L("yaris AI: " + ai.next + "/" + rc.Count + " kontrol noktasi, " + t0.ToString("0.0") + " sn, en yuksek " + (maxSp * 3.6f).ToString("0") + " km/h, durma suresi " + slowT.ToString("0.0") + " sn, saglik " + rv.health.ToString("0") + (ai.finished ? " BITIRDI" : ""));
                 Cam(rv.transform.position - rv.transform.forward * 10f + Vector3.up * 4f, rv.transform.position + Vector3.up);
                 yield return W(0.3f);
