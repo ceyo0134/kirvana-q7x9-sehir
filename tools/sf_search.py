@@ -35,8 +35,11 @@ def get(url):
 summary = {}
 for key, q in Q.items():
     res = []
+    cat = 'cars-vehicles'
+    if isinstance(q, list): q, cat = q[0], q[1]   # ["arama", "kategori"] ("" = kategorisiz)
     for lic in LIC:
-        params = dict(type='models', q=q, downloadable='true', license=lic, count=24, sort_by='-likeCount', categories='cars-vehicles')
+        params = dict(type='models', q=q, downloadable='true', license=lic, count=24, sort_by='-likeCount')
+        if cat: params['categories'] = cat
         try:
             d = json.loads(get('https://api.sketchfab.com/v3/search?' + urllib.parse.urlencode(params)))
         except Exception as e:
