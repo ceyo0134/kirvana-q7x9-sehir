@@ -1,1 +1,1 @@
-{"id": 2, "actions": [{"goto": "https://cloud.unity.com/"}, {"wait": 6000}]}
+{"id": 3, "actions": [{"click": "#onetrust-reject-all-handler", "stop_on_error": false}, {"fill_secret": ["input#email", "email"]}, {"click_text": "Continue"}, {"wait": 5000}]}
