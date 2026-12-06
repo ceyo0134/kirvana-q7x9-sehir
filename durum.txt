@@ -1,0 +1,5 @@
+komut hazir
+url about:blank
+baslik 
+
+tarayici hazir
