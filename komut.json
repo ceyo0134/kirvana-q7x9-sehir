@@ -1,1 +1,1 @@
-{"id": 4, "actions": [{"click": "button[type=submit]:text-is(\"Continue\")"}, {"wait": 6000}]}
+{"id": 5, "actions": [{"fill_secret": ["input[type=password]", "password"]}, {"click": "button[type=submit]:text-is(\"Sign in\")"}, {"wait": 9000}]}
