@@ -1,6 +1,7 @@
-komut 4
+komut 5
 url https://login.unity.com/en/sign-in
 baslik Unity ID Account Login | Sign in
 
-> click "button[type=submit]:text-is(\"Continue\")"
-> wait 6000
+> fill_secret ***
+> click "button[type=submit]:text-is(\"Sign in\")"
+> wait 9000

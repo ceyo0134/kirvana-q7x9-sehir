@@ -1,12 +1,12 @@
-a |  |  |  |  |  |  | 578 | 269
-h1 |  | Enter password |  |  |  |  | 683 | 347
-button | button |  | Go back |  |  |  | 533 | 387
-label |  | Password * |  | _r_2_-label |  |  | 683 | 425
-input | password |  |  | _r_2_ | password |  | 665 | 459
-button | button |  | toggle password visibility |  |  |  | 825 | 459
-button | submit | Sign in |  |  |  |  | 683 | 517
-a |  | Reset your password |  |  |  |  | 683 | 563
-a |  | Sign into a different account |  |  |  |  | 683 | 595
+a |  |  |  |  |  |  | 578 | 251
+h1 |  | Enter password |  |  |  |  | 683 | 329
+button | button |  | Go back |  |  |  | 533 | 369
+label |  | Password * |  | _r_2_-label |  |  | 683 | 407
+input | password |  |  | _r_2_ | password |  | 665 | 441
+button | button |  | toggle password visibility |  |  |  | 825 | 441
+button | submit | Sign in |  |  |  |  | 683 | 535
+a |  | Reset your password |  |  |  |  | 683 | 581
+a |  | Sign into a different account |  |  |  |  | 683 | 613
 a |  | Legal |  |  |  |  | 274 | 852
 a |  | Privacy Policy |  |  |  |  | 346 | 852
 a |  | Cookies |  |  |  |  | 425 | 852
