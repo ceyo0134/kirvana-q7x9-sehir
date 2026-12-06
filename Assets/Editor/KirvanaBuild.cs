@@ -94,7 +94,11 @@ public static class KirvanaBuild
         try
         {
             Prepare();
+#if UNITY_2021_2_OR_NEWER
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+#else
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Standalone, ScriptingImplementation.Mono2x);
+#endif
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
@@ -1129,7 +1133,7 @@ public static class KirvanaBuild
         if (mi == null) { Log("Model bulunamadi: " + path); return null; }
         mi.animationType = ModelImporterAnimationType.Legacy;
         mi.importAnimation = true;
-        mi.importMaterials = true;
+        mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
         mi.materialLocation = ModelImporterMaterialLocation.InPrefab;
         mi.isReadable = true;
         mi.animationCompression = ModelImporterAnimationCompression.KeyframeReductionAndCompression;
@@ -1377,7 +1381,11 @@ public static class KirvanaBuild
     {
         PlayerSettings.companyName = "ceyo0134";
         PlayerSettings.productName = "Ceyo City";
+#if UNITY_2021_2_OR_NEWER
+        PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.ceyo.ceyocity");
+#else
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.ceyo.ceyocity");
+#endif
         PlayerSettings.bundleVersion = "1.0";
         // Her derleme ayni anahtarla imzalanir: yeni APK eskisinin USTUNE kurulur, kayitlar silinmez.
         // (Eskiden her derleme rastgele debug anahtariyla imzalaniyordu; guncelleme icin uygulamayi silmek gerekiyordu.)
@@ -1401,9 +1409,9 @@ public static class KirvanaBuild
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
 #if UNITY_2022_1_OR_NEWER
         // Unity 6: 64 bit IL2CPP (daha hizli kod, Play Store sarti)
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android, Il2CppCompilerConfiguration.Release);
+        PlayerSettings.SetIl2CppCompilerConfiguration(UnityEditor.Build.NamedBuildTarget.Android, Il2CppCompilerConfiguration.Release);
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
 #else
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
@@ -1413,7 +1421,11 @@ public static class KirvanaBuild
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         PlayerSettings.colorSpace = ColorSpace.Linear;
+#if UNITY_2021_2_OR_NEWER
+        PlayerSettings.SetMobileMTRendering(UnityEditor.Build.NamedBuildTarget.Android, true);
+#else
         PlayerSettings.SetMobileMTRendering(BuildTargetGroup.Android, true);
+#endif
         PlayerSettings.gpuSkinning = true;
         // Optimized Frame Pacing (Swappy) varsa ac: titremeyen, kararli kare hizi
         System.Reflection.PropertyInfo ofp = typeof(PlayerSettings.Android).GetProperty("optimizedFramePacing", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
@@ -1421,7 +1433,11 @@ public static class KirvanaBuild
         PlayerSettings.Android.startInFullscreen = true;
         PlayerSettings.SplashScreen.backgroundColor = new Color(0.07f, 0.07f, 0.1f);
         Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Icon/icon.png");
+#if UNITY_2021_2_OR_NEWER
+        if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+#else
         if (icon != null) PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown, new[] { icon });
+#endif
         QualitySettings.realtimeReflectionProbes = true;
         Log("Oyuncu ayarlari yapildi");
     }
