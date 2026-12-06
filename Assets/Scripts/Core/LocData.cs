@@ -106,7 +106,7 @@ namespace Kirvana
             t["KAPALI"] = "OFF";
             t["GRAFİK"] = "GRAPHICS";
             t["KAMERA"] = "CAMERA";
-            t["SES & DİL"] = "SOUND & LANGUAGE";
+            t["SES & DİL"] = "AUDIO / LANG";
             t["Grafik kalitesi"] = "Graphics quality";
             t["FPS sınırı"] = "FPS limit";
             t["FPS sayacı"] = "FPS counter";

@@ -186,8 +186,8 @@ def find_wheels(T, cfg):
     wheels = []
     for sx in (1, -1):
         for sz in (1, -1):
-            cand = (size[:, 1] > 0.40) & (size[:, 1] < 1.25) & (np.abs(size[:, 2] - size[:, 1]) < 0.3 * size[:, 1]) \
-                   & (size[:, 0] > 0.04) & (size[:, 0] < 0.55) & (mn[:, 1] < ground + 0.15) \
+            cand = (size[:, 1] > 0.40) & (size[:, 1] < cfg.get('wheel_d_max', 1.25)) & (np.abs(size[:, 2] - size[:, 1]) < 0.3 * size[:, 1]) \
+                   & (size[:, 0] > 0.04) & (size[:, 0] < cfg.get('wheel_w_max', 0.55)) & (mn[:, 1] < ground + 0.15) \
                    & (cen[:, 0] * sx > 0.35 * halfw) & (cen[:, 2] * sz > 0.12 * (zmax - zmin))
             if cfg.get('wheel_x_min'):
                 cand &= np.abs(cen[:, 0]) > cfg['wheel_x_min']
@@ -271,6 +271,12 @@ def process(key, cfg, outdir, dbgdir):
         allowed = cfg['only_nodes']
         nf = lambda ni: (ni in allowed) or any(a in allowed for a in ancestors(ni, parent))
     T = load_tris(g, nf)
+    # disari atilacak dugumler (ornegin taksi lambasi)
+    if cfg.get('drop_nodes'):
+        rxn = re.compile(cfg['drop_nodes'], re.I)
+        nmn = [nd.get('name', '') for nd in j['nodes']]
+        dropn = np.array([bool(rxn.search(nmn[n])) for n in T['NODE']])
+        for k in T: T[k] = T[k][~dropn]
     # disari atilacak malzemeler
     if cfg.get('drop_mats'):
         names = [mat_info(g, m)['name'] for m in range(len(j.get('materials', [])))]
@@ -279,6 +285,21 @@ def process(key, cfg, outdir, dbgdir):
     # donus + olcek + merkez
     R = rot_y(cfg.get('rotY', 0))
     T['P'] = T['P'] @ R.T; T['N'] = T['N'] @ R.T
+    # on/arka otomatik: far dugumleri +Z tarafinda olmali
+    if cfg.get('auto_front'):
+        fr, rr = cfg['auto_front']
+        nmn = [nd.get('name', '') for nd in j['nodes']]
+        rf = re.compile(fr, re.I); rb = re.compile(rr, re.I)
+        if cfg.get('auto_front_mat'):
+            mn_ = [mat_info(g, m)['name'] for m in range(len(j.get('materials', [])))]
+            mf = np.array([bool(m >= 0 and rf.search(mn_[m])) for m in T['M']]); mb = np.array([bool(m >= 0 and rb.search(mn_[m])) for m in T['M']])
+        else:
+            mf = np.array([bool(rf.search(nmn[n])) for n in T['NODE']]); mb = np.array([bool(rb.search(nmn[n])) for n in T['NODE']])
+        if mf.any() and mb.any():
+            zf = T['P'][mf][:, :, 2].mean(); zb = T['P'][mb][:, :, 2].mean()
+            if zf < zb:
+                T['P'][:, :, 0] *= -1; T['P'][:, :, 2] *= -1; T['N'][:, :, 0] *= -1; T['N'][:, :, 2] *= -1
+                print('  auto_front: 180 derece cevrildi')
     allP = T['P'].reshape(-1, 3)
     lo = np.percentile(allP, 0.2, axis=0); hi = np.percentile(allP, 99.8, axis=0)
     s = cfg['length'] / (hi[2] - lo[2]) if cfg.get('length') else cfg.get('scale', 1.0)
@@ -306,8 +327,26 @@ def process(key, cfg, outdir, dbgdir):
         rx = re.compile(cfg['tire_mat'])
         tn = [mat_info(g, m)['name'] for m in range(len(j.get('materials', [])))]
         T['MATNAME_MATCH'] = np.array([bool(m >= 0 and rx.search(tn[m])) for m in T['M']])
-    wheels = find_wheels(T, cfg)
+    if cfg.get('wheels_manual'):
+        wheels = []
+        for (cx, cy, cz, r, hw) in cfg['wheels_manual']:
+            for sx in (1, -1):
+                for sz in (1, -1):
+                    wheels.append(dict(name='wheel-' + ('front' if sz > 0 else 'back') + '-' + ('left' if sx > 0 else 'right'),
+                                       c=np.array([cx * sx, cy, cz * sz]), r=r, x0=min(cx * sx - hw, cx * sx + hw), x1=max(cx * sx - hw, cx * sx + hw)))
+        # sira: front-left, front-right, back-left, back-right ile uyumlu (find_wheels sirasi: sx 1,-1 dis dongu)
+        order = {}
+        wheels = [w for sx in (1, -1) for sz in (1, -1) for w in wheels if w['name'] == 'wheel-' + ('front' if sz > 0 else 'back') + '-' + ('left' if sx > 0 else 'right')]
+    else:
+        wheels = find_wheels(T, cfg)
     T.pop('MATNAME_MATCH', None)
+    if cfg.get('wheel_r'):
+        for w in wheels:
+            if w['r'] < cfg['wheel_r']:
+                grow = cfg['wheel_r'] - w['r']
+                w['r'] = cfg['wheel_r']
+                # lastik altini zemine indir: merkez ayni kalir, yaricap buyur
+                w['x0'] -= 0.02; w['x1'] += 0.02
     # merkez: tekerlek ortasi, taban: lastik alti
     wc = np.mean([w['c'] for w in wheels], axis=0); wbot = np.mean([w['c'][1] - w['r'] for w in wheels])
     off = np.array([wc[0], wbot, wc[2]])
@@ -344,7 +383,10 @@ def process(key, cfg, outdir, dbgdir):
         img_override[ii] = 'all'
     for ii, rects in cfg.get('black_rects', {}).items():
         img_override[ii] = rects
-    return dict(g=g, T=T, part=part, wheels=wheels, infos=infos, black=black, img_override=img_override, scale=s)
+    if cfg.get('wheel_color'):
+        infos.append(dict(name='wheel_plain', color=list(cfg['wheel_color']) + [1.0], metal=0.25, rough=0.55, emis=[0, 0, 0], alpha='OPAQUE', tex=None))
+        T['M'] = T['M'].copy(); T['M'][(part > 0) & (~black)] = len(infos) - 1
+    return dict(g=g, T=T, part=part, wheels=wheels, infos=infos, black=black, img_override=img_override, scale=s, maxtex=cfg.get('maxtex', 4096))
 
 
 def build_parts(res):
@@ -402,9 +444,13 @@ def write_outputs(key, res, parts, mats, unity_dir, dbg_path):
     texfiles = {}
     for m in mats:
         if m['tex'] is not None and m['tex'] not in texfiles:
-            im, ha = texture_png(res, m['tex'])
-            fn = f'{key}_t{m["tex"]}.png'
-            im.save(os.path.join(unity_dir, fn), optimize=True)
+            im, ha = texture_png(res, m['tex'], res.get('maxtex', 4096))
+            if ha:
+                fn = f'{key}_t{m["tex"]}.png'
+                im.save(os.path.join(unity_dir, fn), optimize=True)
+            else:
+                fn = f'{key}_t{m["tex"]}.jpg'
+                im.convert('RGB').save(os.path.join(unity_dir, fn), quality=90, optimize=True)
             texfiles[m['tex']] = (fn, im, ha)
     # --- Unity .bytes (KCR2), x aynali, ucgen sirasi ters, v=1-v
     with open(os.path.join(unity_dir, key + '.bytes'), 'wb') as f:

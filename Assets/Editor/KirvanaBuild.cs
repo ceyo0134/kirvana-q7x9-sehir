@@ -392,6 +392,7 @@ public static class KirvanaBuild
         }
         TuneCarMats(mats, area);
         FixBavaro(key, mats);
+        FixCivil(key, mats);
 
         // --- palet sinifi: 0 opak duz, 1 saydam duz, -1 kendi malzemesi (dokulu / isikli)
         int n = mats.Length;
@@ -727,6 +728,28 @@ public static class KirvanaBuild
     /// </summary>
     // Bavaro M-Spor: dis kaplama (malzeme 2) kaynakta ayna gibi (metal .9, parlaklik .93) ve karbon izgara dokusu
     // govdeye kaplanmis -> gokyuzunu yansitip lekeli/mavi boyali gorunuyordu. Gercek boya + mat ic mekan veriyoruz.
+    /// <summary>
+    /// Sivil surumler: kaynak modelde polis/taksi giydirmesi dokuda. Govde dokusunu kaldirip duz metalik boya verir.
+    /// </summary>
+    static void FixCivil(string key, Material[] mats)
+    {
+        Color col;
+        if (key == "g_interceptor_sivil") col = new Color(0.08f, 0.1f, 0.14f);        // koyu lacivert
+        else if (key == "g_stanier_sivil") col = new Color(0.12f, 0.24f, 0.18f);      // koyu yesil
+        else return;
+        foreach (Material m in mats)
+        {
+            if (m == null) continue;
+            string n = m.name.ToLowerInvariant();
+            if (!(n.EndsWith("_body") || n.Contains("bodymat"))) continue;
+            m.mainTexture = null;
+            m.color = col;
+            m.SetFloat("_Metallic", 0.45f);
+            m.SetFloat("_Glossiness", 0.8f);
+            EditorUtility.SetDirty(m);
+        }
+    }
+
     static void FixBavaro(string key, Material[] mats)
     {
         // yeni Bavaro (Sketchfab "BMW M3 (G80)"): 0 = bodyColor boya, 3 = LOGO_BLACK (logolar siyah)

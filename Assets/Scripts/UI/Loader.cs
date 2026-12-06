@@ -7,6 +7,7 @@ namespace Kirvana
     public class Loader : MonoBehaviour
     {
         Texture2D bg, white, grad;
+        Font anton;
         float shown, fade = 1f;
         int tip;
         static readonly string[] Tips =
@@ -70,6 +71,8 @@ namespace Kirvana
             GUI.DrawTexture(new Rect(0, 0, W, H), grad);
 
             GUIStyle big = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(92 * S), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            if (anton == null) anton = Resources.Load<Font>("Font/Anton");
+            if (anton != null) { big.font = anton; big.fontStyle = FontStyle.Normal; big.fontSize = Mathf.RoundToInt(104 * S); }
             GUIStyle sub = new GUIStyle(big) { fontSize = Mathf.RoundToInt(22 * S), fontStyle = FontStyle.Normal };
             GUIStyle tipSt = new GUIStyle(sub) { fontSize = Mathf.RoundToInt(21 * S), wordWrap = true };
             Rect tr = new Rect(0, H * 0.24f, W, 120 * S);

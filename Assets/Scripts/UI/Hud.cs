@@ -307,6 +307,8 @@ namespace Kirvana
             sLabel.normal.textColor = Color.white;
             sSmall = St(sLabel, 17);
             sBig = St(sLabel, 60, (int)TextAnchor.MiddleCenter);
+            Font anton = Resources.Load<Font>("Font/Anton");
+            if (anton != null) { sBig = new GUIStyle(sBig) { font = anton, fontStyle = FontStyle.Normal }; }
             sCenter = new GUIStyle(sLabel) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             sLeft = new GUIStyle(sLabel) { alignment = TextAnchor.UpperLeft, wordWrap = true };
             sMoney = St(sLabel, 34, (int)TextAnchor.UpperRight);

@@ -603,6 +603,22 @@ namespace Kirvana
             yield return Shot("35c_telefon_en");
             g.SetState(GameState.Playing);
             Ayarlar.en = false;
+            // yukleme ekrani / acilis gorseli icin arayuzsuz temiz goruntu (ULTRA)
+            {
+                g.ApplyQuality(3);
+                Hud hud = g.GetComponent<Hud>();
+                if (hud != null) hud.enabled = false;
+                Vector3 c0 = City.Node(3, 3);
+                Cam(c0 + new Vector3(-24f, 6.5f, -30f), c0 + new Vector3(4f, 1.5f, 6f));
+                yield return W(2.5f);
+                yield return Shot("37_arkaplan_a");
+                Vector3 c1 = City.Node(2, 4);
+                Cam(c1 + new Vector3(18f, 3.2f, -22f), c1 + new Vector3(-2f, 1.2f, 4f));
+                yield return W(2.5f);
+                yield return Shot("37_arkaplan_b");
+                if (hud != null) hud.enabled = true;
+                g.rig.manual = false;
+            }
             // acilis menusu
             g.ToTitle();
             yield return W(2f);
