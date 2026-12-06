@@ -18,3 +18,9 @@ Cookies
 Cookie Settings
 Do Not Sell or Share My Personal Information
 English
+Confirm password reset
+
+Are you sure you want to reset your password for ***?
+
+Cancel
+Confirm

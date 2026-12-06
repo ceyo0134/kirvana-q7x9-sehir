@@ -13,3 +13,7 @@ a |  | Cookies |  |  |  |  | 425 | 852
 a | button | Cookie Settings |  |  |  |  | 508 | 852
 a |  | Do Not Sell or Share My Personal Information |  |  |  |  | 692 | 852
 button | button | English | languageSwitcher.button.label | language-button |  |  | 1037 | 852
+h3 |  | Confirm password reset |  |  |  |  | 663 | 394
+button | button |  | close |  |  |  | 868 | 394
+button | button | Cancel |  |  |  |  | 767 | 508
+button | button | Confirm |  |  |  |  | 844 | 508
