@@ -1,6 +1,6 @@
-komut 10
+komut 11
 url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/player-authentication/identity-providers
 baslik Ceyo City | Identity Providers - Authentication | Unity Dashboard
 
-> click_text "Add Identity Provider"
-> wait 2500
+> click "li[role=menuitem]:text-is(\"Username & Password\")"
+  ! HATA: Locator.click: Timeout 15000ms exceeded.
