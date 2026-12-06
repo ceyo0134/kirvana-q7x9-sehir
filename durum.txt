@@ -1,6 +1,6 @@
-komut 15
-url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/products
-baslik Ceyo City | Products | Unity Dashboard
+komut 16
+url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/relay
+baslik Unity Dashboard
 
-> click_text "Products"
-> wait 6000
+> goto "https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/relay"
+> wait 7000
