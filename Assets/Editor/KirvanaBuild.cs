@@ -402,48 +402,44 @@ public static class KirvanaBuild
                 parts.Add(cp);
             }
         }
-        int paintIdx = TuneCarMats(mats, area);
+        // --- malzeme istatistikleri: alan, teker alani, agirlik merkezi
+        int n = mats.Length;
+        Vector3[] cen = new Vector3[n];
+        float[] cw = new float[n], wheelA = new float[n];
+        float zmin = float.MaxValue, zmax = float.MinValue, ymin = float.MaxValue, ymax = float.MinValue;
+        foreach (CarPart cp in parts)
+        {
+            bool wheelPart = cp.name.StartsWith("wheel");
+            foreach (CarSub sb in cp.subs)
+                for (int k = 0; k + 2 < sb.I.Length; k += 3)
+                {
+                    Vector3 a = sb.V[sb.I[k]] + cp.pivot, b = sb.V[sb.I[k + 1]] + cp.pivot, c = sb.V[sb.I[k + 2]] + cp.pivot;
+                    float ar = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
+                    cen[sb.mi] += (a + b + c) / 3f * ar; cw[sb.mi] += ar;
+                    if (wheelPart) wheelA[sb.mi] += ar;
+                    zmin = Mathf.Min(zmin, a.z); zmax = Mathf.Max(zmax, a.z);
+                    ymin = Mathf.Min(ymin, a.y); ymax = Mathf.Max(ymax, a.y);
+                }
+        }
+        float[] lum = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            Color c = mats[i].color;
+            if (mats[i].mainTexture != null && !string.IsNullOrEmpty(texName[i])) { Color t = AvgTex(texName[i]); c = new Color(c.r * t.r, c.g * t.g, c.b * t.b); }
+            lum[i] = Lum(c);
+        }
+        int paintIdx = PickPaint(mats, alphaMode, cw, wheelA, cen, lum, ymin, ymax - ymin);
+        if (key == "bavaro_m") paintIdx = 0;
+        TuneCarMats(mats, area, paintIdx);
         FixBavaro(key, mats);
         FixCivil(key, mats);
-        if (key == "bavaro_m") paintIdx = 0;
 
         // --- modifiye icin malzeme rolleri: boya, jant, cam, on far (bunlar palete girmez, calisirken boyanir)
-        int n = mats.Length;
         bool[] own = new bool[n];
         List<string> rimL = new List<string>(), glassL = new List<string>(), headL = new List<string>();
         {
-            Vector3[] cen = new Vector3[n];
-            float[] cw = new float[n], wheelA = new float[n];
-            float zmin = float.MaxValue, zmax = float.MinValue;
-            foreach (CarPart cp in parts)
-            {
-                bool wheelPart = cp.name.StartsWith("wheel");
-                foreach (CarSub sb in cp.subs)
-                    for (int k = 0; k + 2 < sb.I.Length; k += 3)
-                    {
-                        Vector3 a = sb.V[sb.I[k]] + cp.pivot, b = sb.V[sb.I[k + 1]] + cp.pivot, c = sb.V[sb.I[k + 2]] + cp.pivot;
-                        float ar = Vector3.Cross(b - a, c - a).magnitude * 0.5f;
-                        cen[sb.mi] += (a + b + c) / 3f * ar; cw[sb.mi] += ar;
-                        if (wheelPart) wheelA[sb.mi] += ar;
-                        zmin = Mathf.Min(zmin, a.z); zmax = Mathf.Max(zmax, a.z);
-                    }
-            }
             float zl = Mathf.Max(0.5f, zmax - zmin);
-            // jant: teker parcalarindaki en genis, koyu olmayan malzeme (lastik = en koyu)
-            int tire = -1, rim = -1; float tireLum = 9f, rimA = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                if (wheelA[i] <= 0f) continue;
-                Color c = mats[i].color;
-                if (mats[i].mainTexture != null && !string.IsNullOrEmpty(texName[i])) { Color t = AvgTex(texName[i]); c = new Color(c.r * t.r, c.g * t.g, c.b * t.b); }
-                float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
-                if (lum < tireLum && wheelA[i] > 0.05f) { tireLum = lum; tire = i; }
-            }
-            for (int i = 0; i < n; i++)
-            {
-                if (wheelA[i] <= 0f || i == tire || alphaMode[i] == 2) continue;
-                if (wheelA[i] > rimA) { rimA = wheelA[i]; rim = i; }
-            }
+            int rim = PickRim(mats, alphaMode, wheelA, lum);
             if (rim >= 0 && rim != paintIdx) { own[rim] = true; rimL.Add(mats[rim].name); }
             for (int i = 0; i < n; i++)
             {
@@ -451,7 +447,7 @@ public static class KirvanaBuild
                 string nm = mats[i].name.ToLowerInvariant();
                 Vector3 cc = cen[i] / cw[i];
                 bool front = cc.z > zmin + zl * 0.72f;
-                if (alphaMode[i] == 2 && wheelA[i] <= 0f && !front) { own[i] = true; glassL.Add(mats[i].name); }
+                if (alphaMode[i] == 2 && wheelA[i] <= 0f && !front && !nm.Contains("light") && !nm.Contains("plate")) { own[i] = true; glassL.Add(mats[i].name); }
                 else if (front && (emissive[i] || nm.Contains("headl") || nm.Contains("head_l") || nm.Contains("xenon")) && wheelA[i] <= 0f && alphaMode[i] != 2)
                 { own[i] = true; headL.Add(mats[i].name); }
             }
@@ -916,7 +912,56 @@ public static class KirvanaBuild
         }
     }
 
-    static int TuneCarMats(Material[] mats, float[] area)
+    static readonly string[] PaintGood = { "paint", "body", "carros", "kaross", "color", "colour", "clr", "metallic", "lack", "coat", "exterior" };
+    static readonly string[] PaintBad = { "black", "trim", "under", "chassis", "chrom", "rubber", "tire", "tyre", "pneu", "plast", "interior", "seat", "cuir", "leather", "grill", "mirror", "miror", "logo", "glass", "light", "lamp", "ligt", "rim", "wheel", "jant", "disk", "disc", "brake", "frein", "metal", "engine", "exhaust", "int_", "dash", "badge", "plate", "window", "floor", "bottom", "ucb" };
+    static readonly string[] GoodVeto = { "black", "trim", "under", "bottom", "ucb", "interior" };
+    static readonly string[] TireN = { "tire", "tyre", "pneu", "rubber", "reifen", "lastik" };
+    static readonly string[] RimN = { "rim", "jant", "jante", "wheel", "disk", "disc", "felge", "alloy" };
+
+    static bool Has(string s, string[] keys) { foreach (string k in keys) if (s.Contains(k)) return true; return false; }
+
+    /// <summary>Boya malzemesi: genis, gorunur (alt govde degil), adinda body/paint gecen; tekerde/lastikte/ic mekanda olmayan.</summary>
+    static int PickPaint(Material[] mats, int[] alphaMode, float[] area, float[] wheelA, Vector3[] cen, float[] lum, float ymin, float H)
+    {
+        int best = -1; float bs = 0f;
+        for (int i = 0; i < mats.Length; i++)
+        {
+            if (alphaMode[i] != 0 || area[i] <= 0f || wheelA[i] > area[i] * 0.15f) continue;
+            string l = mats[i].name.ToLowerInvariant();
+            float s = area[i];
+            bool good = Has(l, PaintGood);
+            if (good && !Has(l, GoodVeto)) s *= 3f;
+            else if (Has(l, PaintBad)) s *= 0.15f;
+            if (lum[i] < 0.06f && !good) s *= 0.3f;
+            if (cen[i].y / area[i] < ymin + H * 0.3f) s *= 0.3f;
+            if (s > bs) { bs = s; best = i; }
+        }
+        return best;
+    }
+
+    /// <summary>Jant: tekerdeki belirgin malzemelerden lastik olmayan en genisi (adinda rim/wheel gecen oncelikli).</summary>
+    static int PickRim(Material[] mats, int[] alphaMode, float[] wheelA, float[] lum)
+    {
+        float wt = 0f;
+        for (int i = 0; i < mats.Length; i++) wt += wheelA[i];
+        if (wt <= 0f) return -1;
+        List<int> sig = new List<int>();
+        for (int i = 0; i < mats.Length; i++) if (wheelA[i] > wt * 0.08f && alphaMode[i] != 2) sig.Add(i);
+        int tire = -1; float ta = 0f, tl = 9f;
+        foreach (int i in sig) if (Has(mats[i].name.ToLowerInvariant(), TireN) && wheelA[i] > ta) { ta = wheelA[i]; tire = i; }
+        if (tire < 0) foreach (int i in sig) if (!Has(mats[i].name.ToLowerInvariant(), RimN) && lum[i] < tl) { tl = lum[i]; tire = i; }
+        int rim = -1; float rs = 0f;
+        foreach (int i in sig)
+        {
+            string l = mats[i].name.ToLowerInvariant();
+            if (i == tire || Has(l, TireN) || l.Contains("logo") || l.Contains("bottom") || l.Contains("ucb")) continue;
+            float s = wheelA[i] * (Has(l, RimN) ? 4f : 1f);
+            if (s > rs) { rs = s; rim = i; }
+        }
+        return rim;
+    }
+
+    static int TuneCarMats(Material[] mats, float[] area, int given)
     {
         int paint = -1;
         float best = 0f;
@@ -932,6 +977,7 @@ public static class KirvanaBuild
             if (n.Contains("paint") || n.Contains("body") || n.Contains("clr")) a *= 3f;
             if (a > best) { best = a; paint = i; }
         }
+        if (given >= 0) paint = given;
         for (int i = 0; i < mats.Length; i++)
         {
             Material m = mats[i];

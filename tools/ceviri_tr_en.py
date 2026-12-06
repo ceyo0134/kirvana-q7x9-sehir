@@ -360,6 +360,108 @@ Kemal Reis|Boss Kemal
 Komiser Demir|Inspector Demir
 Çeteci|Gangster
 Kurye|Courier
+MODİFİYE|TUNING
+Kaydırarak arabayı döndür|Swipe to rotate the car
+BOYA|PAINT
+JANT|WHEELS
+KALİPER|CALIPERS
+SPOYLER|SPOILER
+SÜSPANSİYON|SUSPENSION
+CAM FİLMİ|WINDOW TINT
+FARLAR|HEADLIGHTS
+LASTİK DUMANI|TIRE SMOKE
+PLAKA|PLATE
+EGZOZ|EXHAUST
+YARIŞ NO|RACE NO.
+PERFORMANS|PERFORMANCE
+KAPLAMA|FINISH
+JANT RENGİ|RIM COLOR
+MALZEME|MATERIAL
+YÜKSEKLİK|RIDE HEIGHT
+TAKILI|INSTALLED
+STOK|STOCK
+BEYAZ|WHITE
+(takılı)|(installed)
+Parlak|Gloss
+Metalik|Metallic
+Mat|Matte
+İnci|Pearl
+Krom|Chrome
+Yok|None
+Kuyruk (Ducktail)|Ducktail
+Sokak Kanadı|Street wing
+GT Kanat|GT wing
+Yarış Kanadı|Race wing
+Gövde rengi|Body color
+Karbon|Carbon
+Mat siyah|Matte black
+Çok alçak|Very low
+Alçak|Low
+Hafif alçak|Slightly low
+Stok|Stock
+Yüksek|High
+Arazi|Off-road
+Açık|Light
+Koyu|Dark
+Limuzin|Limo
+Beyaz Xenon|White xenon
+Buz Mavisi|Ice blue
+Spor egzoz|Sport exhaust
+Yarış egzozu (alev)|Race exhaust (flames)
+MOTOR|ENGINE
+SÜSPANSİYON|SUSPENSION
+Sonraki: |Next: 
+EN ÜST|MAX
+Sepet boş. Bir parça seç, arabada gör.|Cart is empty. Pick a part to see it on the car.
+ parça daha| more parts
+Satın alındı! |Purchased! 
+ parça, | parts, 
+Kaydedildi.|Saved.
+Değişiklik yok.|No changes.
+ eksik)| short)
+Yeni boya: polis seni tanımıyor!|New paint: the police don't recognize you!
+Polis seni ararken boyatırsan aranma silinir.|Repainting while wanted clears your wanted level.
+Spor süspansiyon (yol tutuş) PERFORMANS bölümünde.|Sport suspension (grip) is in the PERFORMANCE section.
+Yarış egzozu gazı bırakınca alev ve patlama yapar.|The race exhaust pops flames when you lift off the gas.
+Plaka yazısı (en fazla 8 harf/rakam)|Plate text (up to 8 letters/digits)
+Plakayı kaldır|Remove plate
+Fiyat: |Price: 
+KALDIR|REMOVE
+HIZ|SPEED
+İVME|ACCEL
+YOL TUTUŞ|GRIP
+Bu araba senin değil.\nGaleriden satın aldığın arabalara modifiye yapabilirsin.|This car isn't yours.\nYou can tune cars you bought at the dealership.
+Polis, taksi ve otobüse modifiye yapılmaz.|Police cars, taxis and buses can't be tuned.
+Bu arabanın boyası değiştirilemiyor.|This car's paint can't be changed.
+ jantı| rims
+Boya: |Paint: 
+Kaplama: |Finish: 
+Jant rengi: |Rim color: 
+Kaliper: |Calipers: 
+Spoyler: |Spoiler: 
+Yükseklik: |Height: 
+Cam filmi: |Tint: 
+Far: |Headlights: 
+Lastik dumanı: |Tire smoke: 
+Plaka: |Plate: 
+Yarış numarası: |Race number: 
+ seviye | level 
+Kırmızı|Red
+Bordo|Maroon
+Turuncu|Orange
+Sarı|Yellow
+Altın|Gold
+Yeşil|Green
+Haki|Khaki
+Turkuaz|Turquoise
+Mavi|Blue
+Lacivert|Navy
+Mor|Purple
+Pembe|Pink
+Beyaz|White
+Gümüş|Silver
+Gri|Grey
+Siyah|Black
 '''
 import re, json
 SPK = r'^(Baran|Selin|Kemal Reis|Komiser Demir|Ceyo|Tolga|Çeteci|Kurye): '

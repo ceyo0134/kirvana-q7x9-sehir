@@ -43,6 +43,8 @@ namespace Kirvana
             Add(ShopKind.Cekici, new Vector3(City.BC(3) + 16f, c, City.BC(3) - 30.3f), Vector3.zero, 0f);
         }
 
+        readonly List<GameObject[]> markers = new List<GameObject[]>();
+
         void Add(ShopKind k, Vector3 p, Vector3 sp, float yaw)
         {
             pos.Add(p); kinds.Add(k); spawnPos.Add(sp); spawnYaw.Add(yaw);
@@ -50,8 +52,16 @@ namespace Kirvana
             float r = NeedsCar(k) ? 4.5f : 1.6f;
             GameObject g = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 0.06f, new Vector3(r * 2f, 0.05f, r * 2f), Mats.Fade(new Color(col.r, col.g, col.b, 0.45f)));
             g.name = "dukkan_" + Names[(int)k];
-            Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.4f, new Vector3(0.08f, 1.4f, 0.08f), Mats.Color(new Color(0.2f, 0.2f, 0.22f)));
-            Prims.Part(PrimitiveType.Cube, transform, p + Vector3.up * 3f, new Vector3(1.4f, 0.8f, 0.12f), Mats.Emit(col, 1.4f));
+            GameObject pole = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.4f, new Vector3(0.08f, 1.4f, 0.08f), Mats.Color(new Color(0.2f, 0.2f, 0.22f)));
+            GameObject sign = Prims.Part(PrimitiveType.Cube, transform, p + Vector3.up * 3f, new Vector3(1.4f, 0.8f, 0.12f), Mats.Emit(col, 1.4f));
+            markers.Add(new[] { g, pole, sign });
+        }
+
+        /// <summary>Dukkan isaretini gizle/goster (modifiye dukkaninda araba net gorunsun diye).</summary>
+        public void ShowMarker(int i, bool on)
+        {
+            if (i < 0 || i >= markers.Count) return;
+            foreach (GameObject g in markers[i]) if (g != null) g.SetActive(on);
         }
 
         void Update()
@@ -71,7 +81,7 @@ namespace Kirvana
                     open = i;
                     if (g.inCar && g.car != null) { g.car.throttle = 0; g.car.brake = 1; }
                     g.SetState(GameState.Shop);
-                    if (kinds[i] == ShopKind.Modifiye) ModShop.Begin(g.car);
+                    if (kinds[i] == ShopKind.Modifiye) { ModShop.Begin(g.car); ShowMarker(i, false); }
                     Sfx.UI(Sfx.pickup, 0.5f);
                     return;
                 }
@@ -85,7 +95,7 @@ namespace Kirvana
 
         public void Close()
         {
-            if (ModShop.active) ModShop.End();
+            if (ModShop.active) { ModShop.End(); ShowMarker(open, true); }
             lastClosed = open;
             open = -1;
             Game.I.SetState(GameState.Playing);

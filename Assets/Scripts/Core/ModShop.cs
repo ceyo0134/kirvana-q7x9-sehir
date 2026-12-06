@@ -100,7 +100,7 @@ namespace Kirvana
             string c = Cats[cat];
             if (c == "SPOYLER" || c == "PLAKA" || c == "EGZOZ") { yaw = carYaw + 20f; pitch = 16f; dist = car.length * 0.7f + 2.2f; tgt = ct.TransformPoint(new Vector3(0f, car.roofY * 0.55f, car.body.min.z + 0.4f)); }
             else if (c == "FARLAR") { yaw = carYaw + 200f; pitch = 9f; dist = car.length * 0.65f + 2.2f; tgt = ct.TransformPoint(new Vector3(0f, car.roofY * 0.45f, car.body.max.z - 0.4f)); }
-            else if (c == "JANT" || c == "KALİPER") { yaw = carYaw + 118f; pitch = 6f; dist = 2.7f; tgt = ct.TransformPoint(car.wheelPos[1] + new Vector3(0f, 0.05f, 0f)); }
+            else if (c == "JANT" || c == "KALİPER") { yaw = carYaw - 120f; pitch = 6f; dist = 2.9f; tgt = ct.TransformPoint(car.wheelPos[1] + new Vector3(0f, 0.05f, 0f)); }
             else if (c == "NEON" || c == "SÜSPANSİYON") { yaw = carYaw + 95f; pitch = 3f; dist = car.length * 0.9f + 2.2f; tgt = ct.TransformPoint(new Vector3(0f, 0.45f, car.body.center.z)); }
             else if (c == "YARIŞ NO") { yaw = carYaw + 92f; pitch = 8f; dist = car.length * 0.8f + 2f; }
             else if (c == "CAM FİLMİ") { yaw = carYaw + 130f; pitch = 10f; }
@@ -123,7 +123,11 @@ namespace Kirvana
             Vector3 p = camTarget + back * Mathf.Max(1.2f, allowed - 0.1f);
             if (p.y < 0.25f) p.y = 0.25f;
             g.cam.transform.position = p;
-            g.cam.transform.rotation = Quaternion.LookRotation(camTarget - p);
+            // sag tarafta panel var: arabayi ekranin sol kismina al (kamerayi biraz saga cevir)
+            float vf = g.cam.fieldOfView * Mathf.Deg2Rad * 0.5f;
+            float hf = Mathf.Atan(Mathf.Tan(vf) * g.cam.aspect);
+            float off = Mathf.Atan((0.5f - 0.3f) * 2f * Mathf.Tan(hf)) * Mathf.Rad2Deg;
+            g.cam.transform.rotation = Quaternion.LookRotation(camTarget - p) * Quaternion.Euler(0f, off, 0f);
             g.cam.fieldOfView = Mathf.Lerp(g.cam.fieldOfView, 55f, k);
         }
     }

@@ -1027,7 +1027,13 @@ namespace Kirvana
             float y = 0f, rh = 56 * S, gp = 6 * S;
             string c = ModShop.Cats[ModShop.cat];
             GUIStyle sub = St(sLeft, 19, -1, (int)FontStyle.Bold);
-            if (c == "BOYA")
+            CarMeta cm = ModShop.car.GetComponent<CarMeta>();
+            if (c == "BOYA" && (cm == null || string.IsNullOrEmpty(cm.paint)))
+            {
+                Shadow(new Rect(0, y, ow, 80 * S), "Bu arabanın boyası değiştirilemiyor.", St(sLeft, 20, -1, (int)FontStyle.Normal, 1), Color.white);
+                y += 90 * S;
+            }
+            else if (c == "BOYA")
             {
                 ColorGrid(a, ref y, p.paint, sv.paint, "STOK", 1500, i => ModSet(m => m.paint = i));
                 Shadow(new Rect(0, y, ow, 30 * S), "KAPLAMA", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;

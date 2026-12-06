@@ -539,6 +539,7 @@ namespace Kirvana
             Shops.I.open = mi;
             g.SetState(GameState.Shop);
             ModShop.Begin(mc);
+            Shops.I.ShowMarker(mi, false);
             yield return W(1.2f);
             yield return Shot("38_modifiye_stok");
             ModData p = ModShop.pending;
@@ -561,8 +562,8 @@ namespace Kirvana
             yield return Shot("38_modifiye_sonra");
             L("modifiye kayit: " + PlayerPrefs.GetString("mod_" + mc.def.model, "-"));
             // farkli govdelerde spoyler / plaka / numara yerlesimi
-            string[] models = { "taurino_furia", "t_suv", "g_bison", "t_hatch", "g_dominator" };
-            int[] spo = { 4, 2, 1, 2, 3 };
+            string[] models = { "taurino_furia", "t_suv", "g_bison", "t_hatch", "g_dominator", "g_sandking", "t_pikap", "g_granger" };
+            int[] spo = { 4, 2, 1, 2, 3, 0, 1, 2 };
             for (int i = 0; i < models.Length; i++)
             {
                 CarDef d = CarLib.Find(models[i]);
