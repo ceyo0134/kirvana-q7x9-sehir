@@ -1133,7 +1133,7 @@ namespace Kirvana
             Story st = Story.I;
             string prog = st != null ? (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) : "";
             Shadow(new Rect(0, y, W, 40 * S), prog + "     " + Loc.T("Para: ") + Util.Money(g.money) + "     " + Loc.T("Görev: ") + g.missionsDone, sCenter, Color.white);
-            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "Geliştirici: ceyo0134   •   Araba modelleri: Sketchfab (CC-BY)   •   İnsan modelleri: Quaternius (CC0)", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "ceyo0134", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void TitleMenu(Game g)
@@ -1162,9 +1162,7 @@ namespace Kirvana
             Rect p = new Rect(W * 0.5f - 460 * S, 40 * S, 920 * S, H - 80 * S);
             Box(p, new Color(0.05f, 0.06f, 0.08f, 0.95f));
             Shadow(new Rect(p.x, p.y + 16 * S, p.width, 60 * S), "YAPIMCILAR", St(sBig, 44), new Color(1f, 0.82f, 0.2f));
-            Shadow(new Rect(p.x + 40 * S, p.y + 100 * S, p.width - 80 * S, p.height - 200 * S),
-                "Geliştirici: ceyo0134\n\nAraba modelleri: Sketchfab sanatçıları (CC Attribution). Tüm isimler proje sayfasındaki listede. Gerçek marka logoları kaldırıldı.\n\nİnsan modelleri ve animasyonlar: Quaternius (CC0)\n\nOyun motoru: Unity 6",
-                St(sLeft, 22, -1, (int)FontStyle.Normal, 1), Color.white);
+            Shadow(new Rect(p.x, p.y + 100 * S, p.width, p.height - 200 * S), "ceyo0134", St(sBig, 64), Color.white);
             if (Btn(new Rect(p.center.x - 160 * S, p.yMax - 84 * S, 320 * S, 64 * S), "GERİ", sBtn)) menuPage = 0;
         }
 

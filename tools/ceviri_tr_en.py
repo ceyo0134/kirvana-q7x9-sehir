@@ -91,11 +91,9 @@ ANA MENÜ|MAIN MENU
 Hikâye: TAMAMLANDI|Story: COMPLETE
 Para: |Money: 
 Görev: |Jobs: 
-Geliştirici: ceyo0134   •   Araba modelleri: Sketchfab (CC-BY)   •   İnsan modelleri: Quaternius (CC0)|Developer: ceyo0134   •   Car models: Sketchfab (CC-BY)   •   Character models: Quaternius (CC0)
 açık dünya • hikâye • yarış|open world • story • racing
 YENİ OYUN|NEW GAME
 YAPIMCILAR|CREDITS
-Geliştirici: ceyo0134\n\nAraba modelleri: Sketchfab sanatçıları (CC Attribution). Tüm isimler proje sayfasındaki listede. Gerçek marka logoları kaldırıldı.\n\nİnsan modelleri ve animasyonlar: Quaternius (CC0)\n\nOyun motoru: Unity 6|Developer: ceyo0134\n\nCar models: Sketchfab artists (CC Attribution). All names are listed on the project page. Real brand logos were removed.\n\nCharacter models and animations: Quaternius (CC0)\n\nEngine: Unity 6
 AÇIK|ON
 KAPALI|OFF
 GRAFİK|GRAPHICS

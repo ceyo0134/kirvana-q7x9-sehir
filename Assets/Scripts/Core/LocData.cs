@@ -97,11 +97,9 @@ namespace Kirvana
             t["Hikâye: TAMAMLANDI"] = "Story: COMPLETE";
             t["Para: "] = "Money: ";
             t["Görev: "] = "Jobs: ";
-            t["Geliştirici: ceyo0134   •   Araba modelleri: Sketchfab (CC-BY)   •   İnsan modelleri: Quaternius (CC0)"] = "Developer: ceyo0134   •   Car models: Sketchfab (CC-BY)   •   Character models: Quaternius (CC0)";
             t["açık dünya • hikâye • yarış"] = "open world • story • racing";
             t["YENİ OYUN"] = "NEW GAME";
             t["YAPIMCILAR"] = "CREDITS";
-            t["Geliştirici: ceyo0134\n\nAraba modelleri: Sketchfab sanatçıları (CC Attribution). Tüm isimler proje sayfasındaki listede. Gerçek marka logoları kaldırıldı.\n\nİnsan modelleri ve animasyonlar: Quaternius (CC0)\n\nOyun motoru: Unity 6"] = "Developer: ceyo0134\n\nCar models: Sketchfab artists (CC Attribution). All names are listed on the project page. Real brand logos were removed.\n\nCharacter models and animations: Quaternius (CC0)\n\nEngine: Unity 6";
             t["AÇIK"] = "ON";
             t["KAPALI"] = "OFF";
             t["GRAFİK"] = "GRAPHICS";
