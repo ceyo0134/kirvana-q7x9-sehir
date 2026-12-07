@@ -122,17 +122,7 @@ jobs:
         if: github.ref_name == 'main'
         continue-on-error: true
         env:
-          UGS_KEY_ID: ${{ secrets.UGS_KEY_ID }}
-          UGS_SECRET: ${{ secrets.UGS_SECRET }}
-        run: |
-          if [ -z "$UGS_KEY_ID" ] || [ -z "$UGS_SECRET" ]; then echo "UGS_KEY_ID / UGS_SECRET yok: surum Unity'ye yazilmadi"; exit 0; fi
-          V="3.${{ github.run_number }}"
-          P=a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a
-          AUTH=$(printf '%s:%s' "$UGS_KEY_ID" "$UGS_SECRET" | base64 -w0)
-          ENV=$(curl -s -H "Authorization: Basic $AUTH" "https://services.api.unity.com/unity/v1/projects/$P/environments" | jq -r '.results[] | select(.name=="production") | .id' | head -1)
-          echo "surum=$V ortam=$ENV"
-          [ -n "$ENV" ] || { echo "ortam bulunamadi"; exit 0; }
-          curl -s -o out.json -w "HTTP %{http_code}\n" -X POST -H "Authorization: Basic $AUTH" -H "Content-Type: application/json" \
-            -d "{\"key\":\"en_dusuk\",\"value\":\"$V\"}" \
-            "https://services.api.unity.com/cloud-save/v1/data/projects/$P/environments/$ENV/custom/surum/items"
-          cat out.json; echo
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          V: 3.${{ github.run_number }}
+        run: bash .github/scripts/unity-surum.sh

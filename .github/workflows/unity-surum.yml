@@ -15,39 +15,10 @@ jobs:
   yaz:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Unity girisi ve surum
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          P: a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a
           V: ${{ github.event.inputs.surum }}
-        run: |
-          set +e
-          body=$(jq -n --arg u "$UNITY_EMAIL" --arg p "$UNITY_PASSWORD" '{grant_type:"password",username:$u,password:$p}')
-          R=$(curl -s -w '\n%{http_code}' -H 'Content-Type: application/json' -d "$body" https://api.unity.com/v1/core/api/login)
-          CODE=$(echo "$R" | tail -1); J=$(echo "$R" | sed '$d')
-          echo "giris kodu: $CODE"
-          echo "$J" | jq -c 'del(.access_token,.refresh_token,.id_token)' 2>/dev/null | cut -c1-400
-          TOK=$(echo "$J" | jq -r '.access_token // empty' 2>/dev/null)
-          if [ -z "$TOK" ]; then echo "GIRIS OLMADI"; exit 1; fi
-          echo "::add-mask::$TOK"
-          # Editorun yaptigi gibi Genesis anahtarini servis anahtarina cevir
-          for X in https://services.unity.com/api/auth/v1/genesis-token-exchange/unity https://services.api.unity.com/auth/v1/genesis-token-exchange/unity; do
-            R=$(curl -s -w '\n%{http_code}' -H 'Content-Type: application/json' -d "{\"token\":\"$TOK\"}" "$X")
-            CODE=$(echo "$R" | tail -1); J=$(echo "$R" | sed '$d')
-            echo "degisim kodu: $CODE ($X)"; echo "$J" | jq -c 'del(.token)' 2>/dev/null | cut -c1-300
-            T2=$(echo "$J" | jq -r '.token // empty' 2>/dev/null)
-            if [ -n "$T2" ]; then echo "::add-mask::$T2"; TOK=$T2; break; fi
-          done
-          A="Authorization: Bearer $TOK"
-          R=$(curl -s -w '\n%{http_code}' -H "$A" "https://services.api.unity.com/unity/v1/projects/$P/environments")
-          CODE=$(echo "$R" | tail -1); J=$(echo "$R" | sed '$d')
-          echo "ortam listesi kodu: $CODE"
-          echo "$J" | jq -c '[.results[]? | {name,id}]' 2>/dev/null || echo "$J" | cut -c1-300
-          ENV=$(echo "$J" | jq -r '.results[]? | select(.name=="production") | .id' 2>/dev/null)
-          if [ -z "$ENV" ]; then echo "ORTAM BULUNAMADI"; exit 1; fi
-          U="https://services.api.unity.com/cloud-save/v1/data/projects/$P/environments/$ENV/custom/surum/items"
-          echo "mevcut kayit: $(curl -s -H "$A" "$U" | cut -c1-300)"
-          if [ -z "$V" ]; then echo "DENEME TAMAM (surum yazilmadi)"; exit 0; fi
-          R=$(curl -s -w '\n%{http_code}' -H "$A" -H 'Content-Type: application/json' -d "{\"key\":\"en_dusuk\",\"value\":\"$V\"}" "$U")
-          echo "yazma kodu: $(echo "$R" | tail -1)  $(echo "$R" | sed '$d' | cut -c1-300)"
+        run: bash .github/scripts/unity-surum.sh
