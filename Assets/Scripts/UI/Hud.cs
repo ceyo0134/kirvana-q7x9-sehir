@@ -398,7 +398,7 @@ namespace Kirvana
             Event ev = Event.current;
             // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
             if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
-            if (g.state == GameState.Playing) RaceWidgets(g);
+            if (g.state == GameState.Playing) { RaceWidgets(g); MarketWidgets(g); }
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
@@ -430,6 +430,7 @@ namespace Kirvana
                 Box(new Rect(0, H * 0.36f, W, H * 0.24f), new Color(0, 0, 0, 0.5f * a));
                 Shadow(new Rect(0, H * 0.36f, W, H * 0.24f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
             }
+            MarketOverlay(g);
             OnlineOverlay(g);
             RaceOverlay(g);
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
@@ -682,6 +683,7 @@ namespace Kirvana
                     MiniBlip(m.raceCps[i], pp, k, new Color(1f, 0.8f, 0.15f, 0.85f), 12, false, (i + 1).ToString());
             if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), Mathf.Repeat(Time.time * 2f, 1f) < 0.5f ? 18 : 15, true, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
             else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
+            MiniBlip(City.LotCenter, pp, k, Shops.Colors[(int)ShopKind.Pazar], 13, false, "O");
             if (Race.I != null && Race.I.Active) MiniBlip(Race.I.NextCp, pp, k, new Color(1f, 0.85f, 0.15f), 18, true, (Race.I.cp + 1).ToString());
             if (Online.InRoom && Online.I != null)
                 foreach (RemotePlayer rp in Online.I.remotes.Values)
@@ -790,6 +792,7 @@ namespace Kirvana
                 Blip(r, P(City.townCenter), new Color(0.3f, 0.75f, 1f), 22, "L");
                 Blip(r, P(new Vector3(-120f, 0, -800f)), new Color(1f, 0.3f, 0.3f), 22, "R");
                 Blip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
+                Blip(r, P(City.LotCenter), Shops.Colors[(int)ShopKind.Pazar], 20, "O");
             }
             Shops sh = Shops.I;
             if (sh != null)
@@ -985,84 +988,108 @@ namespace Kirvana
                 Shadow(new Rect(x, panel.yMax - 160 * S, w, 44 * S), shopMsg, St(sLeft, 20), new Color(1f, 0.85f, 0.3f));
         }
 
-        // ---------------------------------------------------------------- online oto pazari
-        int mktTab, mktPrice = 50000;
-        Vector2 mktScroll;
-        void MarketMenu(Game g, Shops sh, float x, float y, float w, Rect panel)
+        // ---------------------------------------------------------------- online oto pazari (3B park yerleri)
+        int mktPrice = 50000;
+        string mktDesc = "";
+
+        /// <summary>Dokunmatik paneller: park yerinde ilana koy / ilani kaldir / baskasinin arabasini satin al.</summary>
+        void MarketWidgets(Game g)
         {
             Online o = Online.I;
-            GUIStyle info = St(sLeft, 20, -1, (int)FontStyle.Normal, 1);
-            if (o == null || !Online.InRoom || !o.Connected)
+            if (o == null || !Online.InRoom || !o.Connected) return;
+            Vector3 pp = g.PlayerPos;
+            if (Util.FlatDist(pp, City.LotCenter) > 70f) return;
+            Rect pr = new Rect(W - 590 * S, 175 * S, 570 * S, 0f);
+            GUIStyle t1 = St(sLeft, 22), t2 = St(sLeft, 18, -1, (int)FontStyle.Normal, 1);
+            // 1) kendi ilanim yakinda: kaldir
+            foreach (Listing l in Market.list)
             {
-                Shadow(new Rect(x, y, w, 120 * S), "Oto Pazarı online odalarda çalışır.\nBir odaya gir ya da oda kur; odadaki oyuncular arabalarını (modifiye ve çıkartmalarıyla) burada birbirine satar.", info, Color.white);
-                if (Btn(new Rect(panel.xMax - 220 * S, panel.yMax - 90 * S, 196 * S, 70 * S), "ÇIK", sBtn)) sh.Close();
+                if (l.seller != o.MyId || Util.FlatDist(pp, City.StallCenter(l.stall)) > 12f) continue;
+                pr.height = 150 * S;
+                Box(pr, new Color(0.05f, 0.06f, 0.08f, 0.85f));
+                Shadow(new Rect(pr.x + 16 * S, pr.y + 8 * S, pr.width, 34 * S), "İLANDA  •  " + Util.Money(l.price), t1, new Color(0.45f, 1f, 0.5f));
+                Shadow(new Rect(pr.x + 16 * S, pr.y + 44 * S, pr.width - 32 * S, 40 * S), string.IsNullOrEmpty(l.desc) ? "Arabadan inebilirsin, ilan durur. Park yerinden çıkarsan ilan kalkar." : l.desc, t2, Color.white);
+                if (Btn(new Rect(pr.x + 16 * S, pr.y + 90 * S, pr.width - 32 * S, 50 * S), "İLANI KALDIR", St(sBtn, 18))) Market.Unlist(l, "İlan kaldırıldı.");
                 return;
             }
-            float tw = (w - 12 * S) / 2f;
-            if (Btn(new Rect(x, y, tw, 56 * S), mktTab == 0 ? "[ SATILIKLAR ]" : "SATILIKLAR", St(sBtn, 19))) { mktTab = 0; mktScroll = Vector2.zero; }
-            if (Btn(new Rect(x + tw + 12 * S, y, tw, 56 * S), mktTab == 1 ? "[ ARABAMI SAT ]" : "ARABAMI SAT", St(sBtn, 19))) { mktTab = 1; mktScroll = Vector2.zero; }
-            y += 66 * S;
-            Rect view = new Rect(x, y, w, panel.yMax - y - 170 * S);
-            float rowH = 66 * S;
-            if (mktTab == 0)
+            // 2) arabamla bos park yerindeyim: ilana koy
+            if (g.inCar && g.car != null && g.car.def != null && Shops.Owned(g.car.def.model) && g.car.Speed < 1f)
             {
-                System.Collections.Generic.List<Listing> ls = Market.list;
-                Rect content = new Rect(0, 0, w - 26 * S, Mathf.Max(1, ls.Count) * rowH);
-                mktScroll = DragScroll(view, mktScroll, content);
-                if (ls.Count == 0) Shadow(new Rect(0, 0, content.width, 60 * S), "Şu an ilan yok. Odadakiler ARABAMI SAT ile ilan koyabilir.", info, new Color(1, 1, 1, 0.75f));
-                for (int i = 0; i < ls.Count; i++)
+                int st = City.StallAt(g.car.transform.position, 0f);
+                if (st >= 0 && Market.AtStall(st) == null)
                 {
-                    Listing l = ls[i];
-                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
-                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.06f) : new Color(1, 1, 1, 0.03f));
-                    CarDef d = l.Def;
-                    int nDec = Decals.Parse(ExtractDecals(l.mods)).Count;
-                    Shadow(new Rect(row.x + 12 * S, row.y + 2 * S, row.width * 0.6f, 34 * S), (d != null ? d.name : l.model) + (string.IsNullOrEmpty(l.mods) ? "" : "  (modifiyeli" + (nDec > 0 ? ", " + nDec + " çıkartma" : "") + ")"), St(sLeft, 19, -1, (int)FontStyle.Bold), Color.white);
-                    Shadow(new Rect(row.x + 12 * S, row.y + 32 * S, row.width * 0.6f, 28 * S), "Satıcı: " + l.sellerName + "   •   " + Util.Money(l.price), St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1f, 0.9f, 0.5f));
-                    bool mine = l.seller == o.MyId;
-                    if (Btn(new Rect(row.xMax - 190 * S, row.y + 6 * S, 180 * S, row.height - 12 * S), mine ? "KALDIR" : "SATIN AL", St(sBtn, 18)))
+                    pr.height = 290 * S;
+                    Box(pr, new Color(0.05f, 0.06f, 0.08f, 0.88f));
+                    Shadow(new Rect(pr.x + 16 * S, pr.y + 8 * S, pr.width, 34 * S), "PARK YERİ " + (st + 1) + "  •  " + g.car.def.name, t1, Shops.Colors[(int)ShopKind.Pazar]);
+                    Shadow(new Rect(pr.x + 16 * S, pr.y + 46 * S, pr.width, 34 * S), "Fiyat: " + Util.Money(mktPrice), St(sLeft, 24), new Color(1f, 0.9f, 0.4f));
+                    int[] steps = { -10000, -1000, 1000, 10000, 100000 };
+                    string[] sl = { "-10B", "-1B", "+1B", "+10B", "+100B" };
+                    float bw = (pr.width - 32 * S - 4 * 6 * S) / 5f;
+                    for (int i = 0; i < 5; i++)
+                        if (Btn(new Rect(pr.x + 16 * S + i * (bw + 6 * S), pr.y + 84 * S, bw, 48 * S), sl[i], St(sBtn, 16))) mktPrice = Mathf.Clamp(mktPrice + steps[i], 1000, 50000000);
+                    Shadow(new Rect(pr.x + 16 * S, pr.y + 138 * S, pr.width, 28 * S), "Açıklama:", St(sLeft, 17), new Color(1, 1, 1, 0.8f));
+                    GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(20 * S), alignment = TextAnchor.MiddleLeft };
+                    mktDesc = GUI.TextField(new Rect(pr.x + 16 * S, pr.y + 168 * S, pr.width - 32 * S, 50 * S), mktDesc ?? "", 80, tf);
+                    if (Btn(new Rect(pr.x + 16 * S, pr.y + 228 * S, pr.width - 32 * S, 54 * S), "İLANA KOY", St(sBtn, 20)))
                     {
-                        if (mine) Market.Unlist(l); else { string r = Market.Buy(l); if (r != null) Msg(r); }
-                        GUI.EndScrollView();
-                        return;
+                        string r = Market.Sell(g.car, st, mktPrice, mktDesc);
+                        g.Message(r ?? "İlana kondu! Fiyat arabanın üstünde herkese görünüyor. İnebilirsin.", 3f);
                     }
+                    return;
                 }
-                GUI.EndScrollView();
             }
-            else
+            // 3) baskasinin ilani yakinda: satin al
+            Listing near = null; float nd = 8f;
+            foreach (Listing l in Market.list)
             {
-                Shadow(new Rect(x, y - 2 * S, w, 30 * S), "Fiyat: " + Util.Money(mktPrice), St(sLeft, 22), new Color(1f, 0.9f, 0.4f));
-                int[] steps = { -10000, -1000, 1000, 10000, 100000 };
-                string[] sl = { "-10B", "-1B", "+1B", "+10B", "+100B" };
-                float sbw = (w * 0.62f - 4 * 6 * S) / 5f;
-                for (int i = 0; i < 5; i++)
-                    if (Btn(new Rect(x + w * 0.38f + i * (sbw + 6 * S), y - 6 * S, sbw, 44 * S), sl[i], St(sBtn, 15))) mktPrice = Mathf.Clamp(mktPrice + steps[i], 1000, 50000000);
-                view = new Rect(x, y + 46 * S, w, view.height - 46 * S);
-                System.Collections.Generic.List<CarDef> own = Shops.OwnedCars();
-                Rect content = new Rect(0, 0, w - 26 * S, Mathf.Max(1, own.Count) * rowH);
-                mktScroll = DragScroll(view, mktScroll, content);
-                for (int i = 0; i < own.Count; i++)
-                {
-                    CarDef d = own[i];
-                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
-                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.06f) : new Color(1, 1, 1, 0.03f));
-                    bool listed = false;
-                    foreach (Listing l in Market.list) if (l.seller == o.MyId && l.model == d.model) listed = true;
-                    Shadow(new Rect(row.x + 12 * S, row.y, row.width * 0.6f, row.height), d.name + (listed ? "  (ilanda)" : ""), St(sLeft, 19, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), listed ? new Color(0.6f, 1f, 0.6f) : Color.white);
-                    if (!listed && Btn(new Rect(row.xMax - 190 * S, row.y + 6 * S, 180 * S, row.height - 12 * S), "İLANA KOY", St(sBtn, 18)))
-                    {
-                        string r = Market.Sell(d, mktPrice);
-                        Msg(r ?? d.name + " " + Util.Money(mktPrice) + "'a ilana kondu. Odadakiler görüyor.");
-                        GUI.EndScrollView();
-                        return;
-                    }
-                }
-                GUI.EndScrollView();
+                if (l.seller == o.MyId || l.stall < 0) continue;
+                float d = Util.FlatDist(pp, City.StallCenter(l.stall));
+                if (d < nd) { nd = d; near = l; }
             }
-            if (!string.IsNullOrEmpty(Market.status)) Shadow(new Rect(x, panel.yMax - 160 * S, w - 230 * S, 60 * S), Market.status, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.85f, 0.3f));
-            if (Btn(new Rect(panel.xMax - 220 * S, panel.yMax - 90 * S, 196 * S, 70 * S), "ÇIK", sBtn)) sh.Close();
-            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
-                Shadow(new Rect(x, panel.yMax - 100 * S, w - 240 * S, 44 * S), shopMsg, St(sLeft, 18), new Color(1f, 0.85f, 0.3f));
+            if (near != null)
+            {
+                CarDef d = near.Def;
+                pr.height = 200 * S;
+                Box(pr, new Color(0.05f, 0.06f, 0.08f, 0.88f));
+                Shadow(new Rect(pr.x + 16 * S, pr.y + 8 * S, pr.width, 34 * S), (d != null ? d.name : near.model) + "  •  " + Util.Money(near.price), t1, new Color(1f, 0.9f, 0.4f));
+                Shadow(new Rect(pr.x + 16 * S, pr.y + 44 * S, pr.width - 32 * S, 56 * S), (string.IsNullOrEmpty(near.desc) ? "" : near.desc + "\n") + "Satıcı: " + near.sellerName, t2, Color.white);
+                if (Btn(new Rect(pr.x + 16 * S, pr.y + 106 * S, pr.width - 32 * S, 54 * S), "SATIN AL  " + Util.Money(near.price), St(sBtn, 20)))
+                {
+                    string r = Market.Buy(near);
+                    if (r != null) g.Message(r, 2.5f);
+                }
+                if (!string.IsNullOrEmpty(Market.status)) Shadow(new Rect(pr.x + 16 * S, pr.y + 164 * S, pr.width - 32 * S, 30 * S), Market.status, St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.85f, 0.3f));
+            }
+        }
+
+        /// <summary>Park yerlerinin ustunde fiyat/aciklama tabelasi (herkes gorur).</summary>
+        void MarketOverlay(Game g)
+        {
+            Camera cam = g.cam;
+            if (cam == null || Util.FlatDist(cam.transform.position, City.LotCenter) > 160f) return;
+            bool room = Online.InRoom;
+            for (int i = 0; i < City.StallCount; i++)
+            {
+                Listing l = Market.AtStall(i);
+                Vector3 wp = City.StallCenter(i) + Vector3.up * (l != null ? 3.1f : 1.6f);
+                Vector3 sp = cam.WorldToScreenPoint(wp);
+                float dist = Vector3.Distance(cam.transform.position, wp);
+                if (sp.z <= 0f || dist > 120f) continue;
+                float k = Mathf.Clamp(1.4f - dist / 90f, 0.55f, 1.2f);
+                Rect r = new Rect(sp.x - 150 * S * k, H - sp.y - 40 * S * k, 300 * S * k, 80 * S * k);
+                if (l == null)
+                {
+                    Shadow(new Rect(r.x, r.y + 30 * S * k, r.width, 30 * S * k), (i + 1) + "  •  " + (room ? "BOŞ" : "online"), St(sCenter, 16 * k), new Color(1, 1, 1, 0.55f));
+                    continue;
+                }
+                Box(r, new Color(0f, 0f, 0f, 0.6f));
+                Shadow(new Rect(r.x, r.y + 2 * S * k, r.width, 36 * S * k), Util.Money(l.price), St(sCenter, 26 * k), new Color(0.45f, 1f, 0.5f));
+                CarDef d = l.Def;
+                string line = string.IsNullOrEmpty(l.desc) ? (d != null ? d.name : l.model) : l.desc;
+                if (line.Length > 34) line = line.Substring(0, 33) + "…";
+                Shadow(new Rect(r.x + 6 * S, r.y + 38 * S * k, r.width - 12 * S, 22 * S * k), line, St(sCenter, 15 * k, -1, (int)FontStyle.Normal), Color.white);
+                Shadow(new Rect(r.x, r.y + 58 * S * k, r.width, 20 * S * k), l.sellerName, St(sCenter, 13 * k, -1, (int)FontStyle.Normal), Shops.Colors[(int)ShopKind.Pazar]);
+            }
         }
 
         static string ExtractDecals(string mods)
@@ -1115,7 +1142,6 @@ namespace Kirvana
                 GUI.EndScrollView();
             }
             else if (k == ShopKind.Garaj) { GarageMenu(g, sh, x, y, w, panel); return; }
-            else if (k == ShopKind.Pazar) { MarketMenu(g, sh, x, y, w, panel); return; }
             else if (k == ShopKind.Cekici)
             {
                 Shadow(new Rect(x, y, w, 40 * S), "Satın aldığın arabalar. Seç, çekici yanına getirsin (ücretsiz).", info, new Color(1, 1, 1, 0.85f));
@@ -1754,6 +1780,7 @@ namespace Kirvana
                     if (sh.kinds[i] == ShopKind.Tamirci && cnt[k] == 1) n += " (Baran'ın garajı)";
                     l.Add(new Dest { name = n, pos = sh.pos[i] });
                 }
+            l.Add(new Dest { name = "OTO PAZARI (park yerleri)", pos = City.LotCenter + new Vector3(0f, 0f, -14f) });
             l.Add(new Dest { name = "CEYO RING YARIŞ PİSTİ", pos = new Vector3(-150f, 0f, -786f) });
             l.Add(new Dest { name = "LİMAN KASABASI", pos = new Vector3(City.TownR(1) + 8f, 0f, City.TownZ(1) + 9f) });
             l.Add(new Dest { name = "DAĞ ZİRVESİ", pos = City.summit + Vector3.up * 0.5f });

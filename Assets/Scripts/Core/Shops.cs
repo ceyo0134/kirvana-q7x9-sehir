@@ -51,7 +51,6 @@ namespace Kirvana
             Add(ShopKind.Garaj, new Vector3(City.R(1) + 5.25f, 0f, City.BC(1) + 10f), Vector3.zero, 0f);
             Add(ShopKind.Garaj, new Vector3(City.TownR(1) - 3f, 0f, City.TownZ(2) - 16f), Vector3.zero, 0f);
             Add(ShopKind.Garaj, new Vector3(-39f + 3.5f, 0f, 520f), Vector3.zero, 0f);
-            Add(ShopKind.Pazar, new Vector3(City.R(3) - 5.25f, 0f, City.BC(4) + 8f), Vector3.zero, 0f);
         }
 
         readonly List<GameObject[]> markers = new List<GameObject[]>();

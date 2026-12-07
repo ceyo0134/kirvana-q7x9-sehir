@@ -103,16 +103,17 @@ namespace Kirvana
         static void WriteMkt(ref DataStreamWriter w, byte op, int from, int to, Listing l, string name)
         {
             w.WriteByte(op); w.WriteInt(from); w.WriteInt(to);
-            w.WriteInt(l.seller); w.WriteInt(l.lid); w.WriteInt(l.price);
-            WStr(ref w, l.sellerName ?? ""); WStr(ref w, l.model ?? ""); WStr(ref w, l.mods ?? ""); WStr(ref w, name ?? "");
+            w.WriteInt(l.seller); w.WriteInt(l.lid); w.WriteInt(l.price); w.WriteInt(l.stall);
+            WStr(ref w, l.sellerName ?? ""); WStr(ref w, l.model ?? ""); WStr(ref w, l.mods ?? ""); WStr(ref w, name ?? ""); WStr(ref w, l.desc ?? "");
         }
 
         void ReadMkt(ref DataStreamReader rd, NetworkConnection con)
         {
             byte op = rd.ReadByte(); int from = rd.ReadInt(); int to = rd.ReadInt();
-            Listing l = new Listing { seller = rd.ReadInt(), lid = rd.ReadInt(), price = rd.ReadInt() };
+            Listing l = new Listing { seller = rd.ReadInt(), lid = rd.ReadInt(), price = rd.ReadInt(), stall = rd.ReadInt() };
             l.sellerName = RStr(ref rd); l.model = RStr(ref rd); l.mods = RStr(ref rd);
             string name = RStr(ref rd);
+            l.desc = RStr(ref rd);
             if (IsHost)
             {
                 from = IdOf(con); if (from < 0) return;
@@ -588,6 +589,7 @@ namespace Kirvana
             modsT -= dt;
             if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); SendParkIfChanged(); }
             TrafficTick(dt);
+            Market.Tick(dt);
             if (IsHost && lobby != null)
             {
                 heartbeatT -= dt;

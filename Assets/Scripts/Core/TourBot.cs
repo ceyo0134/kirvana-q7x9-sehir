@@ -150,11 +150,23 @@ namespace Kirvana
                     L("yolcu: indi, biniyor=" + g.Riding);
                 }
                 else L("yolcu: ev sahibinin arabasi yok");
-                // oto pazari: arabami ilana koy, ev sahibi alsin
+                // oto pazari: arabami 1. park yerine cek, ilana koy, arabadan in; ev sahibi alsin
                 PlayerPrefs.SetInt("own_taurino_furia", 1);
                 int m0 = g.money;
-                string sr = Market.Sell(CarLib.Find("taurino_furia"), 12345);
-                L("pazar: ilana koyma " + (sr ?? "tamam"));
+                Vehicle sv = g.lastCar != null ? g.lastCar : v;
+                if (!g.inCar) g.EnterCar(sv);
+                sv.Teleport(City.StallCenter(0) + Vector3.up * 0.5f, Quaternion.identity);
+                yield return W(1.5f);
+                string sr = Market.Sell(g.car, City.StallAt(g.car.transform.position, 0f), 12345, "Temiz, boyasız, ilk sahibinden");
+                L("pazar: ilana koyma " + (sr ?? "tamam") + " park yeri=" + City.StallAt(g.car.transform.position, 0f));
+                g.ExitCar(true);
+                yield return W(1f);
+                Hud.hideAll = false;
+                Cam(City.StallCenter(0) + new Vector3(-8f, 4f, -14f), City.StallCenter(0) + Vector3.up * 1.5f);
+                yield return W(0.8f);
+                yield return Shot("44_pazar_ilan");
+                g.rig.manual = false;
+                L("pazar: indikten sonra ilan sayisi=" + Market.list.Count);
                 t = 0f;
                 while (t < 20f && Shops.Owned("taurino_furia")) { t += Time.unscaledDeltaTime; yield return null; }
                 L("pazar sonuc (satici): hala sahip=" + Shops.Owned("taurino_furia") + " para " + m0 + " -> " + g.money);
@@ -527,6 +539,12 @@ namespace Kirvana
             yield return Shot("yeni_04_cikartma_editoru");
             Shops.I.Close();
             yield return W(0.5f);
+            // oto pazari alani (havadan + yerden)
+            Hud.hideAll = false;
+            Cam(City.LotCenter + new Vector3(0f, 28f, -42f), City.LotCenter + Vector3.up * 1f);
+            yield return W(0.8f);
+            yield return Shot("yeni_05_oto_pazari");
+            g.rig.manual = false;
             // galeri vitrini
             int gi2 = Shops.I.kinds.IndexOf(ShopKind.Galeri);
             Shops.I.open = gi2;
@@ -1478,13 +1496,14 @@ namespace Kirvana
                     bought = true;
                     g.money = Mathf.Max(g.money, 100000);
                     Listing ml = Market.list[0];
-                    L("pazar: ilan goruldu " + ml.model + " " + ml.price + " satici=" + ml.sellerName + " mod=" + ml.mods.Length);
+                    L("pazar: ilan goruldu " + ml.model + " " + ml.price + " satici=" + ml.sellerName + " mod=" + ml.mods.Length + " park yeri=" + ml.stall + " aciklama=" + ml.desc);
                     string br = Market.Buy(ml);
                     L("pazar: satin alma istegi " + (br ?? "gonderildi"));
                 }
                 t += Time.unscaledDeltaTime; yield return null;
             }
             L("pazar sonuc (alici): sahip=" + Shops.Owned("taurino_furia") + " para=" + g.money + " durum=" + Market.status + " mod=" + PlayerPrefs.GetString("mod_taurino_furia", "").Length);
+            foreach (Vehicle cv in FindObjectsOfType<Vehicle>()) if (cv.def != null && cv.def.model == "taurino_furia" && City.InStall(0, cv.transform.position, 1f)) L("pazar: alinan araba park yerinde, sahip=" + cv.owned + " uzak=" + cv.remote);
             L("online ev sahibi: ortak trafik takipci=" + o.TrafficFollower + " kendi trafik=" + TrafficAI.All.Count + " uzak=" + o.remotes.Count);
             foreach (RemotePlayer r in o.remotes.Values) L("   uzak " + r.name + " id=" + r.id + " arabada=" + r.inCar + " yolcu=" + r.riding + " park=" + r.parkModel + "/" + (r.parkCar != null) + " hiz=" + r.fwd.ToString("0.0") + " direksiyon=" + r.steer.ToString("0.0"));
             o.Leave();

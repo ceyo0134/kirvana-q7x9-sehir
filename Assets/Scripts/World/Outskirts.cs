@@ -27,6 +27,48 @@ namespace Kirvana
         public static Vector3 trackDir = Vector3.right;
         public static readonly List<Vector3> trackCps = new List<Vector3>();
 
+        // ---------------------------------------------------------------- oto pazari alani (dogu cikisinin kuzeyi): 8 park yeri
+        public const int StallCount = 8;
+        public const float STALL_W = 5.6f, STALL_D = 9.5f;
+        public static readonly Vector3 LotCenter = new Vector3(468f, 0f, 70f);
+        public static Vector3 StallCenter(int i) { return new Vector3(LotCenter.x - 3.5f * 6.4f + i * 6.4f, 0f, LotCenter.z + 4f); }
+        /// <summary>Arabanin merkezi park yerinin icinde mi (pay: + genis, - dar).</summary>
+        public static bool InStall(int i, Vector3 p, float pad)
+        {
+            Vector3 c = StallCenter(i);
+            return Mathf.Abs(p.x - c.x) < STALL_W * 0.5f + pad && Mathf.Abs(p.z - c.z) < STALL_D * 0.5f + pad;
+        }
+        public static int StallAt(Vector3 p, float pad) { for (int i = 0; i < StallCount; i++) if (InStall(i, p, pad)) return i; return -1; }
+
+        void BuildMarketLot()
+        {
+            MeshBuilder mb = new MeshBuilder(17);
+            GameObject go = new GameObject("oto_pazari");
+            go.transform.SetParent(Static(), false);
+            Vector3 c = LotCenter;
+            float x0 = c.x - 30f, x1 = c.x + 30f, z0 = 46f, z1 = c.z + 12f;
+            mb.Flat(3, x0, z0, x1, z1, 0.03f, 1f / 7f);
+            for (int i = 0; i <= StallCount; i++)
+            {
+                float x = StallCenter(0).x - 3.2f + i * 6.4f;
+                mb.Flat(13, x - 0.08f, c.z + 4f - STALL_D * 0.5f, x + 0.08f, c.z + 4f + STALL_D * 0.5f, 0.045f, 1f);
+            }
+            mb.Flat(13, StallCenter(0).x - 3.2f, c.z + 4f + STALL_D * 0.5f - 0.16f, StallCenter(StallCount - 1).x + 3.2f, c.z + 4f + STALL_D * 0.5f, 0.045f, 1f);
+            // arka cit + tabela direkleri
+            mb.Box(new Vector3(x0, 0f, z1 - 0.3f), new Vector3(x1, 1.2f, z1), 14, 14, 1f, 1f, 1f);
+            mb.Box(new Vector3(c.x - 10.2f, 0f, z1 - 1.2f), new Vector3(c.x - 9.8f, 7f, z1 - 0.8f), 14, 14, 1f, 1f, 1f);
+            mb.Box(new Vector3(c.x + 9.8f, 0f, z1 - 1.2f), new Vector3(c.x + 10.2f, 7f, z1 - 0.8f), 14, 14, 1f, 1f, 1f);
+            mb.Box(new Vector3(c.x - 10.6f, 5.2f, z1 - 1.25f), new Vector3(c.x + 10.6f, 7.4f, z1 - 0.75f), 16, 16, 1f, 1f, 1f);
+            for (int i = 0; i < StallCount; i++)
+            {
+                Vector3 s = StallCenter(i);
+                mb.Box(new Vector3(s.x - 0.25f, 0f, s.z + STALL_D * 0.5f + 0.2f), new Vector3(s.x + 0.25f, 0.9f, s.z + STALL_D * 0.5f + 0.5f), 1, 0, 1f, 1f, 1f);
+            }
+            mb.Attach(go, BlockMats());
+            BoxCollider f = go.AddComponent<BoxCollider>();
+            f.center = new Vector3(c.x, 0.6f, z1 - 0.15f); f.size = new Vector3(60f, 1.2f, 0.3f);
+        }
+
         // sehir cikislari: kenar (0 +z, 1 -z, 2 +x, 3 -x) ve kenar boyunca konum
         public static readonly int[] exitSide = { 2, 3, 0, 1 };
         public static readonly float[] exitT = { 39f, -39f, -39f, 39f };
@@ -271,7 +313,8 @@ namespace Kirvana
                 mc.sharedMesh = col.Build("dag_yolu_col");
             }
 
-            // 5) kasaba, pist cevresi, otoban kenari
+            // 5) kasaba, pist cevresi, otoban kenari, oto pazari
+            BuildMarketLot();
             BuildTown();
             BuildTrackside();
             BuildRoadside(hw);
@@ -604,6 +647,7 @@ namespace Kirvana
                 if (q.x > TownR(3) + 20f) continue;
                 if (q.z < -740f && q.z > -1330f && Mathf.Abs(q.x) < 500f) continue;
                 if (Util.FlatDist(q, Shops.Showroom) < 45f) continue;   // galeri vitrini
+                if (Mathf.Abs(q.x - LotCenter.x) < 45f && q.z > 40f && q.z < LotCenter.z + 30f) continue;   // oto pazari
                 if (NearAnyRoad(q, 16f)) continue;
                 if (k % 9 == 0)
                 {
