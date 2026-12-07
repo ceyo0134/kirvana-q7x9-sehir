@@ -325,6 +325,7 @@ namespace Kirvana
                 else { cloudLock = null; await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
                 synced = true;
                 cloudDown = false;
+                SaveGuard.Stamp();   // hesap yuklendi: kayit artik bu telefonun
                 PlayerPrefs.SetString("kayit_hesap", playerId);
                 PlayerPrefs.Save();
                 lastJson = JsonUtility.ToJson(Export());

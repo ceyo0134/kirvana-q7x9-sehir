@@ -134,6 +134,7 @@ namespace Kirvana
             if (Shops.I != null) Shops.I.Track(first);
             CarMods.ApplySaved(first);
 
+            SaveGuard.Check();
             money = PlayerPrefs.GetInt("para2", 500);
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
             ammo = PlayerPrefs.GetInt("mermi", 0);
@@ -158,6 +159,17 @@ namespace Kirvana
         }
 
         /// <summary>Acilis menusunden oyuna gec.</summary>
+        /// <summary>Disaridan atilmis kayit reddedildi: her seyi sifirla, yeni oyun.</summary>
+        public void RejectForeignSave()
+        {
+            SaveGuard.Wipe();
+            money = 500; hasGun = false; ammo = 0; armor = 0f; missionsDone = 0;
+            if (Story.I != null) Story.I.progress = 0;
+            foreach (Vehicle v in FindObjectsOfType<Vehicle>()) if (v.owned) { CarMods.Apply(v, new ModData()); v.owned = Shops.Owned(v.def.model); }
+            SaveAll();
+            StartPlay();
+        }
+
         public void StartPlay()
         {
             rig.manual = false;

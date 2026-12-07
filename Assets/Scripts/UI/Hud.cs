@@ -2331,8 +2331,28 @@ namespace Kirvana
             if (Btn(new Rect(a.x, by, a.width * 0.48f, 58 * S), "GERİ", sBtn)) { menuPage = menuPage == 5 ? 4 : 0; scrollP = Vector2.zero; }
         }
 
+        bool foreignPopup;
+        void ForeignSavePopup(Game g)
+        {
+            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.8f));
+            Rect p = new Rect(W * 0.5f - 520 * S, H * 0.5f - 250 * S, 1040 * S, 500 * S);
+            Box(p, new Color(0.12f, 0.05f, 0.05f, 0.97f));
+            Shadow(new Rect(p.x, p.y + 24 * S, p.width, 70 * S), "HAZIR SAVE OLMAZ ÇAKAL!", St(sBig, 52), new Color(1f, 0.75f, 0.2f));
+            Shadow(new Rect(p.x, p.y + 92 * S, p.width, 40 * S), "Nice try, buddy! No ready-made saves here.", St(sCenter, 26), new Color(1f, 0.9f, 0.6f));
+            Shadow(new Rect(p.x + 40 * S, p.y + 150 * S, p.width - 80 * S, 150 * S),
+                "Bu kayıt bu telefona ait değil. Başkasının save'ini atmak yok; sıfırdan başlıyorsun, emeğinle kazan!\nThis save doesn't belong to this phone. Copying someone else's save won't work — start fresh and earn it!",
+                St(sCenter, 20, -1, (int)FontStyle.Normal, 1), Color.white);
+            if (Btn(new Rect(p.center.x - 300 * S, p.yMax - 110 * S, 600 * S, 80 * S), "TAMAM, SIFIRDAN BAŞLA / OK, START FRESH", St(sBtn, 22)))
+            {
+                foreignPopup = false;
+                menuPage = 0;
+                g.RejectForeignSave();
+            }
+        }
+
         void TitleMenu(Game g)
         {
+            if (foreignPopup) { ForeignSavePopup(g); return; }
             Box(new Rect(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f));
             Box(new Rect(W * 0.5f, 0, W * 0.12f, H), new Color(0, 0, 0, 0.25f));
             Account acc0 = Account.I;
@@ -2374,7 +2394,11 @@ namespace Kirvana
             Account ac = Account.I;
             if (ac != null && ac.signedIn)
                 Shadow(new Rect(x + bw + 20 * S, y + 10 * S, W * 0.5f - bw - 90 * S, 40 * S), (ac.IsFounder ? "★ " : "") + ac.username, St(sLeft, 22), ac.IsFounder ? new Color(1f, 0.8f, 0.2f) : new Color(0.6f, 1f, 0.7f));
-            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 28))) { menuPage = 0; g.StartPlay(); return; }
+            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 28)))
+            {
+                if (SaveGuard.Foreign && !TourBot.Active) { foreignPopup = true; return; }
+                menuPage = 0; g.StartPlay(); return;
+            }
             y += bh + 12 * S;
             if (Btn(new Rect(x, y, bw, bh), "ONLINE", sBtn)) { menuPage = 4; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && ac != null && ac.signedIn) Online.I.Refresh(); }
             y += bh + 12 * S;
