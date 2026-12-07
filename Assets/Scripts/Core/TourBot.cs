@@ -409,6 +409,7 @@ namespace Kirvana
             yield return W(4f);
             if (Story.I != null) Story.I.FinishAll();
             Vector3 basePos = g.PlayerPos + Vector3.up * 70f;
+            Hud.hideAll = true;   // HUD gizli
             float fov0 = g.cam.fieldOfView;
             List<CarDef> all = new List<CarDef>(CarLib.Heroes);
             all.AddRange(CarLib.Civil);
@@ -429,13 +430,13 @@ namespace Kirvana
                     CarMods.Apply(v, new ModData { paint = 3, spoiler = k, spoilerMat = 2 });
                     yield return W(0.15f);
                     Transform vt = v.transform;
-                    Vector3 rear = vt.TransformPoint(new Vector3(0f, geo.trunkY, geo.minZ + geo.length * 0.18f));
-                    g.cam.fieldOfView = 24f;
-                    Cam(rear + vt.right * 9.5f + Vector3.up * 0.25f, rear);
+                    Vector3 rear = vt.TransformPoint(new Vector3(0f, geo.trunkY, geo.minZ + geo.length * 0.2f));
+                    g.cam.fieldOfView = 22f;
+                    Cam(rear + vt.right * 7.5f + Vector3.up * 0.15f, rear + Vector3.up * 0.1f);
                     yield return W(0.12f);
                     yield return Shot("sp_" + d.model + "_" + k + "_yan");
                     g.cam.fieldOfView = 30f;
-                    Cam(rear - vt.forward * 7.5f + vt.right * 2.2f + Vector3.up * 3.2f, rear + Vector3.up * 0.1f);
+                    Cam(rear - vt.forward * 5.5f + vt.right * 1.6f + Vector3.up * 2.4f, rear + Vector3.up * 0.1f);
                     yield return W(0.12f);
                     yield return Shot("sp_" + d.model + "_" + k + "_arka");
                     if (k > 0) SpoilerReport(v, geo, d.model, k);
@@ -444,6 +445,7 @@ namespace Kirvana
                 Destroy(v.gameObject);
                 yield return null;
             }
+            Hud.hideAll = false;
             L("spoyler testi bitti");
         }
 
@@ -471,7 +473,7 @@ namespace Kirvana
                 foreach (Vector3 p in geo.rear)
                     if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.min.y + 0.04f && p.y < b.max.y) inside++;
             L("  sp " + model + " " + CarMods.SpoilerKeys[k] + ": x=" + b.min.x.ToString("0.00") + ".." + b.max.x.ToString("0.00") + " y=" + b.min.y.ToString("0.00") + ".." + b.max.y.ToString("0.00") + " z=" + b.min.z.ToString("0.00") + ".." + b.max.z.ToString("0.00")
-              + " | arkataşma=" + (geo.minZ - b.min.z).ToString("0.00") + " yanTasma=" + (b.max.x - geo.width * 0.5f).ToString("0.00") + " tavanUstu=" + (b.max.y - geo.maxY).ToString("0.00") + " gomulen=" + inside);
+              + " | " + ModRig.LastFit + " | arkataşma=" + (geo.minZ - b.min.z).ToString("0.00") + " yanTasma=" + (b.max.x - geo.width * 0.5f).ToString("0.00") + " tavanUstu=" + (b.max.y - geo.maxY).ToString("0.00") + " gomulen=" + inside);
         }
 
         void Cam(Vector3 pos, Vector3 look)

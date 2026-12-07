@@ -273,6 +273,19 @@ namespace Kirvana
             public float trunkY, trunkZ, plateY, plateZ, sideX, sideY;
             public float deckZ, deckW;          // arka ust yuzeyin (bagaj / tavan arkasi) arka kenari ve genisligi
             public Vector3[] rear = new Vector3[0];
+            // arka yarinin ust yuzey yukseklik haritasi (govde ucgenlerinden taranir): spoyler oturtma icin
+            public float hx0, hz0, hcell = 0.03f;
+            public int hnx, hnz;
+            public float[] top;
+
+            /// <summary>(x,z) hucresindeki govde ust yuzeyi; govde yoksa NegativeInfinity.</summary>
+            public float Top(float x, float z)
+            {
+                if (top == null) return float.NegativeInfinity;
+                int ix = (int)((x - hx0) / hcell), iz = (int)((z - hz0) / hcell);
+                if (ix < 0 || iz < 0 || ix >= hnx || iz >= hnz) return float.NegativeInfinity;
+                return top[iz * hnx + ix];
+            }
 
             /// <summary>Govdenin (x,z) civarindaki en ust yuzey yuksekligi.</summary>
             public float SurfY(float x, float z, float r)
@@ -288,6 +301,116 @@ namespace Kirvana
         }
 
         static readonly Dictionary<string, Geo> geoCache = new Dictionary<string, Geo>();
+
+        /// <summary>Govdenin arka %55'inin ust yuzeyini 3 cm'lik hucrelere tarar (her hucrede en yuksek nokta).</summary>
+        static void HeightMap(Geo g, Mesh mesh, Vector3 off)
+        {
+            float c = g.hcell;
+            g.hx0 = -g.width * 0.5f - 0.05f; g.hz0 = g.minZ - 0.05f;
+            float zMax = g.minZ + g.length * 0.55f;
+            g.hnx = Mathf.CeilToInt((g.width + 0.1f) / c); g.hnz = Mathf.CeilToInt((zMax - g.hz0) / c);
+            float[] t = new float[g.hnx * g.hnz];
+            for (int i = 0; i < t.Length; i++) t[i] = float.NegativeInfinity;
+            Vector3[] vs = mesh.vertices;
+            int[] tri = mesh.triangles;
+            for (int k = 0; k + 2 < tri.Length; k += 3)
+            {
+                Vector3 a = vs[tri[k]] + off, b = vs[tri[k + 1]] + off, d = vs[tri[k + 2]] + off;
+                if (a.z > zMax && b.z > zMax && d.z > zMax) continue;
+                float e = Mathf.Max((b - a).magnitude, Mathf.Max((d - a).magnitude, (d - b).magnitude));
+                int n = Mathf.Clamp(Mathf.CeilToInt(e / (c * 0.6f)), 1, 80);
+                Vector3 ab = (b - a) / n, ad = (d - a) / n;
+                for (int i = 0; i <= n; i++)
+                    for (int j = 0; j <= n - i; j++)
+                    {
+                        Vector3 p = a + ab * i + ad * j;
+                        int ix = (int)((p.x - g.hx0) / c), iz = (int)((p.z - g.hz0) / c);
+                        if (ix < 0 || iz < 0 || ix >= g.hnx || iz >= g.hnz) continue;
+                        int id = iz * g.hnx + ix;
+                        if (p.y > t[id]) t[id] = p.y;
+                    }
+            }
+            g.top = t;
+        }
+
+        public struct Fit { public float sc, baseY, zc, gapAvg, gapMax, width; public bool ok; public string note; }
+
+        static readonly Dictionary<string, Vector3[]> spVertCache = new Dictionary<string, Vector3[]>();
+
+        /// <summary>
+        /// Spoyleri govdeye oturtur: arka kenardan one dogru 2 cm adimlarla dener; her konumda spoyler hic bir yerde
+        /// govdeye girmeyecek en alcak yukseklige indirilir, ayaklarin govdeye degme boslugu olculur.
+        /// Ayaklari yuzeye en iyi oturan, en arkadaki konum secilir.
+        /// </summary>
+        public static Fit FitSpoiler(Geo g, Mesh mesh, string key)
+        {
+            Fit best = new Fit { ok = false };
+            if (g.top == null || mesh == null || !mesh.isReadable) return best;
+            Bounds pb = mesh.bounds;
+            Vector3[] sv;
+            if (!spVertCache.TryGetValue(key, out sv))
+            {
+                Vector3[] all = mesh.vertices;
+                int st = Mathf.Max(1, all.Length / 2500);
+                List<Vector3> l = new List<Vector3>();
+                for (int i = 0; i < all.Length; i += st) l.Add(all[i]);
+                sv = l.ToArray();
+                spVertCache[key] = sv;
+            }
+            bool lip = key == "s_lip";
+            float footH = pb.min.y + pb.size.y * (lip ? 0.25f : 0.07f);
+            float bestScore = float.MaxValue;
+            float zStart = g.minZ, zEnd = g.minZ + g.length * 0.48f;
+            for (float zr = zStart; zr <= zEnd; zr += 0.02f)
+            {
+                // bu konumda yuzeyin genisligi: orta cizgi yuksekliginin 8 cm altina kadar olan kisim
+                float zProbe = zr + 0.12f;
+                float midTop = g.Top(0f, zProbe);
+                if (float.IsNegativeInfinity(midTop)) continue;
+                float span = 0f;
+                for (float x = 0f; x < g.width * 0.5f; x += g.hcell)
+                {
+                    float tl = g.Top(x, zProbe), tr = g.Top(-x, zProbe);
+                    if (tl < midTop - 0.1f || tr < midTop - 0.1f) break;
+                    span = x;
+                }
+                float width = Mathf.Clamp(span * 2f * (lip ? 0.9f : 0.94f), 0.8f, 2.1f);
+                float sc = width / Mathf.Max(0.1f, pb.size.x);
+                float zc = zr - pb.min.z * sc;            // spoylerin en arka noktasi zr'de
+                // govdeye girmeyen en alcak taban
+                float baseY = float.NegativeInfinity;
+                for (int i = 0; i < sv.Length; i++)
+                {
+                    Vector3 v = sv[i];
+                    float x = v.x * sc, z = zc + v.z * sc, h = (v.y - pb.min.y) * sc;
+                    float t = g.Top(x, z);
+                    if (!float.IsNegativeInfinity(t) && t - h > baseY) baseY = t - h;
+                }
+                if (float.IsNegativeInfinity(baseY)) continue;
+                // ayaklarin yuzeyden boslugu
+                float gs = 0f, gm = 0f; int gn = 0, air = 0;
+                for (int i = 0; i < sv.Length; i++)
+                {
+                    Vector3 v = sv[i];
+                    if (v.y > footH) continue;
+                    float x = v.x * sc, z = zc + v.z * sc, h = (v.y - pb.min.y) * sc;
+                    float t = g.Top(x, z);
+                    if (float.IsNegativeInfinity(t)) { air++; continue; }
+                    float gap = baseY + h - t;
+                    gs += gap; gn++; if (gap > gm) gm = gap;
+                }
+                if (gn == 0) continue;
+                float ga = gs / gn;
+                float airF = air / (float)(gn + air);
+                float score = ga * 10f + gm * 4f + airF * 3f + (zr - zStart) * 0.45f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = new Fit { ok = true, sc = sc, baseY = baseY, zc = zc, gapAvg = ga, gapMax = gm, width = width, note = "hava=" + airF.ToString("0.00") };
+                }
+            }
+            return best;
+        }
 
         public static Geo Measure(Vehicle v)
         {
@@ -357,6 +480,7 @@ namespace Kirvana
                 }
                 if (dw > 0.4f) g.deckW = dw * 2f;
             }
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable) HeightMap(g, mf.sharedMesh, bt.localPosition);
             if (g.deckZ == 0f) g.deckZ = g.minZ + g.length * 0.04f;
             if (g.deckW <= 0f) g.deckW = g.width * 0.85f;
             geoCache[v.def.model] = g;
@@ -737,6 +861,7 @@ namespace Kirvana
         }
 
         static readonly Dictionary<string, Vector3> strutCache = new Dictionary<string, Vector3>();
+        public static string LastFit = "";
 
         /// <summary>Sketchfab spoyler modeli: arabanin arka ust yuzeyine (genislik, arka kenar, ayak noktalarindaki yukseklik) gore oturtulur.</summary>
         bool ModelSpoiler(ModData m, CarMods.Geo g, Material mat)
@@ -763,19 +888,33 @@ namespace Kirvana
                 }
                 strutCache[key] = strut;
             }
-            bool lip = key == "s_lip";
-            float width = Mathf.Clamp(g.deckW * (lip ? 0.9f : 0.95f), 0.9f, 2.1f);
-            float sc = width / Mathf.Max(0.1f, pb.size.x);
-            float depth = pb.size.z * sc;
-            float zc = g.deckZ + depth * 0.5f + (lip ? -0.02f : 0.04f);
-            float sz2 = zc + (strut.z - pb.center.z) * sc;
-            float sxw = Mathf.Max(0.12f, strut.x * sc);
-            float baseY = lip ? g.SurfY(0f, sz2, 0.18f) : Mathf.Min(g.SurfY(-sxw, sz2, 0.12f), g.SurfY(sxw, sz2, 0.12f));
+            CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key);
+            float sc, py, pz;
+            if (fit.ok)
+            {
+                sc = fit.sc;
+                py = fit.baseY - 0.008f - pb.min.y * sc;     // 8 mm gomulu: ayaklar yuzeye degsin
+                pz = fit.zc;
+            }
+            else
+            {
+                bool lip = key == "s_lip";
+                float width = Mathf.Clamp(g.deckW * (lip ? 0.9f : 0.95f), 0.9f, 2.1f);
+                sc = width / Mathf.Max(0.1f, pb.size.x);
+                float depth = pb.size.z * sc;
+                float zc = g.deckZ + depth * 0.5f + (lip ? -0.02f : 0.04f);
+                float sz2 = zc + (strut.z - pb.center.z) * sc;
+                float sxw = Mathf.Max(0.12f, strut.x * sc);
+                float baseY = lip ? g.SurfY(0f, sz2, 0.18f) : Mathf.Min(g.SurfY(-sxw, sz2, 0.12f), g.SurfY(sxw, sz2, 0.12f));
+                py = baseY - 0.012f - pb.min.y * sc;
+                pz = zc - pb.center.z * sc;
+            }
+            LastFit = key + (fit.ok ? " oturtma: gen=" + fit.width.ToString("0.00") + " z=" + fit.zc.ToString("0.00") + " y=" + fit.baseY.ToString("0.00") + " bosluk ort=" + (fit.gapAvg * 100f).ToString("0.0") + "cm max=" + (fit.gapMax * 100f).ToString("0.0") + "cm " + fit.note : " ESKI YONTEM");
             GameObject go = Instantiate(pf, spoiler.transform);
             go.name = key;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one * sc;
-            go.transform.localPosition = new Vector3(0f, baseY - 0.012f - pb.min.y * sc, zc - pb.center.z * sc);
+            go.transform.localPosition = new Vector3(0f, py, pz);
             MeshRenderer r = go.GetComponent<MeshRenderer>();
             if (r != null)
             {

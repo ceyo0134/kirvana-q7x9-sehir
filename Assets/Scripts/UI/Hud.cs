@@ -386,8 +386,11 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- ana cizim
+        public static bool hideAll;   // test fotograflari icin tum arayuzu gizle
+
         void OnGUI()
         {
+            if (hideAll) return;
             Game g = Game.I;
             if (g == null || g.city == null) return;
             Layout();
