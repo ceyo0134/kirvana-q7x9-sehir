@@ -465,7 +465,7 @@ namespace Kirvana
             float fov0 = g.cam.fieldOfView;
             List<CarDef> all = new List<CarDef>(CarLib.Heroes);
             all.AddRange(CarLib.Civil);
-            int[][] combos = { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 2, 2 }, new[] { 3, 4 } };
+            int[][] combos = { new[] { 0, 0 }, new[] { 3, 0 }, new[] { 4, 0 }, new[] { 4, 3 } };
             foreach (CarDef d in all)
             {
                 if (CarMods.NoKit(d.model)) continue;
@@ -476,24 +476,27 @@ namespace Kirvana
                 yield return W(0.3f);
                 foreach (int[] cb in combos)
                 {
-                    CarMods.Apply(v, new ModData { paint = 3, kit = cb[0], camber = cb[1], rim = cb[1] > 0 ? 2 : 0 });
+                    if (cb[0] == 4 && !CarMods.HasSpecialKit(d.model)) continue;
+                    CarMods.Apply(v, new ModData { paint = 3, kit = cb[0], camber = cb[1], rim = cb[1] > 0 ? 2 : 0, spoiler = 2 });
+                    L("kit " + d.model + " k" + cb[0] + " gorunen=" + v.VisualModel + " teker0=" + v.wheelPos[0] + " uzunluk=" + v.length.ToString("0.00"));
                     yield return W(0.25f);
                     Transform vt = v.transform;
                     Vector3 c = vt.TransformPoint(new Vector3(0f, 0.45f, v.body.center.z));
-                    float L = v.length;
+                    float LL = v.length;
                     g.cam.fieldOfView = 30f;
-                    Cam(c + vt.forward * (L * 0.75f + 1.8f) - vt.right * (L * 0.45f + 1.2f) + Vector3.up * 0.35f, c + vt.forward * L * 0.2f);
+                    Cam(c + vt.forward * (LL * 0.75f + 1.8f) - vt.right * (LL * 0.45f + 1.2f) + Vector3.up * 0.35f, c + vt.forward * LL * 0.2f);
                     yield return W(0.12f);
-                    yield return Shot("kit_" + d.model + "_" + cb[0] + "_on");
-                    Cam(c + vt.right * (L * 1.25f + 1.5f) + Vector3.up * 0.15f, c);
+                    string tag = cb[0] + (cb[1] > 0 ? "c" : "");
+                    yield return Shot("kit_" + d.model + "_" + tag + "_on");
+                    Cam(c + vt.right * (LL * 1.25f + 1.5f) + Vector3.up * 0.15f, c);
                     yield return W(0.12f);
-                    yield return Shot("kit_" + d.model + "_" + cb[0] + "_yan");
-                    Cam(c - vt.forward * (L * 0.5f + 3.2f) + Vector3.up * 0.25f, c - vt.forward * L * 0.3f);
+                    yield return Shot("kit_" + d.model + "_" + tag + "_yan");
+                    Cam(c - vt.forward * (LL * 0.5f + 3.2f) + Vector3.up * 0.25f, c - vt.forward * LL * 0.3f);
                     yield return W(0.12f);
-                    yield return Shot("kit_" + d.model + "_" + cb[0] + "_arka");
-                    Cam(c + vt.forward * (L * 0.5f + 3.6f) + Vector3.up * 0.05f, c + Vector3.down * 0.1f);
+                    yield return Shot("kit_" + d.model + "_" + tag + "_arka");
+                    Cam(c + vt.forward * (LL * 0.5f + 3.6f) + Vector3.up * 0.05f, c + Vector3.down * 0.1f);
                     yield return W(0.12f);
-                    yield return Shot("kit_" + d.model + "_" + cb[0] + "_kamber");
+                    yield return Shot("kit_" + d.model + "_" + tag + "_kamber");
                 }
                 g.cam.fieldOfView = fov0;
                 Destroy(v.gameObject);

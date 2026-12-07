@@ -138,6 +138,106 @@ namespace Kirvana
             All.Remove(this);
         }
 
+        /// <summary>Gorunen model (ozel body kit takiliyken kitli model, yoksa kendi modeli). Olcum onbellekleri bununla tutulur.</summary>
+        [System.NonSerialized] public string visualModel;
+        public string VisualModel { get { return string.IsNullOrEmpty(visualModel) ? def.model : visualModel; } }
+
+        /// <summary>
+        /// Arabanin gorunusunu baska bir prefab'in (ayni arabanin kitli hali) gorunusuyle degistirir:
+        /// govde, uzak model, tekerler, teker konumlari, carpisma kutusu, LOD ve CarMeta. Fizik ayarlari ayni kalir.
+        /// </summary>
+        public bool SwapVisual(GameObject src, string model)
+        {
+            if (src == null) return false;
+            // govde salinimini sifirla
+            if (bodyParts != null)
+                for (int i = 0; i < bodyParts.Length; i++)
+                    if (bodyParts[i] != null) { bodyParts[i].localPosition = bodyBasePos[i]; bodyParts[i].localRotation = bodyBaseRot[i]; }
+            List<Renderer> lod0 = new List<Renderer>(), lod1 = new List<Renderer>();
+            foreach (Transform sc in src.transform) CopyNode(sc, transform, lod0, lod1);
+            // kaynakta olmayan gorunur parcalari gizle (mod parcalari once temizlenmis olmali)
+            foreach (Transform c in transform)
+                if (src.transform.Find(c.name) == null)
+                {
+                    MeshRenderer r = c.GetComponent<MeshRenderer>();
+                    if (r != null && (c.name == "body" || c.name == "lod1")) r.enabled = false;
+                }
+            string[] names = { "wheel-front-left", "wheel-front-right", "wheel-back-left", "wheel-back-right" };
+            for (int i = 0; i < 4; i++)
+            {
+                Transform w = transform.Find(names[i]);
+                if (w == null) continue;
+                wheels[i] = w;
+                wheelPos[i] = w.localPosition;
+                MeshFilter mf = w.GetComponentInChildren<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null) radius[i] = Mathf.Clamp(Mathf.Max(mf.sharedMesh.bounds.extents.y, mf.sharedMesh.bounds.extents.z), 0.2f, 0.7f);
+            }
+            Transform b = transform.Find("body");
+            MeshFilter bmf = b != null ? b.GetComponent<MeshFilter>() : null;
+            if (bmf != null && bmf.sharedMesh != null) body = bmf.sharedMesh.bounds;
+            width = body.size.x; length = body.size.z; roofY = body.max.y;
+            BoxCollider bc = GetComponent<BoxCollider>();
+            if (bc != null)
+            {
+                float bottom = Mathf.Max(0.32f, radius[0] * 0.95f), top = Mathf.Max(bottom + 0.4f, body.max.y * 0.94f);
+                bc.center = new Vector3(body.center.x, (bottom + top) * 0.5f, body.center.z);
+                bc.size = new Vector3(width * 0.93f, top - bottom, length * 0.97f);
+            }
+            List<Transform> bp = new List<Transform>();
+            if (b != null) bp.Add(b);
+            Transform lt = transform.Find("lod1");
+            if (lt != null) bp.Add(lt);
+            bodyParts = bp.ToArray();
+            bodyBasePos = new Vector3[bodyParts.Length];
+            bodyBaseRot = new Quaternion[bodyParts.Length];
+            for (int i = 0; i < bodyParts.Length; i++) { bodyBasePos[i] = bodyParts[i].localPosition; bodyBaseRot[i] = bodyParts[i].localRotation; }
+            bodyPivot = new Vector3(body.center.x, Mathf.Max(0.3f, wheelPos[0].y), body.center.z);
+            // CarMeta (boya/jant/cam/far malzeme adlari) kaynaktan
+            CarMeta sm = src.GetComponent<CarMeta>(), dm = GetComponent<CarMeta>();
+            if (sm != null)
+            {
+                if (dm == null) dm = gameObject.AddComponent<CarMeta>();
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(sm), dm);
+            }
+            // LOD grubu
+            LODGroup sg = src.GetComponent<LODGroup>(), lg = GetComponent<LODGroup>();
+            if (lg != null)
+            {
+                float h0 = 0.15f, h1 = 0.012f;
+                if (sg != null) { LOD[] sl = sg.GetLODs(); if (sl.Length > 0) h0 = sl[0].screenRelativeTransitionHeight; if (sl.Length > 1) h1 = sl[1].screenRelativeTransitionHeight; }
+                if (lod1.Count > 0) lg.SetLODs(new[] { new LOD(h0, lod0.ToArray()), new LOD(h1, lod1.ToArray()) });
+                else lg.SetLODs(new[] { new LOD(h1, lod0.ToArray()) });
+                lg.RecalculateBounds();
+            }
+            visualModel = model;
+            return true;
+        }
+
+        static void CopyNode(Transform s, Transform parent, List<Renderer> lod0, List<Renderer> lod1)
+        {
+            Transform d = parent.Find(s.name);
+            if (d == null)
+            {
+                d = new GameObject(s.name).transform;
+                d.SetParent(parent, false);
+            }
+            d.localPosition = s.localPosition; d.localRotation = s.localRotation; d.localScale = s.localScale;
+            MeshFilter smf = s.GetComponent<MeshFilter>();
+            MeshRenderer smr = s.GetComponent<MeshRenderer>();
+            if (smf != null && smr != null)
+            {
+                MeshFilter dmf = d.GetComponent<MeshFilter>(); if (dmf == null) dmf = d.gameObject.AddComponent<MeshFilter>();
+                MeshRenderer dmr = d.GetComponent<MeshRenderer>(); if (dmr == null) dmr = d.gameObject.AddComponent<MeshRenderer>();
+                dmf.sharedMesh = smf.sharedMesh;
+                dmr.sharedMaterials = smr.sharedMaterials;
+                dmr.enabled = true;
+                dmr.shadowCastingMode = smr.shadowCastingMode;
+                dmr.reflectionProbeUsage = smr.reflectionProbeUsage;
+                if (s.name == "lod1" || s.name == "lod1w") lod1.Add(dmr); else lod0.Add(dmr);
+            }
+            foreach (Transform sc in s) CopyNode(sc, d, lod0, lod1);
+        }
+
         void Repaint(Color col)
         {
             Transform b = transform.Find("body");

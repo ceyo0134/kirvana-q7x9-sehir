@@ -1114,6 +1114,12 @@ namespace Kirvana
                     if (ModRow(new Rect(0, y, ow, rh), CarMods.KitNames[i], PriceTag(sv.kit == i, i == 0, CarMods.KitPrice[i]), p.kit == i, sv.kit == i)) ModSet(m => m.kit = ii);
                     y += rh + gp;
                 }
+                if (CarMods.HasSpecialKit(ModShop.car.def.model))
+                {
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.SpecialKitName(ModShop.car.def.model), PriceTag(sv.kit == 4, false, CarMods.KitPrice[4]), p.kit == 4, sv.kit == 4)) ModSet(m => m.kit = 4);
+                    y += rh + gp;
+                    Shadow(new Rect(0, y, ow, 50 * S), "Özel kit arabanın gövdesini değiştirir; kendi kanadı olduğu için spoyler takılmaz.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+                }
                 Shadow(new Rect(0, y, ow, 50 * S), "Ön lip, yan marşpiyel; yarış kitinde arka difüzör.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
             }
             else if (c == "SÜSPANSİYON")

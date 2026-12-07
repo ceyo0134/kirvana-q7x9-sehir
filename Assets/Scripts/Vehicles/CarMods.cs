@@ -53,7 +53,16 @@ namespace Kirvana
         public static readonly float[] CamberDeg = { 0f, 3f, 6f, 9f, 12f };
         public static readonly int[] CamberPrice = { 0, 800, 1200, 1600, 2000 };
         public static readonly string[] KitNames = { "Yok", "Ön lip + marşpiyel (gövde rengi)", "Ön lip + marşpiyel (karbon)", "Tam kit: lip, marşpiyel, difüzör (karbon)" };
-        public static readonly int[] KitPrice = { 0, 6000, 9500, 14000 };
+        public static readonly int[] KitPrice = { 0, 6000, 9500, 14000, 25000 };
+
+        /// <summary>Arabanin kendi kitli (genis kasa / aero paketli) modeli var mi?</summary>
+        public static bool HasSpecialKit(string model) { return !NoKit(model) && CarLib.Prefab(model + "_kit") != null; }
+
+        static readonly Dictionary<string, string> specialKitName = new Dictionary<string, string> {
+            { "taurino_furia", "Geniş kasa kiti" }, { "arrow_strale", "Geniş kasa kiti" }, { "corvallo_rosso", "Pist paketi" },
+            { "g_entity", "Pist aero paketi" }, { "nisora_kaze", "Geniş kasa kiti" }, { "bavaro_m", "Karbon geniş kasa" },
+            { "g_dominator", "Geniş kasa kiti" }, { "g_alpha", "Geniş kasa kiti" }, { "t_spor", "GT yarış kiti" }, { "t_coupe", "Geniş kasa kiti" } };
+        public static string SpecialKitName(string model) { string n; return "Özel: " + (specialKitName.TryGetValue(model, out n) ? n : "Fabrika kiti"); }
         public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
         public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
         public static readonly int[] TintPrice = { 0, 400, 700, 1000 };
@@ -104,6 +113,14 @@ namespace Kirvana
         public static void Apply(Vehicle v, ModData m)
         {
             if (v == null) return;
+            // ozel kit (arabanin kitli modeli): gorunus degisecekse once modlari sifirla, sonra modeli degistir
+            string want = m != null && m.kit == 4 && HasSpecialKit(v.def.model) ? v.def.model + "_kit" : v.def.model;
+            if (want != v.VisualModel)
+            {
+                ModRig old = v.GetComponent<ModRig>();
+                if (old != null) { old.Apply(new ModData()); UnityEngine.Object.DestroyImmediate(old); }
+                v.SwapVisual(CarLib.Prefab(want), want);
+            }
             ModRig r = v.GetComponent<ModRig>();
             if (r == null) { r = v.gameObject.AddComponent<ModRig>(); r.Init(v); }
             r.Apply(m);
@@ -133,7 +150,7 @@ namespace Kirvana
             if (to.caliper != from.caliper && to.caliper >= 0) l.Add(new Line { name = "Kaliper: " + ColorNames[to.caliper], price = 700 });
             if ((to.spoiler != from.spoiler || to.spoilerMat != from.spoilerMat) && to.spoiler > 0) l.Add(new Line { name = "Spoyler: " + SpoilerNames[to.spoiler], price = SpoilerPrice[to.spoiler] + (to.spoilerMat == 1 ? 1200 : 0) });
             if (to.camber != from.camber && to.camber > 0) l.Add(new Line { name = "Kamber: " + CamberNames[to.camber], price = CamberPrice[to.camber] });
-            if (to.kit != from.kit && to.kit > 0) l.Add(new Line { name = "Body kit: " + KitNames[to.kit], price = KitPrice[to.kit] });
+            if (to.kit != from.kit && to.kit > 0) l.Add(new Line { name = "Body kit: " + (to.kit == 4 ? "özel kit" : KitNames[to.kit]), price = KitPrice[Mathf.Clamp(to.kit, 0, KitPrice.Length - 1)] });
             if (to.height != from.height && to.height != 0) l.Add(new Line { name = "Yükseklik: " + HeightNames[to.height + 3], price = 1200 });
             if (to.tint != from.tint && to.tint > 0) l.Add(new Line { name = "Cam filmi: " + TintNames[to.tint], price = TintPrice[to.tint] });
             if (to.neon != from.neon && to.neon >= 0) l.Add(new Line { name = "Neon: " + ColorNames[to.neon], price = 3000 });
@@ -378,7 +395,7 @@ namespace Kirvana
         /// </summary>
         public static Mesh KitMesh(Vehicle v, int k)
         {
-            string ck = v.def.model + "|" + k;
+            string ck = v.VisualModel + "|" + k;
             Mesh cm;
             if (kitCache.TryGetValue(ck, out cm)) return cm;
             List<KitPart> parts = KitParts();
@@ -984,7 +1001,7 @@ namespace Kirvana
         public static Geo Measure(Vehicle v)
         {
             Geo g;
-            if (geoCache.TryGetValue(v.def.model, out g)) return g;
+            if (geoCache.TryGetValue(v.VisualModel, out g)) return g;
             g = new Geo();
             Bounds b = v.body;
             g.minZ = b.min.z; g.maxZ = b.max.z; g.minY = b.min.y; g.maxY = b.max.y; g.width = b.size.x; g.length = b.size.z;
@@ -1049,10 +1066,10 @@ namespace Kirvana
                 }
                 if (dw > 0.4f) g.deckW = dw * 2f;
             }
-            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable) HeightMap(g, mf.sharedMesh, bt.localPosition, WingSet(v.def.model));
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable) HeightMap(g, mf.sharedMesh, bt.localPosition, WingSet(v.VisualModel));
             if (g.deckZ == 0f) g.deckZ = g.minZ + g.length * 0.04f;
             if (g.deckW <= 0f) g.deckW = g.width * 0.85f;
-            geoCache[v.def.model] = g;
+            geoCache[v.VisualModel] = g;
             return g;
         }
     }
@@ -1397,7 +1414,7 @@ namespace Kirvana
             Mesh target = bodyOrig;
             if (hide)
             {
-                Mesh st = CarMods.Stripped(v.def.model, bodyOrig, bt.localPosition);
+                Mesh st = CarMods.Stripped(v.VisualModel, bodyOrig, bt.localPosition);
                 if (st != null) target = st;
             }
             if (mf.sharedMesh != target) mf.sharedMesh = target;
@@ -1405,10 +1422,11 @@ namespace Kirvana
 
         void Spoiler(ModData m)
         {
-            if (m.spoiler > 0 && (CarMods.NoSpoiler(v.def.model) || m.spoiler != CarMods.SpoilerOnly))
+            if (m.spoiler > 0 && (CarMods.NoSpoiler(v.def.model) || m.spoiler != CarMods.SpoilerOnly || v.VisualModel != v.def.model))
             {
                 m = JsonUtility.FromJson<ModData>(JsonUtility.ToJson(m));
-                m.spoiler = CarMods.NoSpoiler(v.def.model) ? 0 : CarMods.SpoilerOnly;   // eski kayitlardaki diger spoylerler tek modele cevrilir
+                // eski kayitlardaki diger spoylerler tek modele cevrilir; ozel kitin kendi kanadi var
+                m.spoiler = CarMods.NoSpoiler(v.def.model) || v.VisualModel != v.def.model ? 0 : CarMods.SpoilerOnly;
             }
             StockWing(m.spoiler > 0);
             int key = m.spoiler * 100 + m.spoilerMat * 10 + (m.paint + 1) * 1000 + m.finish * 100000;
@@ -1484,7 +1502,7 @@ namespace Kirvana
                 }
                 strutCache[key] = strut;
             }
-            CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key, CarMods.Zone(g, v.def.model));
+            CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key, CarMods.Zone(g, v.VisualModel));
             if (!fit.ok) fit = CarMods.FitSpoiler(g, mesh, key, float.NaN);
             float sc, py, pz;
             if (fit.ok)
@@ -1515,7 +1533,7 @@ namespace Kirvana
             if (fit.ok)
             {
                 MeshFilter gmf = go.GetComponent<MeshFilter>();
-                if (gmf != null) gmf.sharedMesh = CarMods.Fitted(g, mesh, key, v.def.model, sc, py, pz);
+                if (gmf != null) gmf.sharedMesh = CarMods.Fitted(g, mesh, key, v.VisualModel, sc, py, pz);
             }
             MeshRenderer r = go.GetComponent<MeshRenderer>();
             if (r != null)
@@ -1531,7 +1549,7 @@ namespace Kirvana
         // ---------------- BODY KIT (sadece spor arabalar): on lip/splitter, yan marspiyel, arka difuzor ----------------
         void BodyKit(ModData m)
         {
-            int k = CarMods.NoSpoiler(v.def.model) ? 0 : Mathf.Clamp(m.kit, 0, 3);
+            int k = CarMods.NoSpoiler(v.def.model) || m.kit > 3 ? 0 : Mathf.Clamp(m.kit, 0, 3);
             int key = k * 100000 + (m.paint + 1) * 100 + m.finish;
             if (key == kitKey && (kitGo != null || k == 0)) return;
             kitKey = key;
