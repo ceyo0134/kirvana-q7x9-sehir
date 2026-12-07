@@ -441,7 +441,8 @@ namespace Kirvana
                 {
                     float edge = float.NaN;
                     for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (g.Top(0f, zz) >= roofMax - 0.06f) { edge = zz; break; }
-                    if (!float.IsNaN(edge)) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
+                    // tavan arkaya kadar uzaniyorsa (hatchback/SUV); orta motorlu arabalarda tavan ortada biter, onlara dokunma
+                    if (!float.IsNaN(edge) && edge - g.minZ < g.length * 0.3f) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
                 }
             }
             GameObject pf = Resources.Load<GameObject>("Props/s_gt");
