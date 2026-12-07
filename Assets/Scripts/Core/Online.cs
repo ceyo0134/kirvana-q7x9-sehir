@@ -33,6 +33,11 @@ namespace Kirvana
         public Person body;
         public Vehicle car;
         public string carModel = "", carMods = "";
+        // park halindeki (inilmis) araba
+        public string parkModel = "", parkMods = "", parkCarModel = "", parkCarMods = "";
+        public Vector3 parkPos;
+        public Quaternion parkRot = Quaternion.identity;
+        public Vehicle parkCar;
     }
 
     /// <summary>
@@ -71,7 +76,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15;
 
         void Awake() { I = this; }
 
@@ -524,7 +529,7 @@ namespace Kirvana
             sendT -= dt;
             if (sendT <= 0f) { sendT = 1f / 12f; SendState(); }
             modsT -= dt;
-            if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); }
+            if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); SendParkIfChanged(); }
             TrafficTick(dt);
             if (IsHost && lobby != null)
             {
@@ -613,6 +618,73 @@ namespace Kirvana
             ToHostOrAll(M_MODS, (ref DataStreamWriter w) => { w.WriteInt(id); WStr(ref w, model); WStr(ref w, mods); }, true);
         }
 
+        // ---------------------------------------------------------------- park halindeki kendi arabamiz
+        string parkModelSent = "~", parkModsSent = "";
+        Vector3 parkPosSent;
+        Quaternion parkRotSent = Quaternion.identity;
+        float parkResendT;
+
+        static void WritePark(ref DataStreamWriter w, int id, string model, string mods, Vector3 p, Quaternion q)
+        {
+            w.WriteInt(id); WStr(ref w, model); WStr(ref w, mods);
+            w.WriteFloat(p.x); w.WriteFloat(p.y); w.WriteFloat(p.z);
+            w.WriteFloat(q.x); w.WriteFloat(q.y); w.WriteFloat(q.z); w.WriteFloat(q.w);
+        }
+
+        void SendParkIfChanged()
+        {
+            Game g = Game.I;
+            if (g == null) return;
+            Vehicle pc = g.lastCar;
+            bool show = !g.inCar && pc != null && !pc.exploded && pc.gameObject.activeInHierarchy && pc.def != null && Util.FlatDist(pc.transform.position, g.PlayerPos) < 400f;
+            string model = show ? pc.def.model : "";
+            string mods = show && pc.owned ? PlayerPrefs.GetString("mod_" + model, "") : "";
+            Vector3 p = show ? pc.transform.position : Vector3.zero;
+            Quaternion q = show ? pc.transform.rotation : Quaternion.identity;
+            parkResendT -= 1f;
+            bool moved = (p - parkPosSent).sqrMagnitude > 0.09f || Quaternion.Angle(q, parkRotSent) > 3f;
+            if (model == parkModelSent && mods == parkModsSent && !moved && parkResendT > 0f) return;
+            parkModelSent = model; parkModsSent = mods; parkPosSent = p; parkRotSent = q; parkResendT = 10f;
+            int id = myId;
+            ToHostOrAll(M_PCAR, (ref DataStreamWriter w) => WritePark(ref w, id, model, mods, p, q), true);
+        }
+
+        void ParkLate(RemotePlayer r)
+        {
+            bool want = !r.inCar && !string.IsNullOrEmpty(r.parkModel);
+            if (!want)
+            {
+                if (r.parkCar != null) { Destroy(r.parkCar.gameObject); r.parkCar = null; r.parkCarModel = ""; }
+                return;
+            }
+            if (r.parkCar == null || r.parkCarModel != r.parkModel)
+            {
+                if (r.parkCar != null) Destroy(r.parkCar.gameObject);
+                r.parkCar = null; r.parkCarMods = "";
+                CarDef d = CarLib.Find(r.parkModel);
+                if (d == null) return;
+                try
+                {
+                    Vehicle v = CarLib.Spawn(d, r.parkPos, r.parkRot.eulerAngles.y);
+                    v.name = "park_" + r.name;
+                    v.remote = true;
+                    v.rb.isKinematic = true;
+                    v.rb.interpolation = RigidbodyInterpolation.None;
+                    r.parkCar = v;
+                    r.parkCarModel = r.parkModel;
+                }
+                catch (Exception e) { Debug.LogWarning("online park araba: " + e.Message); r.parkCarModel = r.parkModel; return; }
+            }
+            if (r.parkCarMods != r.parkMods)
+            {
+                r.parkCarMods = r.parkMods;
+                ModData m = null;
+                if (!string.IsNullOrEmpty(r.parkMods)) { try { m = JsonUtility.FromJson<ModData>(r.parkMods); } catch { m = null; } }
+                try { CarMods.Apply(r.parkCar, m ?? new ModData()); } catch (Exception e) { Debug.LogWarning("online park mod: " + e.Message); }
+            }
+            r.parkCar.transform.SetPositionAndRotation(r.parkPos, r.parkRot);
+        }
+
         void ResendAllInfoTo(NetworkConnection c)
         {
             // yeni gelene: odadaki herkesin adi ve araba modifiyesi
@@ -625,7 +697,10 @@ namespace Kirvana
                 int rid = r.id; string rn = r.name, rmo = r.model, rmd = r.mods; bool rf = r.founder;
                 Send(c, M_INFO, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, rn); w.WriteByte((byte)(rf ? 1 : 0)); }, true);
                 Send(c, M_MODS, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, rmo); WStr(ref w, rmd); }, true);
+                string pm = r.parkModel, pmo = r.parkMods; Vector3 pp = r.parkPos; Quaternion pq = r.parkRot;
+                Send(c, M_PCAR, (ref DataStreamWriter w) => WritePark(ref w, rid, pm, pmo, pp, pq), true);
             }
+            parkResendT = 0f;   // ev sahibinin park arabasi da gitsin
         }
 
         RemotePlayer Get(int id)
@@ -659,7 +734,7 @@ namespace Kirvana
                         break;
                     }
                 case M_WELCOME:
-                    myId = rd.ReadInt(); mode = RStr(ref rd); helloDone = true; reconnTries = 0; lastModsSent = ""; lastModelSent = "~";
+                    myId = rd.ReadInt(); mode = RStr(ref rd); helloDone = true; reconnTries = 0; parkResendT = 0f; parkModelSent = "~"; lastModsSent = ""; lastModelSent = "~";
                     status = "Odadasın: " + roomName;
                     if (Game.I != null) Game.I.Message("Odaya bağlandın! Oda sahibinin yanına gidiliyor...", 3f);
                     break;
@@ -715,6 +790,18 @@ namespace Kirvana
                 case M_TRAF:
                     ReadTraffic(ref rd, con);
                     break;
+                case M_PCAR:
+                    {
+                        int id = rd.ReadInt(); string model = RStr(ref rd); string mods = RStr(ref rd);
+                        Vector3 p = new Vector3(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
+                        Quaternion q = new Quaternion(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
+                        if (IsHost) { id = IdOf(con); if (id < 0) return; }
+                        if (id == myId) return;
+                        RemotePlayer r = Get(id);
+                        r.parkModel = model; r.parkMods = mods; r.parkPos = p; r.parkRot = q;
+                        if (IsHost) { int rid = id; Broadcast(M_PCAR, (ref DataStreamWriter w) => WritePark(ref w, rid, model, mods, p, q), true, id); }
+                        break;
+                    }
                 case M_RACE:
                     {
                         if (IsHost) return;
@@ -965,6 +1052,7 @@ namespace Kirvana
                 }
             }
             GhostsLate(dt);
+            foreach (RemotePlayer r in remotes.Values) ParkLate(r);
             RideTick(dt);
         }
 
@@ -1199,6 +1287,7 @@ namespace Kirvana
 
         void DestroyRemote(RemotePlayer r)
         {
+            if (r.parkCar != null) { Destroy(r.parkCar.gameObject); r.parkCar = null; }
             if (r.car != null) Destroy(r.car.gameObject);
             if (r.avatar != null) Destroy(r.avatar);
             r.car = null; r.avatar = null;

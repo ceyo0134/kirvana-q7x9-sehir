@@ -16,7 +16,8 @@ namespace Kirvana
         public CameraRig rig;
         public PlayerOnFoot player;
         public Vehicle car, nearCar;
-        public Vehicle rideCar, nearRemote;    // online: arkadasin arabasinda yolcu koltugu
+        public Vehicle rideCar, nearRemote;
+        public Vehicle lastCar;                // en son indigimiz araba (online'da park halinde arkadasa gorunur)    // online: arkadasin arabasinda yolcu koltugu
         public bool riding;                    // yolcu koltugunda (araba bir an kaybolsa bile durum korunur)
         public int rideId = -1;                // hangi oyuncunun arabasi
         public bool Riding { get { return riding; } }
@@ -648,6 +649,7 @@ namespace Kirvana
             if (Blocked(side)) side = car.transform.position + Vector3.up * (car.roofY + 0.3f);
             Vehicle v = car;
             v.SetPlayer(false);
+            lastCar = v;
             car = null;
             inCar = false;
             player.body.gameObject.SetActive(true);

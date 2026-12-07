@@ -1371,7 +1371,7 @@ namespace Kirvana
             t = 0f;
             while (t < 90f && !File.Exists(Path.Combine(dir, "ikinci_bitti.txt"))) { t += Time.unscaledDeltaTime; yield return null; }
             L("online ev sahibi: ortak trafik takipci=" + o.TrafficFollower + " kendi trafik=" + TrafficAI.All.Count + " uzak=" + o.remotes.Count);
-            foreach (RemotePlayer r in o.remotes.Values) L("   uzak " + r.name + " id=" + r.id + " arabada=" + r.inCar + " yolcu=" + r.riding + " hiz=" + r.fwd.ToString("0.0") + " direksiyon=" + r.steer.ToString("0.0"));
+            foreach (RemotePlayer r in o.remotes.Values) L("   uzak " + r.name + " id=" + r.id + " arabada=" + r.inCar + " yolcu=" + r.riding + " park=" + r.parkModel + "/" + (r.parkCar != null) + " hiz=" + r.fwd.ToString("0.0") + " direksiyon=" + r.steer.ToString("0.0"));
             o.Leave();
             yield return W(2f);
             L("online: cikis / " + o.status);
