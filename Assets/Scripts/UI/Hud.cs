@@ -393,6 +393,8 @@ namespace Kirvana
             Layout();
             Styles();
             Event ev = Event.current;
+            // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
+            if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
@@ -1650,14 +1652,10 @@ namespace Kirvana
             if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, y, w, 50 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
         }
 
-        void OnlineOverlay(Game g)
+        void ChatWidgets()
         {
             Online o = Online.I;
-            if (o == null || !Online.InRoom) return;
-            // ust orta: oda bilgisi
-            string line = "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
-            Shadow(new Rect(W * 0.5f - 300 * S, 6 * S, 600 * S, 28 * S), line, St(sCenter, 17), new Color(1f, 0.6f, 0.75f));
-            // yazili sohbet: SOHBET dugmesi + ust tarafta yazma cubugu (klavye alttan acilir)
+            // SOHBET dugmesi + ust tarafta yazma cubugu (klavye alttan acilir)
             chatBtnRect = new Rect(miniRect.x, miniRect.yMax + 8 * S, 150 * S, 40 * S);
             chatBarRect = new Rect(W * 0.5f - 380 * S, 40 * S, 760 * S, 54 * S);
             if (!chatOpen) { if (Btn(chatBtnRect, "SOHBET", St(sBtn, 16))) { chatOpen = true; chatText = ""; } }
@@ -1671,6 +1669,15 @@ namespace Kirvana
                 if (Btn(new Rect(chatBarRect.xMax - 238 * S, chatBarRect.y + 5 * S, 150 * S, 44 * S), "GÖNDER", St(sBtn, 17)) || enter) SendChat(o);
                 if (Btn(new Rect(chatBarRect.xMax - 82 * S, chatBarRect.y + 5 * S, 76 * S, 44 * S), "X", St(sBtn, 18))) { chatOpen = false; GUI.FocusControl(null); }
             }
+        }
+
+        void OnlineOverlay(Game g)
+        {
+            Online o = Online.I;
+            if (o == null || !Online.InRoom) return;
+            // ust orta: oda bilgisi
+            string line = "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
+            Shadow(new Rect(W * 0.5f - 300 * S, 6 * S, 600 * S, 28 * S), line, St(sCenter, 17), new Color(1f, 0.6f, 0.75f));
             // sohbet gecmisi (haritanin altinda); yazarken son 12 mesaj hep gorunur
             int shown = chatOpen ? 12 : 6;
             int c0 = Mathf.Max(0, o.chat.Count - shown);
@@ -1809,7 +1816,7 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.4", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.4.1", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()
