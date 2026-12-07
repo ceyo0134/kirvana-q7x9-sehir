@@ -592,7 +592,7 @@ namespace Kirvana
             FollowRide();
             rig.SnapBehind();
             Message("Arkadaşının arabasına yolcu olarak bindin. İnmek için İN.", 2.5f);
-            if (Online.I != null && Online.InRoom) Online.I.Say("Yanına bindim! 🚗");
+            if (Online.I != null && Online.InRoom) Online.I.Say("Yanına bindim!");
         }
 
         public void FollowRide()

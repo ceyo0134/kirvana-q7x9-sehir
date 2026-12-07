@@ -652,7 +652,7 @@ namespace Kirvana
                         int idx = 0;
                         for (int i = 0; i < n; i++) { int pid = rd.ReadInt(); if (pid == myId) idx = i; }
                         if (Race.I != null) Race.I.Begin(true, idx);
-                        AddChat("🏁 Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+                        AddChat("Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
                         break;
                     }
                 case M_RFIN:
@@ -776,7 +776,7 @@ namespace Kirvana
             foreach (int id in idConn.Keys) ids.Add(id);
             if (ids.Count > City.trackGrid.Count) ids.RemoveRange(City.trackGrid.Count, ids.Count - City.trackGrid.Count);
             Broadcast(M_RACE, (ref DataStreamWriter w) => { w.WriteByte((byte)ids.Count); foreach (int i in ids) w.WriteInt(i); }, true, -1);
-            AddChat("🏁 Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+            AddChat("Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
             Race.I.Begin(true, 0);
         }
 
