@@ -425,8 +425,10 @@ namespace Kirvana
                 yield return W(0.3f);
                 CarMods.Geo geo = CarMods.Measure(v);
                 L("araba " + d.model + ": uzunluk=" + geo.length.ToString("0.00") + " gen=" + geo.width.ToString("0.00") + " guverte z=" + geo.deckZ.ToString("0.00") + " gen=" + geo.deckW.ToString("0.00") + " bagaj y=" + geo.trunkY.ToString("0.00") + " minZ=" + geo.minZ.ToString("0.00") + " maxY=" + geo.maxY.ToString("0.00"));
+                if (CarMods.NoSpoiler(d.model)) { Destroy(v.gameObject); yield return null; continue; }
                 for (int k = 0; k <= CarMods.SpoilerKeys.Length - 1; k++)
                 {
+                    if (k != 0 && k != CarMods.SpoilerOnly) continue;
                     CarMods.Apply(v, new ModData { paint = 3, spoiler = k, spoilerMat = 2 });
                     yield return W(0.15f);
                     Transform vt = v.transform;

@@ -43,7 +43,7 @@ namespace Kirvana
         public static readonly int[] FinishPrice = { 0, 500, 900, 1400, 6000 };
         public static readonly string[] HeadNames = { "Stok", "Beyaz Xenon", "Sarı", "Buz Mavisi", "Mor" };
         public static readonly Color[] HeadColors = { Color.white, new Color(0.92f, 0.96f, 1f), new Color(1f, 0.78f, 0.25f), new Color(0.45f, 0.75f, 1f), new Color(0.7f, 0.35f, 1f) };
-        public static readonly string[] SpoilerNames = { "Yok", "Kuyruk (Ducktail)", "Sokak Kanadı", "GT Kanat", "Kuğu Boyun Kanat", "Yarış Kanadı", "Çift Kanat" };
+        public static readonly string[] SpoilerNames = { "Yok", "Kuyruk (Ducktail)", "Spor Kanat", "GT Kanat", "Kuğu Boyun Kanat", "Yarış Kanadı", "Çift Kanat" };
         public static readonly int[] SpoilerPrice = { 0, 1800, 3200, 6500, 7500, 9500, 8500 };
         public static readonly string[] SpoilerKeys = { "", "s_lip", "s_street", "s_gt", "s_swan", "s_race", "s_double" };
         public static readonly string[] SpoilerMatNames = { "Gövde rengi", "Karbon", "Mat siyah" };
@@ -309,7 +309,12 @@ namespace Kirvana
         static long WKey(int x, int y, int z) { return ((long)(x + 200000) * 400000L + (y + 200000)) * 400000L + (z + 200000); }
 
         /// <summary>Ustu acik / spoyler takilamayan araclar.</summary>
-        public static bool NoSpoiler(string model) { return model == "t_arazi"; }
+        // spoyler sadece spor arabalarda, tek model (sokak kanadi)
+        static readonly HashSet<string> sportCars = new HashSet<string> {
+            "taurino_furia", "arrow_strale", "corvallo_rosso", "g_entity", "nisora_kaze", "g_carbonizzare",
+            "bavaro_m", "g_dominator", "g_dominator_gtx", "g_alpha", "t_spor", "t_coupe" };
+        public const int SpoilerOnly = 2;
+        public static bool NoSpoiler(string model) { return !sportCars.Contains(model); }
 
         public static HashSet<long> WingSet(string model)
         {
@@ -1064,7 +1069,11 @@ namespace Kirvana
 
         void Spoiler(ModData m)
         {
-            if (CarMods.NoSpoiler(v.def.model) && m.spoiler > 0) { m = JsonUtility.FromJson<ModData>(JsonUtility.ToJson(m)); m.spoiler = 0; }
+            if (m.spoiler > 0 && (CarMods.NoSpoiler(v.def.model) || m.spoiler != CarMods.SpoilerOnly))
+            {
+                m = JsonUtility.FromJson<ModData>(JsonUtility.ToJson(m));
+                m.spoiler = CarMods.NoSpoiler(v.def.model) ? 0 : CarMods.SpoilerOnly;   // eski kayitlardaki diger spoylerler tek modele cevrilir
+            }
             StockWing(m.spoiler > 0);
             int key = m.spoiler * 100 + m.spoilerMat * 10 + (m.paint + 1) * 1000 + m.finish * 100000;
             if (key == spoilerKey && (spoiler != null || m.spoiler == 0)) return;

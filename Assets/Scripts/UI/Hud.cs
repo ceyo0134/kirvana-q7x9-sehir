@@ -1071,13 +1071,14 @@ namespace Kirvana
                 ColorGrid(a, ref y, p.caliper, sv.caliper, "YOK", 700, i => ModSet(m => m.caliper = i));
             else if (c == "SPOYLER" && ModShop.car != null && CarMods.NoSpoiler(ModShop.car.def.model))
             {
-                Shadow(new Rect(0, y, ow, 60 * S), "Bu aracın üstü açık, spoyler takılamaz.", sub, new Color(1f, 0.85f, 0.4f));
+                Shadow(new Rect(0, y, ow, 60 * S), "Spoyler sadece spor arabalara takılabilir.", sub, new Color(1f, 0.85f, 0.4f));
                 y += 64 * S;
             }
             else if (c == "SPOYLER")
             {
                 for (int i = 0; i < CarMods.SpoilerNames.Length; i++)
                 {
+                    if (i != 0 && i != CarMods.SpoilerOnly) continue;
                     int ii = i;
                     if (ModRow(new Rect(0, y, ow, rh), CarMods.SpoilerNames[i], PriceTag(sv.spoiler == i, i == 0, CarMods.SpoilerPrice[i]), p.spoiler == i, sv.spoiler == i)) ModSet(m => m.spoiler = ii);
                     y += rh + gp;
