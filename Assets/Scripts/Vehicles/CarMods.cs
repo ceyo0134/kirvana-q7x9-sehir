@@ -302,8 +302,79 @@ namespace Kirvana
 
         static readonly Dictionary<string, Geo> geoCache = new Dictionary<string, Geo>();
 
+        // --- fabrika kanadi: spoyler takilinca govdeden cikarilir (Resources/Wing/<model>.txt: kanat ucgenlerinin merkezleri)
+        static readonly Dictionary<string, HashSet<long>> wingSets = new Dictionary<string, HashSet<long>>();
+        static readonly Dictionary<string, Mesh> strippedCache = new Dictionary<string, Mesh>();
+        const float WQ = 0.002f;
+        static long WKey(int x, int y, int z) { return ((long)(x + 200000) * 400000L + (y + 200000)) * 400000L + (z + 200000); }
+
+        /// <summary>Ustu acik / spoyler takilamayan araclar.</summary>
+        public static bool NoSpoiler(string model) { return model == "t_arazi"; }
+
+        public static HashSet<long> WingSet(string model)
+        {
+            HashSet<long> set;
+            if (wingSets.TryGetValue(model, out set)) return set;
+            set = null;
+            TextAsset ta = Resources.Load<TextAsset>("Wing/" + model);
+            if (ta != null)
+            {
+                set = new HashSet<long>();
+                foreach (string ln in ta.text.Split('\n'))
+                {
+                    string[] f = ln.Trim().Split(' ');
+                    if (f.Length < 3) continue;
+                    float x, y, z;
+                    if (!float.TryParse(f[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x)) continue;
+                    if (!float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y)) continue;
+                    if (!float.TryParse(f[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out z)) continue;
+                    set.Add(WKey(Mathf.RoundToInt(x / WQ), Mathf.RoundToInt(y / WQ), Mathf.RoundToInt(z / WQ)));
+                }
+            }
+            wingSets[model] = set;
+            return set;
+        }
+
+        static bool InWing(HashSet<long> set, Vector3 c)
+        {
+            int x = Mathf.RoundToInt(c.x / WQ), y = Mathf.RoundToInt(c.y / WQ), z = Mathf.RoundToInt(c.z / WQ);
+            for (int a = -1; a <= 1; a++)
+                for (int b = -1; b <= 1; b++)
+                    for (int d = -1; d <= 1; d++)
+                        if (set.Contains(WKey(x + a, y + b, z + d))) return true;
+            return false;
+        }
+
+        /// <summary>Govde mesh'inin fabrika kanadi cikarilmis kopyasi (model basina bir kez).</summary>
+        public static Mesh Stripped(string model, Mesh src, Vector3 off)
+        {
+            Mesh m;
+            if (strippedCache.TryGetValue(model, out m)) return m;
+            HashSet<long> set = WingSet(model);
+            if (set == null || src == null || !src.isReadable) { strippedCache[model] = null; return null; }
+            m = UnityEngine.Object.Instantiate(src);
+            m.name = src.name + "_kanatsiz";
+            Vector3[] vs = src.vertices;
+            int removed = 0;
+            for (int sm = 0; sm < src.subMeshCount; sm++)
+            {
+                int[] tri = src.GetTriangles(sm);
+                List<int> keep = new List<int>(tri.Length);
+                for (int k = 0; k + 2 < tri.Length; k += 3)
+                {
+                    Vector3 c = (vs[tri[k]] + vs[tri[k + 1]] + vs[tri[k + 2]]) / 3f + off;
+                    if (InWing(set, c)) { removed++; continue; }
+                    keep.Add(tri[k]); keep.Add(tri[k + 1]); keep.Add(tri[k + 2]);
+                }
+                m.SetTriangles(keep, sm);
+            }
+            Debug.Log("[CarMods] " + model + " fabrika kanadi cikarildi: " + removed + " ucgen");
+            strippedCache[model] = m;
+            return m;
+        }
+
         /// <summary>Govdenin arka %55'inin ust yuzeyini 3 cm'lik hucrelere tarar (her hucrede en yuksek nokta).</summary>
-        static void HeightMap(Geo g, Mesh mesh, Vector3 off)
+        static void HeightMap(Geo g, Mesh mesh, Vector3 off, HashSet<long> wing)
         {
             float c = g.hcell;
             g.hx0 = -g.width * 0.5f - 0.05f; g.hz0 = g.minZ - 0.05f;
@@ -317,6 +388,7 @@ namespace Kirvana
             {
                 Vector3 a = vs[tri[k]] + off, b = vs[tri[k + 1]] + off, d = vs[tri[k + 2]] + off;
                 if (a.z > zMax && b.z > zMax && d.z > zMax) continue;
+                if (wing != null && InWing(wing, (a + b + d) / 3f)) continue;
                 float e = Mathf.Max((b - a).magnitude, Mathf.Max((d - a).magnitude, (d - b).magnitude));
                 int n = Mathf.Clamp(Mathf.CeilToInt(e / (c * 0.6f)), 1, 80);
                 Vector3 ab = (b - a) / n, ad = (d - a) / n;
@@ -371,10 +443,10 @@ namespace Kirvana
                 for (float x = 0f; x < g.width * 0.5f; x += g.hcell)
                 {
                     float tl = g.Top(x, zProbe), tr = g.Top(-x, zProbe);
-                    if (tl < midTop - 0.1f || tr < midTop - 0.1f) break;
+                    if (tl < midTop - 0.25f || tr < midTop - 0.25f) break;
                     span = x;
                 }
-                float width = Mathf.Clamp(span * 2f * (lip ? 0.9f : 0.94f), 0.8f, 2.1f);
+                float width = Mathf.Clamp(Mathf.Min(span * 2f * (lip ? 0.9f : 0.94f), g.width * 0.9f), 0.8f, 2.1f);
                 float sc = width / Mathf.Max(0.1f, pb.size.x);
                 float zc = zr - pb.min.z * sc;            // spoylerin en arka noktasi zr'de
                 // govdeye girmeyen en alcak taban
@@ -388,7 +460,7 @@ namespace Kirvana
                 }
                 if (float.IsNegativeInfinity(baseY)) continue;
                 // ayaklarin yuzeyden boslugu
-                float gs = 0f, gm = 0f; int gn = 0, air = 0;
+                float gs = 0f, gm = 0f, ts = 0f; int gn = 0, air = 0;
                 for (int i = 0; i < sv.Length; i++)
                 {
                     Vector3 v = sv[i];
@@ -397,12 +469,14 @@ namespace Kirvana
                     float t = g.Top(x, z);
                     if (float.IsNegativeInfinity(t)) { air++; continue; }
                     float gap = baseY + h - t;
-                    gs += gap; gn++; if (gap > gm) gm = gap;
+                    gs += gap; ts += t; gn++; if (gap > gm) gm = gap;
                 }
                 if (gn == 0) continue;
+                // tampon / basamak gibi alcak yerlere takma: ayaklar govde yuksekliginin %55'inden yukarida olmali
+                if (ts / gn < g.minY + (g.maxY - g.minY) * 0.55f) continue;
                 float ga = gs / gn;
                 float airF = air / (float)(gn + air);
-                float score = ga * 10f + gm * 4f + airF * 3f + (zr - zStart) * 0.45f;
+                float score = ga * 10f + gm * 4f + airF * 3f + (zr - zStart) * 1.5f;
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -480,7 +554,7 @@ namespace Kirvana
                 }
                 if (dw > 0.4f) g.deckW = dw * 2f;
             }
-            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable) HeightMap(g, mf.sharedMesh, bt.localPosition);
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.isReadable) HeightMap(g, mf.sharedMesh, bt.localPosition, WingSet(v.def.model));
             if (g.deckZ == 0f) g.deckZ = g.minZ + g.length * 0.04f;
             if (g.deckW <= 0f) g.deckW = g.width * 0.85f;
             geoCache[v.def.model] = g;
@@ -813,8 +887,28 @@ namespace Kirvana
             return g;
         }
 
+        Mesh bodyOrig;
+
+        /// <summary>Spoyler takiliyken fabrika kanadini gizle (govde mesh'i kanatsiz kopyayla degisir).</summary>
+        void StockWing(bool hide)
+        {
+            Transform bt = transform.Find("body");
+            MeshFilter mf = bt != null ? bt.GetComponent<MeshFilter>() : null;
+            if (mf == null) return;
+            if (bodyOrig == null) bodyOrig = mf.sharedMesh;
+            Mesh target = bodyOrig;
+            if (hide)
+            {
+                Mesh st = CarMods.Stripped(v.def.model, bodyOrig, bt.localPosition);
+                if (st != null) target = st;
+            }
+            if (mf.sharedMesh != target) mf.sharedMesh = target;
+        }
+
         void Spoiler(ModData m)
         {
+            if (CarMods.NoSpoiler(v.def.model) && m.spoiler > 0) { m = JsonUtility.FromJson<ModData>(JsonUtility.ToJson(m)); m.spoiler = 0; }
+            StockWing(m.spoiler > 0);
             int key = m.spoiler * 100 + m.spoilerMat * 10 + (m.paint + 1) * 1000 + m.finish * 100000;
             if (key == spoilerKey && (spoiler != null || m.spoiler == 0)) return;
             spoilerKey = key;

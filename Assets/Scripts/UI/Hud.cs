@@ -1069,6 +1069,11 @@ namespace Kirvana
             }
             else if (c == "KALİPER")
                 ColorGrid(a, ref y, p.caliper, sv.caliper, "YOK", 700, i => ModSet(m => m.caliper = i));
+            else if (c == "SPOYLER" && ModShop.car != null && CarMods.NoSpoiler(ModShop.car.def.model))
+            {
+                Shadow(new Rect(0, y, ow, 60 * S), "Bu aracın üstü açık, spoyler takılamaz.", sub, new Color(1f, 0.85f, 0.4f));
+                y += 64 * S;
+            }
             else if (c == "SPOYLER")
             {
                 for (int i = 0; i < CarMods.SpoilerNames.Length; i++)

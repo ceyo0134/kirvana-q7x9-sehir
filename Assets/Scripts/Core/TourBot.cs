@@ -430,13 +430,15 @@ namespace Kirvana
                     CarMods.Apply(v, new ModData { paint = 3, spoiler = k, spoilerMat = 2 });
                     yield return W(0.15f);
                     Transform vt = v.transform;
-                    Vector3 rear = vt.TransformPoint(new Vector3(0f, geo.trunkY, geo.minZ + geo.length * 0.2f));
+                    float hgt = geo.maxY - geo.minY;
+                    Vector3 rear = vt.TransformPoint(new Vector3(0f, geo.minY + hgt * 0.75f, geo.minZ + geo.length * 0.22f));
+                    float camD = Mathf.Max(7.5f, hgt * 5.2f);
                     g.cam.fieldOfView = 22f;
-                    Cam(rear + vt.right * 7.5f + Vector3.up * 0.15f, rear + Vector3.up * 0.1f);
+                    Cam(rear + vt.right * camD + Vector3.up * 0.15f, rear + Vector3.up * 0.1f);
                     yield return W(0.12f);
                     yield return Shot("sp_" + d.model + "_" + k + "_yan");
                     g.cam.fieldOfView = 30f;
-                    Cam(rear - vt.forward * 5.5f + vt.right * 1.6f + Vector3.up * 2.4f, rear + Vector3.up * 0.1f);
+                    Cam(rear - vt.forward * (4.2f + hgt * 1.2f) + vt.right * 1.6f + Vector3.up * (1.6f + hgt * 0.6f), rear + Vector3.up * 0.1f);
                     yield return W(0.12f);
                     yield return Shot("sp_" + d.model + "_" + k + "_arka");
                     if (k > 0) SpoilerReport(v, geo, d.model, k);
