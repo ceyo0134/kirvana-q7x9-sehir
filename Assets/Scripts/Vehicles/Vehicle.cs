@@ -28,6 +28,9 @@ namespace Kirvana
         public float nitro = 1f;
         public bool nitroIn, exploded;
         [System.NonSerialized] public bool remote;   // online: baska oyuncunun arabasi / ortak trafik (binilmez, hasar almaz)
+        [System.NonSerialized] public float netSpeed, netSteer, netSlip;   // online: uzaktaki arabanin teker hizi, direksiyon, kayma
+        [System.NonSerialized] public Vector3 netVel;
+        public float SlipAmount { get { float m = 0f; for (int i = 0; i < 4; i++) if (grounded[i] && !front[i]) m = Mathf.Max(m, skidK[i]); return m; } }
         public float airT, driftScore, driftIdle;
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
@@ -487,6 +490,7 @@ namespace Kirvana
         void SkidTick(float dt)
         {
             Skids sk = Skids.I;
+            if (remote) { RemoteSkid(sk, dt); return; }
             if (sk == null || rb == null || rb.isKinematic) return;
             Camera cm = Game.I != null ? Game.I.cam : null;
             if (cm == null || (cm.transform.position - transform.position).sqrMagnitude > (isPlayer ? 90f * 90f : 55f * 55f))
@@ -513,10 +517,34 @@ namespace Kirvana
             }
         }
 
+        // online arabada kayma izi ve dumani (fizik yok: arka tekerlerin altina)
+        void RemoteSkid(Skids sk, float dt)
+        {
+            if (sk == null) return;
+            Camera cm = Game.I != null ? Game.I.cam : null;
+            if (netSlip < 0.08f || cm == null || (cm.transform.position - transform.position).sqrMagnitude > 70f * 70f)
+            {
+                for (int i = 0; i < 4; i++) skidOn[i] = false;
+                return;
+            }
+            bool puff = false;
+            puffAcc += dt * 18f;
+            if (puffAcc >= 1f) { puffAcc -= 1f; puff = true; }
+            for (int i = 0; i < 4; i++)
+            {
+                if (wheels[i] == null || front[i]) continue;
+                Vector3 p = wheels[i].position - transform.up * (radius[i] * 0.97f);
+                if (!skidOn[i]) { skidLast[i] = p; skidOn[i] = true; }
+                else if (sk.Segment(skidLast[i], p, transform.up, netSlip)) skidLast[i] = p;
+                if (puff && netSlip > 0.35f) sk.Puff(p, netVel, netSlip, smokeTint);
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
-            float fwd = ForwardSpeed;
+            float fwd = remote ? netSpeed : ForwardSpeed;
+            if (remote) steerAngle = Mathf.MoveTowards(steerAngle, netSteer, 160f * dt);
             BodyMotion(dt);
             for (int i = 0; i < 4; i++)
             {

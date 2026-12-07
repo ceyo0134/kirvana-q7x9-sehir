@@ -194,8 +194,9 @@ namespace Kirvana
             track.track = true;
             // baslangic izgarasi: ust duzluk, +x yonune; cizgi x = -120
             trackDir = Vector3.right;
+            // izgara: yan yana iki sira (sol/sag), siralar arasi 10 m
             for (int k = 0; k < 8; k++)
-                trackGrid.Add(new Vector3(-132f - 9f * k, 0.6f, -800f + (k % 2 == 0 ? 3.2f : -3.2f)));
+                trackGrid.Add(new Vector3(-132f - 10f * (k / 2), 0.6f, -800f + (k % 2 == 0 ? 3.6f : -3.6f)));
             {
                 // kontrol noktalari: cizgiden sonra pist boyunca esit aralik, son nokta bitis cizgisi
                 List<Vector3> tp = track.pts;

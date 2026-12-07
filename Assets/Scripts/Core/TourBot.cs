@@ -158,6 +158,13 @@ namespace Kirvana
                 while (t < 35f && !(Online.InRoom && o.Connected)) { t += Time.unscaledDeltaTime; yield return null; }
                 L("tekrar giris (sifreli): odada=" + Online.InRoom + " bagli=" + o.Connected + " / " + o.status);
                 yield return W(2f);
+                // baglanti kopmasi (arka plan gibi): odadan atilmadan geri baglanmali
+                o.TestReconnect();
+                yield return W(1f);
+                t = 0f;
+                while (t < 40f && !(Online.InRoom && o.Connected)) { t += Time.unscaledDeltaTime; yield return null; }
+                L("kopma sonrasi geri baglanma: odada=" + Online.InRoom + " bagli=" + o.Connected + " uzak=" + o.remotes.Count + " / " + o.status);
+                yield return W(2f);
                 File.WriteAllText(Path.Combine(dir, "ikinci_bitti.txt"), "1");
                 o.Leave();
                 yield return W(3f);
@@ -1364,6 +1371,7 @@ namespace Kirvana
             t = 0f;
             while (t < 90f && !File.Exists(Path.Combine(dir, "ikinci_bitti.txt"))) { t += Time.unscaledDeltaTime; yield return null; }
             L("online ev sahibi: ortak trafik takipci=" + o.TrafficFollower + " kendi trafik=" + TrafficAI.All.Count + " uzak=" + o.remotes.Count);
+            foreach (RemotePlayer r in o.remotes.Values) L("   uzak " + r.name + " id=" + r.id + " arabada=" + r.inCar + " yolcu=" + r.riding + " hiz=" + r.fwd.ToString("0.0") + " direksiyon=" + r.steer.ToString("0.0"));
             o.Leave();
             yield return W(2f);
             L("online: cikis / " + o.status);

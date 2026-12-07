@@ -17,7 +17,9 @@ namespace Kirvana
         public PlayerOnFoot player;
         public Vehicle car, nearCar;
         public Vehicle rideCar, nearRemote;    // online: arkadasin arabasinda yolcu koltugu
-        public bool Riding { get { return rideCar != null; } }
+        public bool riding;                    // yolcu koltugunda (araba bir an kaybolsa bile durum korunur)
+        public int rideId = -1;                // hangi oyuncunun arabasi
+        public bool Riding { get { return riding; } }
         public bool inCar;
         public GameState state = GameState.Playing;
         public int money, peopleHit, missionsDone;
@@ -503,7 +505,7 @@ namespace Kirvana
                 }
             }
             if (inCar || Riding) { nearCar = null; nearRemote = null; }
-            if (Riding && (rideCar == null || !rideCar.gameObject.activeInHierarchy)) StopRide("Sürücü arabadan indi.");
+            if (Riding && (Online.I == null || !Online.InRoom)) StopRide(null);
             if (Hud.enterTap)
             {
                 if (inCar) ExitCar();
@@ -587,12 +589,21 @@ namespace Kirvana
         {
             if (v == null || inCar) return;
             rideCar = v;
+            riding = true;
+            rideId = Online.I != null ? Online.I.OwnerOfCar(v) : -1;
             player.cc.enabled = false;
             player.body.gameObject.SetActive(false);
             FollowRide();
             rig.SnapBehind();
             Message("Arkadaşının arabasına yolcu olarak bindin. İnmek için İN.", 2.5f);
             if (Online.I != null && Online.InRoom) Online.I.Say("Yanına bindim!");
+        }
+
+        /// <summary>Arabanin bir an yok oldugu durumda koltuk noktasini surucunun son konumunda tut.</summary>
+        public void HoldRide(Vector3 p, float yaw)
+        {
+            rideLast = p + Vector3.up * 0.4f;
+            player.transform.SetPositionAndRotation(rideLast, Quaternion.Euler(0f, yaw, 0f));
         }
 
         public void FollowRide()
@@ -607,6 +618,8 @@ namespace Kirvana
         {
             Vehicle v = rideCar;
             rideCar = null;
+            if (!riding) return;
+            riding = false; rideId = -1;
             Vector3 side = rideLast;
             float yaw = player.transform.eulerAngles.y;
             if (v != null)
@@ -616,8 +629,12 @@ namespace Kirvana
                 yaw = v.transform.eulerAngles.y;
             }
             side.y = Mathf.Max(side.y, City.GroundHeight(side.x, side.z) + 0.3f);
+            // karakter her durumda geri gelir (arabasi hata ile silinmis olsa bile)
+            RaycastHit gh;
+            if (Physics.Raycast(side + Vector3.up * 3f, Vector3.down, out gh, 40f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) side.y = gh.point.y + 0.2f;
             player.body.gameObject.SetActive(true);
             player.Teleport(side, yaw);
+            player.cc.enabled = true;
             rig.SnapBehind();
             if (!string.IsNullOrEmpty(why)) Message(why, 2f);
         }

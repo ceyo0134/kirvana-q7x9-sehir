@@ -32,6 +32,16 @@ namespace Kirvana
             if (Missions.I != null && Missions.I.Busy) Missions.I.Abort();
             online = isOnline;
             slot = Mathf.Clamp(gridSlot, 0, City.trackGrid.Count - 1);
+            // baska bir oyuncunun arabasi bu yerdeyse bos olan siradakine gec (ic ice dogmasin)
+            for (int k = 0; k < City.trackGrid.Count; k++)
+            {
+                Vector3 c = City.trackGrid[(slot + k) % City.trackGrid.Count];
+                bool busy = false;
+                if (isOnline && Online.I != null)
+                    foreach (RemotePlayer r in Online.I.remotes.Values)
+                        if (r.car != null && Util.FlatDist(r.car.transform.position, c) < 4f) { busy = true; break; }
+                if (!busy) { slot = (slot + k) % City.trackGrid.Count; break; }
+            }
             gridPos = City.trackGrid[slot];
             if (!g.inCar || g.car == null || g.car.exploded)
             {
