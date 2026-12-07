@@ -2331,6 +2331,8 @@ namespace Kirvana
             if (Btn(new Rect(a.x, by, a.width * 0.48f, 58 * S), "GERİ", sBtn)) { menuPage = menuPage == 5 ? 4 : 0; scrollP = Vector2.zero; }
         }
 
+        // ana menudeki Discord dugmesi (bos ise dugme gorunmez)
+        public const string DiscordUrl = "https://discord.gg/u8y9trJrpX";
         bool foreignPopup;
         void ForeignSavePopup(Game g)
         {
@@ -2407,6 +2409,11 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "AYARLAR", sBtn)) menuPage = 1;
             y += bh + 12 * S;
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
+            if (!string.IsNullOrEmpty(DiscordUrl))
+            {
+                y += bh + 12 * S;
+                if (Btn(new Rect(x, y, bw, bh), "DISCORD SUNUCUMUZ", sBtn)) Application.OpenURL(DiscordUrl);
+            }
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
             Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır  •  v2.9", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
