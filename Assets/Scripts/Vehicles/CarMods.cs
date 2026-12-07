@@ -413,36 +413,35 @@ namespace Kirvana
         /// Arabanin spoyler yeri (arka kenar z): GT kanadiyla bir kez bulunur, butun spoylerler ayni bolgeye takilir
         /// (ayni arabada biri tavana biri bagaja gitmesin).
         /// </summary>
+        static float CenterTop(Geo g, float z)
+        {
+            float t = float.NegativeInfinity;
+            for (float x = -0.12f; x <= 0.121f; x += g.hcell) t = Mathf.Max(t, g.Top(x, z));
+            return t;
+        }
+
         public static float Zone(Geo g, string model)
         {
             float z;
             if (zoneCache.TryGetValue(model, out z)) return z;
             z = float.NaN;
-            // bagaj kapagi (yatay arka yuzey) yoksa — hatchback, SUV, van, station — spoyler tavanin arka kenarina takilir
+            // tavan arkaya kadar uzaniyorsa (hatchback, SUV, van, station) ya da arkada kasa varsa (pikap):
+            // spoyler tavanin arka kenarina takilir. Sedan/kupe/orta motorlu: bagaj/motor kapagina (GT kanadiyla aranir).
             if (g.top != null)
             {
                 float zEndP = g.minZ + g.length * 0.55f, roofMax = float.NegativeInfinity;
-                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) roofMax = Mathf.Max(roofMax, g.Top(0f, zz));
-                float hMin = g.minY + (g.maxY - g.minY) * 0.55f, z0 = float.NaN;
-                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (g.Top(0f, zz) >= hMin) { z0 = zz; break; }
-                bool deck = false;
-                if (!float.IsNaN(z0))
+                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) roofMax = Mathf.Max(roofMax, CenterTop(g, zz));
+                float edge = float.NaN;
+                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (CenterTop(g, zz) >= roofMax - 0.06f) { edge = zz; break; }
+                if (!float.IsNaN(edge))
                 {
-                    float lo = float.MaxValue, hi = float.MinValue, sum = 0f; int n = 0;
-                    for (float zz = z0 + 0.04f; zz < z0 + 0.4f; zz += g.hcell)
-                    {
-                        float t = g.Top(0f, zz);
-                        if (float.IsNegativeInfinity(t)) continue;
-                        lo = Mathf.Min(lo, t); hi = Mathf.Max(hi, t); sum += t; n++;
-                    }
-                    deck = n > 5 && hi - lo < 0.1f && sum / n < roofMax - 0.2f;
-                }
-                if (!deck)
-                {
-                    float edge = float.NaN;
-                    for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (g.Top(0f, zz) >= roofMax - 0.06f) { edge = zz; break; }
-                    // tavan arkaya kadar uzaniyorsa (hatchback/SUV); orta motorlu arabalarda tavan ortada biter, onlara dokunma
-                    if (!float.IsNaN(edge) && edge - g.minZ < g.length * 0.3f) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
+                    bool hatch = edge - g.minZ < g.length * 0.23f;
+                    float tail = float.NegativeInfinity;
+                    for (float zz = g.minZ; zz < g.minZ + 0.15f; zz += g.hcell) tail = Mathf.Max(tail, CenterTop(g, zz));
+                    float dip = float.PositiveInfinity;
+                    for (float zz = g.minZ + 0.2f; zz < edge - 0.1f; zz += g.hcell) { float t = CenterTop(g, zz); if (!float.IsNegativeInfinity(t)) dip = Mathf.Min(dip, t); }
+                    bool bed = !float.IsNegativeInfinity(tail) && dip < tail - 0.25f;
+                    if (hatch || bed) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
                 }
             }
             GameObject pf = Resources.Load<GameObject>("Props/s_gt");
