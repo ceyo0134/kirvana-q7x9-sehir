@@ -137,6 +137,29 @@ namespace Kirvana
         bool MyFounder { get { return Account.I != null && Account.I.IsFounder && !Account.testFounder; } }
         string MyPid { get { return Account.I != null ? Account.I.playerId : ""; } }
 
+        // ---------------------------------------------------------------- bakim modu
+        // Online servisleri (Relay/Lobby) kota/limit/yogunluk hatasi verirse online bir sure "bakimda" olur.
+        // Oyun, hesap ve bulut kayitlari (ayri servis) normal devam eder.
+        public static float maintenanceUntil = -1f;
+        public static bool Maintenance { get { return Time.realtimeSinceStartup < maintenanceUntil; } }
+        public const string MaintenanceText = "Online şu an bakımda. Oyunun ve kayıtların normal devam ediyor; biraz sonra tekrar dene.";
+
+        static bool IsCapacityError(Exception e)
+        {
+            string m = (e != null ? e.ToString() : "").ToLowerInvariant();
+            if (m.Contains("password")) return false;
+            return m.Contains("429") || m.Contains("too many") || m.Contains("quota") || m.Contains("limit exceeded") || m.Contains("rate limit")
+                || m.Contains("billing") || m.Contains("payment") || m.Contains("exceed") || m.Contains("capacity") || m.Contains("503") || m.Contains("service unavailable");
+        }
+
+        bool CheckCapacity(Exception e)
+        {
+            if (!IsCapacityError(e)) return false;
+            maintenanceUntil = Time.realtimeSinceStartup + 600f;
+            status = MaintenanceText;
+            return true;
+        }
+
         static string Short(Exception e)
         {
             string m = e.Message ?? "";
@@ -166,6 +189,7 @@ namespace Kirvana
         // ---------------------------------------------------------------- oda listesi
         public async void Refresh()
         {
+            if (Maintenance) { status = MaintenanceText; return; }
             if (listing) return;
             if (Account.I == null || !Account.I.signedIn) { status = "Online için önce Hesap'tan giriş yap."; return; }
             listing = true;
@@ -190,13 +214,14 @@ namespace Kirvana
                 rooms = live;
                 status = rooms.Count == 0 ? "Şu an açık oda yok. İlk odayı sen kur!" : rooms.Count + " oda bulundu.";
             }
-            catch (Exception e) { status = "Oda listesi alınamadı: " + Short(e); Debug.LogWarning("lobi listesi: " + e); }
+            catch (Exception e) { if (!CheckCapacity(e)) status = "Oda listesi alınamadı: " + Short(e); Debug.LogWarning("lobi listesi: " + e); }
             finally { listing = false; }
         }
 
         // ---------------------------------------------------------------- oda kur
         public async void Create(string name, string pass, int max, int modeIdx)
         {
+            if (Maintenance) { status = MaintenanceText; return; }
             string bad = CanStart();
             if (bad != null) { status = bad; return; }
             if (!string.IsNullOrEmpty(pass) && pass.Trim().Length < 4) { status = "Oda şifresi en az 4 karakter olmalı (ya da boş bırak)."; return; }
@@ -231,12 +256,13 @@ namespace Kirvana
                 status = "Oda kuruldu! Kod: " + roomCode;
                 OnEnterRoom();
             }
-            catch (Exception e) { status = "Oda kurulamadı: " + Short(e); Debug.LogWarning("oda kur: " + e); Cleanup(); }
+            catch (Exception e) { if (!CheckCapacity(e)) status = "Oda kurulamadı: " + Short(e); Debug.LogWarning("oda kur: " + e); Cleanup(); }
         }
 
         // ---------------------------------------------------------------- odaya gir
         public async void Join(string lobbyId, string code, string pass)
         {
+            if (Maintenance) { status = MaintenanceText; return; }
             string bad = CanStart();
             if (bad != null) { status = bad; return; }
             string q = await OnlineQuota.Check();
@@ -291,6 +317,7 @@ namespace Kirvana
                 if (m.ToLowerInvariant().Contains("password")) m = "Şifre yanlış.";
                 else if (m.ToLowerInvariant().Contains("full")) m = "Oda dolu.";
                 status = "Odaya girilemedi: " + m;
+                CheckCapacity(e);
                 Debug.LogWarning("oda gir: " + e);
                 Cleanup();
                 return;
@@ -444,12 +471,13 @@ namespace Kirvana
                 {
                     string m = e.ToString().ToLowerInvariant();
                     Debug.LogWarning("tekrar baglan: " + e.Message);
+                    if (CheckCapacity(e)) break;
                     if (m.Contains("not found") || m.Contains("404")) break;
                     await Task.Delay(2000);
                 }
             }
             reconnecting = false;
-            Leave("Odaya tekrar bağlanılamadı. Oda kapanmış olabilir.");
+            Leave(Maintenance ? MaintenanceText : "Odaya tekrar bağlanılamadı. Oda kapanmış olabilir.");
         }
 
         async void Rehost()

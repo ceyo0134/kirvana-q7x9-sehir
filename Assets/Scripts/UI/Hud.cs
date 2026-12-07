@@ -2009,6 +2009,12 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 17, -1, (int)FontStyle.Normal, 1);
             GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(22 * S), alignment = TextAnchor.MiddleLeft };
             float bottom = a.yMax - 130 * S;
+            if (Online.Maintenance && !Online.InRoom)
+            {
+                Shadow(new Rect(x, y, w, 50 * S), "ONLINE BAKIMDA", St(sLeft, 30), new Color(1f, 0.7f, 0.25f));
+                Shadow(new Rect(x, y + 56 * S, w, 120 * S), Online.MaintenanceText + "\nKalan: " + Mathf.CeilToInt((Online.maintenanceUntil - Time.realtimeSinceStartup) / 60f) + " dk", St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
+                return;
+            }
             if (Account.I == null || !Account.I.signedIn)
             {
                 Shadow(new Rect(x, y, w, 80 * S), "Online oynamak için önce Hesap uygulamasından giriş yap ya da kayıt ol.", St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
