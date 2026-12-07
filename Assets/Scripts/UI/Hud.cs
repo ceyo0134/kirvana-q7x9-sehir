@@ -852,18 +852,19 @@ namespace Kirvana
             LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
             LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
             LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
-            ly += 10 * S;
-            float bw = Mathf.Min(lw, 320 * S);
-            if (g.hasWaypoint && Btn(new Rect(lx, ly, bw, 64 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
-            ly += 76 * S;
-            if (Btn(new Rect(lx, ly, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+            // dugmeler hep ekranin altinda sabit (lejant uzasa da kaybolmaz)
+            float bw = Mathf.Min((lw - 12 * S) / 2f, 300 * S), by = H - 92 * S;
+            if (Btn(new Rect(lx, by, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+            if (g.hasWaypoint && Btn(new Rect(lx + bw + 12 * S, by, bw, 74 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
+            // sag ust kosede de kapatma
+            if (Btn(new Rect(W - 86 * S, 14 * S, 72 * S, 64 * S), "X", St(sBtn, 26))) g.SetState(GameState.Playing);
         }
 
         void LegendRow(float x, ref float y, float w, Color c, string letter, string text, GUIStyle st)
         {
             Blip(new Rect(), new Vector2(x + 14 * S, y + 15 * S), c, 22, letter);
             Shadow(new Rect(x + 36 * S, y, w - 36 * S, 30 * S), text, st, Color.white);
-            y += 36 * S;
+            y += 31 * S;
         }
 
         // ---------------------------------------------------------------- dukkan
