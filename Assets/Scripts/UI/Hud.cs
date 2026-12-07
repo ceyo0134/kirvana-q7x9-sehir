@@ -1720,7 +1720,7 @@ namespace Kirvana
             Online o = Online.I;
             if (o == null || !Online.InRoom) return;
             // ust orta: oda bilgisi
-            string line = "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
+            string line = !o.Connected ? "ONLINE  •  " + o.roomCode + "  •  oda sahibine bağlanılıyor..." : "ONLINE  •  " + o.roomCode + "  •  " + (o.remotes.Count + 1) + " oyuncu  •  " + (OnlineQuota.Unlimited ? "sınırsız" : OnlineQuota.WaitText((long)OnlineQuota.Remaining));
             Shadow(new Rect(W * 0.5f - 300 * S, 6 * S, 600 * S, 28 * S), line, St(sCenter, 17), new Color(1f, 0.6f, 0.75f));
             // sohbet gecmisi (haritanin altinda); yazarken son 12 mesaj hep gorunur
             int shown = chatOpen ? 12 : 6;

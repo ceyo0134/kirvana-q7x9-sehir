@@ -66,7 +66,9 @@ namespace Kirvana
         int nextId = 1;
         float heartbeatT, sendT, quotaT, modsT;
         string lastModsSent = "", lastModelSent = "";
-        bool helloDone, meetHost;
+        bool helloDone, meetHost, rehosting;
+        float pausedAt = -1f, relayChkT;
+        public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
         const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11;
@@ -262,6 +264,48 @@ namespace Kirvana
             roomName = roomCode = "";
         }
 
+        // telefon arka plana gidince (kodu WhatsApp'tan atarken vb.) relay 10 sn sessizlikte baglantiyi dusurur.
+        // oda sahibi geri donunce yeni relay baglantisi kurup lobideki katilma bilgisini yeniler.
+        void OnApplicationPause(bool p)
+        {
+            if (p) { pausedAt = Time.realtimeSinceStartup; return; }
+            float away = pausedAt < 0f ? 0f : Time.realtimeSinceStartup - pausedAt;
+            pausedAt = -1f;
+            if (away < 8f || !InRoom) return;
+            if (IsHost) Rehost();
+            else Leave("Oyun arka plandayken oda bağlantısı koptu. Tekrar katıl.");
+        }
+
+        async void Rehost()
+        {
+            if (rehosting || lobby == null) return;
+            rehosting = true;
+            status = "Oda bağlantısı yenileniyor...";
+            try
+            {
+                if (driverOn) { try { driver.Dispose(); } catch { } driverOn = false; }
+                conns.Clear(); idConn.Clear();
+                foreach (RemotePlayer r in remotes.Values) DestroyRemote(r);
+                remotes.Clear();
+                Allocation alloc = await RelayService.Instance.CreateAllocationAsync(Mathf.Max(1, maxPlayers - 1));
+                string join = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
+                RelayServerData rd = new RelayServerData(alloc, "dtls");
+                StartDriver(ref rd);
+                if (driver.Bind(NetworkEndpoint.AnyIpv4) != 0 || driver.Listen() != 0) throw new Exception("bağlantı noktası açılamadı");
+                UpdateLobbyOptions uo = new UpdateLobbyOptions
+                {
+                    Data = new Dictionary<string, DataObject> { { "relay", new DataObject(DataObject.VisibilityOptions.Member, join) } }
+                };
+                if (lobby != null) lobby = await LobbyService.Instance.UpdateLobbyAsync(lobby.Id, uo);
+                state = 2; heartbeatT = 0f; relayChkT = 5f;
+                status = "Oda kuruldu! Kod: " + roomCode;
+                AddChat("Oda bağlantısı yenilendi. Diğerleri tekrar katılabilir.");
+                lastModsSent = "";
+            }
+            catch (Exception e) { Debug.LogWarning("oda yenile: " + e); Leave("Oda bağlantısı koptu: " + Short(e)); }
+            rehosting = false;
+        }
+
         void OnDestroy() { if (driverOn) { try { driver.Dispose(); } catch { } driverOn = false; } }
         void OnApplicationQuit() { if (InRoom) Leave(); }
 
@@ -335,6 +379,17 @@ namespace Kirvana
                 }
             }
             if (!driverOn) return;
+            // relay baglantisi gecersizlestiyse (uzun duraklama vb.) toparla
+            relayChkT -= dt;
+            if (relayChkT <= 0f && !rehosting)
+            {
+                relayChkT = 2f;
+                if (driver.GetRelayConnectionStatus() == RelayConnectionStatus.AllocationInvalid)
+                {
+                    if (IsHost) { Rehost(); return; }
+                    Leave("Oda bağlantısı koptu. Odayı yenileyip tekrar katıl."); return;
+                }
+            }
             // oda sahibine baglanamazsa bekleyip durma
             if (state == 3 && !helloDone)
             {
