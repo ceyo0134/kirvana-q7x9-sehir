@@ -324,6 +324,8 @@ namespace Kirvana
             End();
         }
 
+        public void Abort() { if (Busy) Fail("Görev iptal edildi."); }
+
         void Fail(string why)
         {
             Game.I.Big("GÖREV BAŞARISIZ", new Color(1f, 0.35f, 0.3f), 2.5f);

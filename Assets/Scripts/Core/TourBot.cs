@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -54,6 +54,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-host") >= 0) t.botHost = true;
             if (System.Array.IndexOf(a, "-spoyler") >= 0) t.spoilerOnly = true;
             if (System.Array.IndexOf(a, "-kit") >= 0) t.kitOnly = true;
+            if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -403,6 +404,144 @@ namespace Kirvana
             while (t < s) { t += Time.unscaledDeltaTime; yield return null; }
         }
 
+        // ---------------------------------------------------------------- sehir disi dunya testi
+        void PutCar(Vehicle v, Vector3 p, Vector3 fwd)
+        {
+            fwd = Util.Flat(fwd);
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            RaycastHit h;
+            float y = p.y;
+            if (Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out h, 80f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) y = h.point.y;
+            v.transform.SetPositionAndRotation(new Vector3(p.x, y + 0.6f, p.z), Quaternion.LookRotation(fwd.normalized));
+            v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero;
+        }
+
+        IEnumerator ChaseShot(string name, Vehicle v, Vector3 p, Vector3 fwd)
+        {
+            Game g = Game.I;
+            PutCar(v, p, fwd);
+            g.rig.manual = false;
+            yield return W(0.4f);
+            g.rig.SnapBehind();
+            yield return W(1.2f);
+            L(name + ": araba=" + v.transform.position.ToString("0.0") + " zemin=" + City.GroundHeight(p.x, p.z).ToString("0.0"));
+            yield return Shot(name);
+            Stats(name);
+        }
+
+        IEnumerator WorldTest()
+        {
+            Game g = Game.I;
+            yield return W(4f);
+            if (Story.I != null) Story.I.FinishAll();
+            L("dunya testi: yol sayisi=" + City.outRoads.Count + " pist cp=" + City.trackCps.Count + " zirve=" + City.summit.ToString("0.0"));
+            foreach (RoadPath rp in City.outRoads)
+            {
+                float len = 0f, maxG = 0f;
+                for (int i = 1; i < rp.pts.Count; i++)
+                {
+                    float d = Util.FlatDist(rp.pts[i - 1], rp.pts[i]);
+                    len += d;
+                    if (d > 0.1f) maxG = Mathf.Max(maxG, Mathf.Abs(rp.pts[i].y - rp.pts[i - 1].y) / d);
+                }
+                L("yol " + rp.name + ": nokta=" + rp.pts.Count + " uzunluk=" + len.ToString("0") + "m en dik egim=%" + (maxG * 100f).ToString("0"));
+            }
+            Vehicle v = CarLib.Spawn(CarLib.Starter, g.PlayerPos + Vector3.right * 4f, 0f);
+            v.owned = true;
+            g.EnterCar(v);
+            yield return W(1f);
+            // havadan genel bakislar
+            Hud.hideAll = true;
+            float fov0 = g.cam.fieldOfView;
+            g.cam.farClipPlane = 3000f;
+            float fogS = RenderSettings.fogStartDistance, fogE = RenderSettings.fogEndDistance;
+            RenderSettings.fogStartDistance = 1500f; RenderSettings.fogEndDistance = 4000f;
+            Cam(new Vector3(0f, 1500f, -300f), new Vector3(0f, 0f, 0f));
+            g.cam.fieldOfView = 60f;
+            yield return W(1f);
+            yield return Shot("dunya_00_havadan_tum");
+            Cam(new Vector3(470f, 70f, -40f), new Vector3(300f, 0f, 39f));
+            yield return W(0.6f);
+            yield return Shot("dunya_01_sehir_cikisi");
+            Cam(new Vector3(0f, 380f, 350f), new Vector3(-50f, 90f, 1050f));
+            yield return W(0.6f);
+            yield return Shot("dunya_02_dag_havadan");
+            Cam(new Vector3(790f, 120f, 71f), new Vector3(1010f, 0f, 71f));
+            yield return W(0.6f);
+            yield return Shot("dunya_03_kasaba_havadan");
+            Cam(new Vector3(0f, 300f, -620f), new Vector3(0f, 0f, -1030f));
+            yield return W(0.6f);
+            yield return Shot("dunya_04_pist_havadan");
+            RenderSettings.fogStartDistance = fogS; RenderSettings.fogEndDistance = fogE;
+            g.cam.fieldOfView = fov0;
+            Hud.hideAll = false;
+            // yer seviyesinden (arabayla)
+            List<Vector3> hp = City.outRoads[0].pts;
+            yield return ChaseShot("dunya_10_otoban", v, hp[hp.Count / 8] + City.outRoads[0].halfW * 0.3f * Vector3.zero, hp[hp.Count / 8 + 2] - hp[hp.Count / 8]);
+            List<Vector3> mp = City.mountain.pts;
+            int[] idx = { mp.Count / 10, mp.Count / 4, mp.Count * 2 / 5, mp.Count * 3 / 4 };
+            for (int i = 0; i < idx.Length; i++)
+                yield return ChaseShot("dunya_1" + (i + 1) + "_dag_yolu", v, mp[idx[i]], mp[idx[i] + 3] - mp[idx[i]]);
+            // zirvede durup asagi bak
+            yield return ChaseShot("dunya_15_zirve", v, City.summit, Vector3.left);
+            // dag yolunda surus: fizik araba yola oturuyor mu
+            PutCar(v, mp[mp.Count / 3], mp[mp.Count / 3 + 3] - mp[mp.Count / 3]);
+            yield return W(2.5f);
+            float off = 1e9f;
+            foreach (Vector3 q in mp) off = Mathf.Min(off, Util.FlatDist(q, v.transform.position));
+            L("dag yolunda 2.5 sn bekleme: y=" + v.transform.position.y.ToString("0.00") + " yola uzaklik=" + off.ToString("0.0") + " hiz=" + v.Speed.ToString("0.0"));
+            yield return ChaseShot("dunya_20_kasaba", v, new Vector3(City.TownR(0) - 40f, 0f, City.TownZ(1) - 3f), Vector3.right);
+            yield return ChaseShot("dunya_21_kasaba_ici", v, new Vector3(City.TownR(1) - 20f, 0f, City.TownZ(2) - 3f), Vector3.right);
+            yield return ChaseShot("dunya_22_liman", v, new Vector3(City.TownR(3) + 10f, 0f, City.TownZ(1) + 30f), Vector3.right);
+            // pist + yaris
+            yield return ChaseShot("dunya_30_pist_giris", v, new Vector3(39f, 0f, -720f), Vector3.back);
+            g.rig.manual = false;
+            Race.I.Begin(false, 0);
+            yield return W(1.5f);
+            yield return Shot("dunya_31_yaris_geri_sayim");
+            yield return W(3f);
+            L("yaris durum=" + Race.I.state + " cp=" + Race.I.cp + " tur=" + Race.I.lap);
+            int guard = 0;
+            while (Race.I.state == 2 && guard++ < 40)
+            {
+                Vector3 c = Race.I.NextCp;
+                List<Vector3> tp = City.track.pts;
+                int bi = 0; float bd = 1e9f;
+                for (int i = 0; i < tp.Count; i++) { float d = (tp[i] - c).sqrMagnitude; if (d < bd) { bd = d; bi = i; } }
+                Vector3 f = tp[(bi + 1) % tp.Count] - tp[(bi - 1 + tp.Count) % tp.Count];
+                PutCar(v, tp[(bi - 6 + tp.Count) % tp.Count], f);
+                yield return W(0.3f);
+                if (guard == 3) yield return Shot("dunya_32_yaris_pistte");
+                PutCar(v, c, f);
+                yield return W(0.3f);
+            }
+            L("yaris sonu: durum=" + Race.I.state + " sure=" + Race.I.myTime.ToString("0.0") + " sonuc=" + Race.I.results.Count + " tur=" + Race.I.lap);
+            yield return W(0.5f);
+            yield return Shot("dunya_33_yaris_bitis");
+            // haritalar
+            g.SetState(GameState.Map);
+            yield return W(0.8f);
+            yield return Shot("dunya_40_harita");
+            g.SetState(GameState.Playing);
+            PutCar(v, mp[mp.Count / 5], mp[mp.Count / 5 + 3] - mp[mp.Count / 5]);
+            yield return W(1f);
+            yield return Shot("dunya_41_minimap_dag");
+            // telefonla tamirci
+            v.health = 250f;
+            v.engineOn = false;
+            g.money = Mathf.Max(g.money, 10000);
+            Hud.phonePage = 8;
+            g.SetState(GameState.Phone);
+            yield return W(0.8f);
+            yield return Shot("dunya_50_tamirci_telefon");
+            int m0 = g.money;
+            string res = Shops.I.PhoneRepair();
+            L("telefon tamir: sonuc=" + (res ?? "tamam") + " para " + m0 + " -> " + g.money + " can=" + v.health + " motor=" + v.engineOn);
+            yield return W(0.5f);
+            yield return Shot("dunya_51_tamir_sonrasi");
+            L("dunya testi bitti");
+        }
+
         /// <summary>Her araba icin her spoyler: yandan (arka yari) ve arkadan-ustten fotograf + olcum satiri.</summary>
         IEnumerator SpoilerTest()
         {
@@ -578,6 +717,7 @@ namespace Kirvana
             while (!g.Loaded) yield return null;
             if (spoilerOnly) { yield return SpoilerTest(); Application.Quit(); yield break; }
             if (kitOnly) { yield return KitTest(); Application.Quit(); yield break; }
+            if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
             L("insan prefab sayisi: " + Resources.LoadAll<GameObject>("People").Length + "  araba prefab: " + Resources.LoadAll<GameObject>("Cars").Length);

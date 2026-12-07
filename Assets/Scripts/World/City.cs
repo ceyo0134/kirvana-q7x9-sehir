@@ -80,6 +80,7 @@ namespace Kirvana
                 for (int bz = 0; bz < N; bz++)
                     BuildBlock(bx, bz);
             BuildOuterRing();
+            BuildOutskirts();
             BuildLamps();
             if (HasProps) BuildSignals();
             PlaceCones();
@@ -110,11 +111,14 @@ namespace Kirvana
                 yield return null;
             }
             BuildOuterRing();
+            prog(0.74f);
+            yield return null;
+            BuildOutskirts();
             BuildLamps();
             if (HasProps) BuildSignals();
             PlaceCones();
             BuildWalls();
-            prog(0.76f);
+            prog(0.78f);
             yield return null;
             MakeMap();
             StaticBatchingUtility.Combine(root.Find("static").gameObject);
@@ -456,15 +460,24 @@ namespace Kirvana
             float inner = R(N) + ROAD_HALF, outer = inner + WALK;
             for (int s = 0; s < 4; s++)
             {
-                Vector3 min, max;
-                if (s == 0) { min = new Vector3(-outer, -0.1f, inner); max = new Vector3(outer, CURB, outer); }
-                else if (s == 1) { min = new Vector3(-outer, -0.1f, -outer); max = new Vector3(outer, CURB, -inner); }
-                else if (s == 2) { min = new Vector3(inner, -0.1f, -inner); max = new Vector3(outer, CURB, inner); }
-                else { min = new Vector3(-outer, -0.1f, -inner); max = new Vector3(-inner, CURB, inner); }
-                mb.Box(min, max, 1, 0, 1, 1, 0.25f);
-                BoxCollider bc = go.AddComponent<BoxCollider>();
-                bc.center = (min + max) / 2;
-                bc.size = max - min;
+                // kenar boyunca parcalar: sehir cikislarinda bosluk
+                float lo = s < 2 ? -outer : -inner, hi = s < 2 ? outer : inner;
+                List<float> cuts = new List<float> { lo };
+                for (int e = 0; e < 4; e++) if (exitSide[e] == s) { cuts.Add(exitT[e] - ROAD_HALF); cuts.Add(exitT[e] + ROAD_HALF); }
+                cuts.Add(hi);
+                for (int c = 0; c + 1 < cuts.Count; c += 2)
+                {
+                    float t0 = cuts[c], t1 = cuts[c + 1];
+                    Vector3 min, max;
+                    if (s == 0) { min = new Vector3(t0, -0.1f, inner); max = new Vector3(t1, CURB, outer); }
+                    else if (s == 1) { min = new Vector3(t0, -0.1f, -outer); max = new Vector3(t1, CURB, -inner); }
+                    else if (s == 2) { min = new Vector3(inner, -0.1f, t0); max = new Vector3(outer, CURB, t1); }
+                    else { min = new Vector3(-outer, -0.1f, t0); max = new Vector3(-inner, CURB, t1); }
+                    mb.Box(min, max, 1, 0, 1, 1, 0.25f);
+                    BoxCollider bc = go.AddComponent<BoxCollider>();
+                    bc.center = (min + max) / 2;
+                    bc.size = max - min;
+                }
             }
             // disarida agac siralari ve alcak binalar
             for (float t = -outer; t <= outer; t += 14f)
@@ -473,6 +486,7 @@ namespace Kirvana
                 {
                     float o = outer + 7f + Rf(-1, 3);
                     Vector3 p = s == 0 ? new Vector3(t, 0, o) : s == 1 ? new Vector3(t, 0, -o) : s == 2 ? new Vector3(o, 0, t) : new Vector3(-o, 0, t);
+                    if (InExit(s, t, 5f)) continue;
                     Tree(mb, p, Rf(1.1f, 1.6f));
                 }
             }
@@ -482,6 +496,7 @@ namespace Kirvana
                 int s = k % 4;
                 Vector3 p = s == 0 ? new Vector3(t, 0, o) : s == 1 ? new Vector3(t, 0, -o) : s == 2 ? new Vector3(o, 0, t) : new Vector3(-o, 0, t);
                 float w = Rf(10, 22), d = Rf(10, 22), h = Rf(8, 30);
+                if (InExit(s, t, 16f)) continue;
                 mb.Box(new Vector3(p.x - w / 2, 0, p.z - d / 2), new Vector3(p.x + w / 2, h, p.z + d / 2), 5 + Ri(0, 6), 4, 1f / 6f, 1f / 6.4f, 0.1f);
             }
             mb.Attach(go, BlockMats());
@@ -578,7 +593,7 @@ namespace Kirvana
 
         void BuildWalls()
         {
-            float e = EDGE;
+            float e = WORLD;
             for (int s = 0; s < 4; s++)
             {
                 GameObject w = new GameObject("duvar");
@@ -592,7 +607,7 @@ namespace Kirvana
         }
 
         // ---------------- harita dokusu ----------------
-        public const float MAP_RANGE = 320f;
+        public const float MAP_RANGE = 1400f;
 
         public static Vector2 MapUV(Vector3 p)
         {
@@ -601,13 +616,14 @@ namespace Kirvana
 
         void MakeMap()
         {
-            int S = 512;
+            int S = 2048;
             float k = S / (2 * MAP_RANGE);
             Color32[] px = new Color32[S * S];
             Color32 outside = new Color32(56, 84, 52, 255), road = new Color32(60, 63, 70, 255), walk = new Color32(150, 150, 146, 255),
                 lot = new Color32(118, 122, 130, 255), bld = new Color32(82, 86, 100, 255), park = new Color32(78, 138, 62, 255), parking = new Color32(96, 100, 108, 255),
                 pol = new Color32(60, 90, 200, 255), hos = new Color32(220, 80, 80, 255);
             for (int i = 0; i < px.Length; i++) px[i] = outside;
+            PaintOutskirts(px, S, k, MAP_RANGE);
             System.Action<float, float, float, float, Color32> fill = (x0, z0, x1, z1, c) =>
             {
                 int a0 = Mathf.Clamp((int)((x0 + MAP_RANGE) * k), 0, S - 1), a1 = Mathf.Clamp((int)((x1 + MAP_RANGE) * k), 0, S - 1);

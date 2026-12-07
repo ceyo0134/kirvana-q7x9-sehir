@@ -113,6 +113,7 @@ namespace Kirvana
             gameObject.AddComponent<PhotoMode>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
+            gameObject.AddComponent<Race>();
             Skids.Ensure();
             loadProgress = 0.86f;
             yield return null;
@@ -312,6 +313,23 @@ namespace Kirvana
                 RenderSettings.fogEndDistance = 445f;
                 SetRes(0.9f);
             }
+            baseFar = cam.farClipPlane; baseFogS = RenderSettings.fogStartDistance; baseFogE = RenderSettings.fogEndDistance;
+            viewK = -1f;
+        }
+
+        // sehir disinda (otoban, dag, pist) bina az: gorus mesafesi acilir
+        float baseFar, baseFogS, baseFogE, viewK = -1f;
+        void ViewRange(float dt)
+        {
+            if (baseFar <= 0f || cam == null || (TourBot.Active && rig != null && rig.manual)) return;
+            Vector3 p = PlayerPos;
+            float outside = Mathf.Clamp01((Mathf.Max(Mathf.Abs(p.x), Mathf.Abs(p.z)) - 300f) / 120f);
+            float hk = Mathf.Clamp01(p.y / 120f);
+            float want = 1f + 0.9f * Mathf.Max(outside, hk);
+            viewK = viewK < 0f ? want : Mathf.MoveTowards(viewK, want, dt * 0.5f);
+            cam.farClipPlane = baseFar * viewK;
+            RenderSettings.fogStartDistance = baseFogS * viewK;
+            RenderSettings.fogEndDistance = baseFogE * viewK;
         }
 
         /// <summary>Goruntu efektleri ve performans ayarlari (Snapdragon 7 serisinde 60+ FPS hedefi).</summary>
@@ -446,6 +464,7 @@ namespace Kirvana
         {
             if (!loaded) return;
             float dt = Time.unscaledDeltaTime;
+            ViewRange(dt);
             if (msgT > 0f) msgT -= dt;
             if (bigT > 0f) bigT -= dt;
             if (state == GameState.Dead || state == GameState.Busted)

@@ -71,7 +71,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13;
 
         void Awake() { I = this; }
 
@@ -566,6 +566,33 @@ namespace Kirvana
                         if (IsHost) { int rid = id; Broadcast(M_MODS, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, model); WStr(ref w, mods); }, true, id); }
                         break;
                     }
+                case M_RACE:
+                    {
+                        if (IsHost) return;
+                        int n = rd.ReadByte();
+                        int idx = 0;
+                        for (int i = 0; i < n; i++) { int pid = rd.ReadInt(); if (pid == myId) idx = i; }
+                        if (Race.I != null) Race.I.Begin(true, idx);
+                        AddChat("🏁 Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+                        break;
+                    }
+                case M_RFIN:
+                    {
+                        if (IsHost)
+                        {
+                            float t = rd.ReadFloat();
+                            int id = IdOf(con); if (id < 0) return;
+                            RemotePlayer r;
+                            string nm = remotes.TryGetValue(id, out r) ? r.name : "?";
+                            BroadcastFinish(id, nm, t);
+                        }
+                        else
+                        {
+                            int id = rd.ReadInt(); string nm = RStr(ref rd); float t = rd.ReadFloat();
+                            if (Race.I != null) Race.I.AddResult(nm, t);
+                        }
+                        break;
+                    }
                 case M_CHAT:
                     {
                         int id = rd.ReadInt(); string text = RStr(ref rd);
@@ -661,6 +688,32 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- oyuncu islemleri
+        // ---------------------------------------------------------------- online yaris
+        /// <summary>Oda sahibi: odadaki herkesi pistte izgaraya dizip yarisi baslatir.</summary>
+        public void StartRace()
+        {
+            if (!IsHost || Race.I == null) return;
+            List<int> ids = new List<int> { 0 };
+            foreach (int id in idConn.Keys) ids.Add(id);
+            if (ids.Count > City.trackGrid.Count) ids.RemoveRange(City.trackGrid.Count, ids.Count - City.trackGrid.Count);
+            Broadcast(M_RACE, (ref DataStreamWriter w) => { w.WriteByte((byte)ids.Count); foreach (int i in ids) w.WriteInt(i); }, true, -1);
+            AddChat("🏁 Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+            Race.I.Begin(true, 0);
+        }
+
+        public void RaceFinished(float t)
+        {
+            if (!InRoom) { if (Race.I != null) Race.I.AddResult(MyName, t); return; }
+            if (IsHost) BroadcastFinish(0, MyName, t);
+            else Send(server, M_RFIN, (ref DataStreamWriter w) => w.WriteFloat(t), true);
+        }
+
+        void BroadcastFinish(int id, string nm, float t)
+        {
+            Broadcast(M_RFIN, (ref DataStreamWriter w) => { w.WriteInt(id); WStr(ref w, nm); w.WriteFloat(t); }, true, -1);
+            if (Race.I != null) Race.I.AddResult(nm, t);
+        }
+
         public void Say(string text)
         {
             if (!InRoom || string.IsNullOrEmpty(text)) return;

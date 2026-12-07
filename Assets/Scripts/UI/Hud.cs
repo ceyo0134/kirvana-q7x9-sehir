@@ -398,6 +398,7 @@ namespace Kirvana
             Event ev = Event.current;
             // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
             if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
+            if (g.state == GameState.Playing) RaceWidgets(g);
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
@@ -430,6 +431,7 @@ namespace Kirvana
                 Shadow(new Rect(0, H * 0.36f, W, H * 0.24f), g.bigText, sBig, new Color(g.bigColor.r, g.bigColor.g, g.bigColor.b, a));
             }
             OnlineOverlay(g);
+            RaceOverlay(g);
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
             CallCard();
             if (g.state != GameState.Playing) return;
@@ -671,6 +673,7 @@ namespace Kirvana
                     MiniBlip(m.raceCps[i], pp, k, new Color(1f, 0.8f, 0.15f, 0.85f), 12, false, (i + 1).ToString());
             if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), Mathf.Repeat(Time.time * 2f, 1f) < 0.5f ? 18 : 15, true, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
             else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
+            if (Race.I != null && Race.I.Active) MiniBlip(Race.I.NextCp, pp, k, new Color(1f, 0.85f, 0.15f), 18, true, (Race.I.cp + 1).ToString());
             if (Online.InRoom && Online.I != null)
                 foreach (RemotePlayer rp in Online.I.remotes.Values)
                     if (rp.placed) MiniBlip(rp.drawPos, pp, k, new Color(1f, 0.35f, 0.75f), 16, true, string.IsNullOrEmpty(rp.name) ? "?" : rp.name.Substring(0, 1).ToUpperInvariant());
@@ -763,13 +766,22 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- buyuk harita
+        static bool bigZoom;
         void BigMap(Game g)
         {
             Box(new Rect(0, 0, W, H), new Color(0.05f, 0.06f, 0.08f, 0.94f));
             float size = Mathf.Min(H - 40 * S, W * 0.62f);
             Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
-            GUI.DrawTexture(r, g.city.mapTex);
-            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x + City.MAP_RANGE) / (2 * City.MAP_RANGE) * r.width, r.y + (1f - (w.z + City.MAP_RANGE) / (2 * City.MAP_RANGE)) * r.height);
+            float MR = bigZoom ? 330f : City.MAP_RANGE;
+            float tw = MR / City.MAP_RANGE;
+            GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(0.5f - tw / 2f, 0.5f - tw / 2f, tw, tw));
+            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
+            if (!bigZoom)
+            {
+                Blip(r, P(City.townCenter), new Color(0.3f, 0.75f, 1f), 22, "L");
+                Blip(r, P(new Vector3(-120f, 0, -800f)), new Color(1f, 0.3f, 0.3f), 22, "R");
+                Blip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
+            }
             Shops sh = Shops.I;
             if (sh != null)
                 for (int i = 0; i < sh.pos.Count; i++) Blip(r, P(sh.pos[i]), Shops.Colors[(int)sh.kinds[i]], 20, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
@@ -811,7 +823,7 @@ namespace Kirvana
             if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
             {
                 float u = (e.mousePosition.x - r.x) / r.width, v = 1f - (e.mousePosition.y - r.y) / r.height;
-                g.waypoint = new Vector3(u * 2 * City.MAP_RANGE - City.MAP_RANGE, 0f, v * 2 * City.MAP_RANGE - City.MAP_RANGE);
+                g.waypoint = new Vector3(u * 2 * MR - MR, 0f, v * 2 * MR - MR);
                 g.hasWaypoint = true;
                 e.Use();
             }
@@ -819,7 +831,16 @@ namespace Kirvana
             // lejant
             float lx = r.xMax + 24 * S, ly = 30 * S, lw = W - lx - 20 * S;
             Shadow(new Rect(lx, ly, lw, 44 * S), "CEYO CITY HARİTASI", St(sLeft, 30), new Color(1f, 0.85f, 0.25f));
-            ly += 56 * S;
+            ly += 50 * S;
+            if (Btn(new Rect(lx, ly, Mathf.Min(lw, 360 * S), 50 * S), bigZoom ? "TÜM BÖLGEYİ GÖSTER" : "ŞEHRE YAKINLAŞ", St(sBtn, 18))) bigZoom = !bigZoom;
+            ly += 60 * S;
+            if (!bigZoom)
+            {
+                GUIStyle ls0 = St(sLeft, 19, -1, (int)FontStyle.Normal);
+                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", ls0);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls0);
+                LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls0);
+            }
             GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
             if (st != null && st.progress < Story.Count)
             {
@@ -1375,6 +1396,9 @@ namespace Kirvana
                     if (sh.kinds[i] == ShopKind.Tamirci && cnt[k] == 1) n += " (Baran'ın garajı)";
                     l.Add(new Dest { name = n, pos = sh.pos[i] });
                 }
+            l.Add(new Dest { name = "CEYO RING YARIŞ PİSTİ", pos = new Vector3(-150f, 0f, -786f) });
+            l.Add(new Dest { name = "LİMAN KASABASI", pos = new Vector3(City.TownR(1) + 8f, 0f, City.TownZ(1) + 9f) });
+            l.Add(new Dest { name = "DAĞ ZİRVESİ", pos = City.summit + Vector3.up * 0.5f });
             l.Add(new Dest { name = "HASTANE", pos = g.city.hospitalSpawn });
             l.Add(new Dest { name = "POLİS KARAKOLU", pos = g.city.policeSpawn });
             Missions m = Missions.I;
@@ -1424,8 +1448,8 @@ namespace Kirvana
             float x = a.x, y = a.y, w = a.width;
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR" };
-            int pg = Mathf.Clamp(phonePage, 0, 7);
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ" };
+            int pg = Mathf.Clamp(phonePage, 0, 8);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0)
             {
@@ -1438,7 +1462,8 @@ namespace Kirvana
                 string next = Missions.I != null && !string.IsNullOrEmpty(Missions.I.objective) ? Missions.I.objective : (Story.I != null && Story.I.progress < Story.Count ? Loc.T("Sıradaki görev haritada işaretli.") : Loc.T("Şehir senin. İyi eğlenceler!"));
                 Shadow(new Rect(x, y + 40 * S, w, 50 * S), next, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f));
                 y += 104 * S;
-                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 3f);
+                bool fnd = Account.I != null && Account.I.IsFounder;
+                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / (fnd ? 4f : 3f));
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.75f, 0.1f), "Taksi", "T", () => { phonePage = 1; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.45f, 0.15f), "Çekici", "Ç", () => { phonePage = 2; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.5f, 0.95f), "Kamera", "K", () => { if (PhotoMode.I != null) PhotoMode.I.Enter(); });
@@ -1449,8 +1474,12 @@ namespace Kirvana
                 y += chh + 10 * S;
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.1f, 0.6f, 0.65f), "Hesap", "@", () => { phonePage = 4; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.25f, 0.45f), "Online", "O", () => { phonePage = 6; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && !Online.InRoom) Online.I.Refresh(); });
-                if (Account.I != null && Account.I.IsFounder)
-                    AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
+                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.2f, 0.2f), "Tamirci", "+", () => { phonePage = 8; });
+                if (fnd)
+                {
+                    y += chh + 10 * S;
+                    AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
+                }
                 if (g.state != GameState.Phone) return;
             }
             else if (pg == 1)
@@ -1488,6 +1517,24 @@ namespace Kirvana
             else if (pg == 5) FounderPage(x, y, w, a);
             else if (pg == 6) OnlinePage(x, y, w, a);
             else if (pg == 7) CreateRoomPage(x, y, w, a);
+            else if (pg == 8)
+            {
+                Vehicle rv = Shops.I != null ? Shops.I.PhoneRepairCar() : null;
+                if (rv == null)
+                    Shadow(new Rect(x, y, w, 90 * S), "Tamirci çağırmak için arabanın içinde ya da yanında ol.", St(sLeft, 20, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.85f));
+                else
+                {
+                    float hp = Mathf.Clamp01((rv.health + 500f) / 1500f);
+                    string dn = rv.def != null ? rv.def.name : "Araba";
+                    Shadow(new Rect(x, y, w, 34 * S), dn, St(sLeft, 22), Color.white); y += 40 * S;
+                    Shadow(new Rect(x, y, w, 28 * S), "Durum: %" + Mathf.RoundToInt(hp * 100f) + (rv.engineOn ? "" : "  •  MOTOR BOZUK"), info, rv.engineOn ? new Color(0.6f, 1f, 0.7f) : new Color(1f, 0.45f, 0.4f)); y += 32 * S;
+                    Box(new Rect(x, y, w, 18 * S), new Color(1, 1, 1, 0.12f));
+                    Box(new Rect(x, y, w * hp, 18 * S), Color.Lerp(new Color(0.9f, 0.2f, 0.2f), new Color(0.3f, 0.9f, 0.4f), hp)); y += 30 * S;
+                    Shadow(new Rect(x, y, w, 60 * S), "Gezici tamirci bulunduğun yere gelir, arabayı anında tamir eder. Polis aramasını silmez (onun için tamirci dükkanına git).", St(sLeft, 16, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f)); y += 70 * S;
+                    int pr = Shops.I.PhoneRepairPrice(rv);
+                    if (Btn(new Rect(x, y, w, 64 * S), "TAMİR ET  " + Util.Money(pr), St(sBtn, 22))) { res = Shops.I.PhoneRepair(); if (res == null) return; }
+                }
+            }
             else
             {
                 string[] f = PhotoMode.Files();
@@ -1590,6 +1637,11 @@ namespace Kirvana
                 Shadow(new Rect(x, y, w, 40 * S), "Oda kodu: " + o.roomCode, St(sLeft, 26), new Color(1f, 0.85f, 0.3f)); y += 40 * S;
                 Shadow(new Rect(x, y, w, 24 * S), o.mode + "   •   " + (o.IsHost ? "Oda sahibi sensin" : "Katılımcı"), info, new Color(1, 1, 1, 0.75f)); y += 26 * S;
                 Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 30 * S;
+                if (o.IsHost && Race.I != null && !Race.I.Active)
+                {
+                    if (Btn(new Rect(x, y, w, 50 * S), "PİSTTE YARIŞ BAŞLAT (herkes dizilir)", St(sBtn, 17))) { o.StartRace(); return; }
+                    y += 56 * S;
+                }
                 float listH = Mathf.Max(80 * S, bottom - y - 204 * S);
                 Rect view = new Rect(x, y, w, listH);
                 float rowH = 52 * S;
@@ -1694,6 +1746,55 @@ namespace Kirvana
             if (Btn(new Rect(x, y, w, 60 * S), "ODAYI KUR", sBtn)) { o.Create(newName, newPass, newMax, newMode); Go(6); }
             y += 66 * S;
             if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, y, w, 50 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
+        }
+
+        // ---------------------------------------------------------------- pist yarisi
+        Rect RaceBtnRect { get { return new Rect(W * 0.5f - 230 * S, 100 * S, 460 * S, 58 * S); } }
+
+        void RaceWidgets(Game g)
+        {
+            Race rc = Race.I;
+            if (rc == null) return;
+            if (rc.Active)
+            {
+                if (Btn(new Rect(W - 230 * S, 150 * S, 210 * S, 48 * S), "YARIŞTAN ÇIK", St(sBtn, 16))) rc.Stop("Yarıştan çıktın.");
+                return;
+            }
+            if (rc.state == 3 || !g.inCar || g.car == null || !Race.NearStart(g.car.transform.position)) return;
+            if (Online.InRoom)
+            {
+                if (Online.I.IsHost && Btn(RaceBtnRect, "ONLINE YARIŞ BAŞLAT  (" + (Online.I.remotes.Count + 1) + " kişi)", St(sBtn, 19))) Online.I.StartRace();
+            }
+            else if (Btn(RaceBtnRect, "PİST YARIŞI BAŞLAT  (" + Race.Laps + " tur)", St(sBtn, 20))) rc.Begin(false, 0);
+        }
+
+        void RaceOverlay(Game g)
+        {
+            Race rc = Race.I;
+            if (rc == null) return;
+            if (rc.state == 0 && Online.InRoom && !Online.I.IsHost && g.inCar && g.car != null && Race.NearStart(g.car.transform.position))
+                Shadow(new Rect(0, 104 * S, W, 40 * S), "Oda sahibi yarışı başlatınca hepiniz pistte dizileceksiniz.", St(sCenter, 18), new Color(1f, 0.85f, 0.3f));
+            if (rc.state == 0 && !Online.InRoom && g.inCar && g.car != null && Race.NearStart(g.car.transform.position) && Race.Best > 0f)
+                Shadow(new Rect(0, 160 * S, W, 30 * S), "Rekorun: " + Race.Fmt(Race.Best), St(sCenter, 17), Color.white);
+            if (rc.state == 0) return;
+            if (rc.Active)
+            {
+                string l = "TUR " + Mathf.Min(rc.lap + 1, Race.Laps) + "/" + Race.Laps + "   •   NOKTA " + (rc.cp + 1) + "/" + City.trackCps.Count + "   •   " + Race.Fmt(rc.raceT);
+                Box(new Rect(W * 0.5f - 300 * S, 40 * S, 600 * S, 50 * S), new Color(0, 0, 0, 0.5f));
+                Shadow(new Rect(W * 0.5f - 300 * S, 40 * S, 600 * S, 50 * S), l, St(sCenter, 24), new Color(1f, 0.9f, 0.3f));
+            }
+            if (rc.results.Count > 0 && (rc.state == 3 || rc.online))
+            {
+                float y = 100 * S, w = 360 * S, x = W - w - 20 * S;
+                Box(new Rect(x - 8 * S, y - 6 * S, w + 16 * S, (rc.results.Count + 1) * 32 * S + 12 * S), new Color(0, 0, 0, 0.55f));
+                Shadow(new Rect(x, y, w, 30 * S), "SONUÇLAR", St(sLeft, 20), new Color(1f, 0.85f, 0.25f)); y += 32 * S;
+                for (int i = 0; i < rc.results.Count; i++)
+                {
+                    Shadow(new Rect(x, y, w, 30 * S), (i + 1) + ". " + rc.results[i].Key, St(sLeft, 18, -1, (int)FontStyle.Bold, 0), Color.white);
+                    Shadow(new Rect(x, y, w, 30 * S), Race.Fmt(rc.results[i].Value), St(sLeft, 18, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal, 0), Color.white);
+                    y += 32 * S;
+                }
+            }
         }
 
         void ChatWidgets()

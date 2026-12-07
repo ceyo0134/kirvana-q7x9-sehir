@@ -41,6 +41,9 @@ namespace Kirvana
             Add(ShopKind.Modifiye, new Vector3(City.R(5) - 5.25f, 0f, City.BC(4) - 8f), Vector3.zero, 0f);
             // Cekici: baslangic yakini kaldirim; satin alinan arabalar burada listelenir, secince yanina gelir
             Add(ShopKind.Cekici, new Vector3(City.BC(3) + 16f, c, City.BC(3) - 30.3f), Vector3.zero, 0f);
+            // sehir disi: Liman Kasabasi tamircisi ve pist garaji
+            Add(ShopKind.Tamirci, new Vector3(City.TownR(2) + 3f, 0f, City.TownZ(2) - 16f), Vector3.zero, 0f);
+            Add(ShopKind.Tamirci, new Vector3(-60f, 0f, -783f), Vector3.zero, 0f);
         }
 
         readonly List<GameObject[]> markers = new List<GameObject[]>();
@@ -230,6 +233,42 @@ namespace Kirvana
             Sfx.UI(Sfx.cash, 0.9f);
             Close();
             g.Message("Araba tamir edildi" + (price > 250 ? ", polis seni artık aramıyor!" : "."), 2.5f);
+            return null;
+        }
+
+        // telefondan gezici tamirci: nerede olursan ol para ver, tamir ettir (polis aramasini silmez)
+        public Vehicle PhoneRepairCar()
+        {
+            Game g = Game.I;
+            if (g == null) return null;
+            if (g.inCar && g.car != null) return g.car;
+            if (g.nearCar != null && !g.nearCar.exploded && Util.FlatDist(g.nearCar.transform.position, g.PlayerPos) < 8f) return g.nearCar;
+            return null;
+        }
+
+        public int PhoneRepairPrice(Vehicle v)
+        {
+            if (v == null) return 0;
+            float lost = Mathf.Clamp01((1000f - v.health) / 1500f);
+            return 400 + Mathf.RoundToInt(lost * 2600f / 50f) * 50;
+        }
+
+        public string PhoneRepair()
+        {
+            Game g = Game.I;
+            Vehicle v = PhoneRepairCar();
+            if (v == null) return "Arabanın içinde ya da yanında olmalısın.";
+            if (v.exploded) return "Bu araba yanmış, tamir edilemez.";
+            if (v.health >= 1000f && v.engineOn) return "Araban zaten sağlam.";
+            if (Wanted.I != null && Wanted.I.stars > 0) return "Polis peşindeyken tamirci gelmez!";
+            int price = PhoneRepairPrice(v);
+            if (g.money < price) return "Yetersiz para! (" + Util.Money(price) + ")";
+            g.AddMoney(-price);
+            v.health = 1000f;
+            v.engineOn = true;
+            Sfx.UI(Sfx.cash, 0.9f);
+            g.SetState(GameState.Playing);
+            g.Message("Gezici tamirci geldi, araban tamir edildi! (-" + Util.Money(price) + ")", 3f);
             return null;
         }
 
