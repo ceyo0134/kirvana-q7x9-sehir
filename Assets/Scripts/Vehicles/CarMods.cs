@@ -438,9 +438,15 @@ namespace Kirvana
                     bool hatch = edge - g.minZ < g.length * 0.23f;
                     float tail = float.NegativeInfinity;
                     for (float zz = g.minZ; zz < g.minZ + 0.15f; zz += g.hcell) tail = Mathf.Max(tail, CenterTop(g, zz));
-                    float dip = float.PositiveInfinity;
-                    for (float zz = g.minZ + 0.2f; zz < edge - 0.1f; zz += g.hcell) { float t = CenterTop(g, zz); if (!float.IsNegativeInfinity(t)) dip = Mathf.Min(dip, t); }
-                    bool bed = !float.IsNegativeInfinity(tail) && dip < tail - 0.25f;
+                    // pikap kasasi: genis (|x|<35 cm) ve en az 60 cm boyunca kuyruktan 25 cm asagida kalan cukur
+                    float deepLen = 0f;
+                    for (float zz = g.minZ + 0.2f; zz < edge - 0.1f; zz += g.hcell)
+                    {
+                        float w = float.NegativeInfinity;
+                        for (float x = -0.35f; x <= 0.351f; x += g.hcell) w = Mathf.Max(w, g.Top(x, zz));
+                        if (!float.IsNegativeInfinity(w) && w < tail - 0.25f) deepLen += g.hcell;
+                    }
+                    bool bed = !float.IsNegativeInfinity(tail) && deepLen >= 0.6f;
                     if (hatch || bed) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
                 }
             }
