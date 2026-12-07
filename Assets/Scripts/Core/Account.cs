@@ -75,19 +75,56 @@ namespace Kirvana
             return 0;
         }
 
+        // Kurucunun (ceyo0134) oyuncu kimligi: kurucu yeni surumle her girdiginde surumu kendi herkese acik verisine yazar,
+        // diger oyuncular oradan okur (Unity paneli gerekmez). Kurucu panelinde gorunur; bos ise sadece panel yolu calisir.
+        public const string FounderPlayerId = "";
+
         async Task CheckVersion()
         {
+            string v = "";
             try
             {
                 Dictionary<string, Unity.Services.CloudSave.Models.Item> r = await CloudSaveService.Instance.Data.Custom.LoadAsync("surum", new HashSet<string> { "en_dusuk" });
                 Unity.Services.CloudSave.Models.Item it;
-                if (r != null && r.TryGetValue("en_dusuk", out it) && it != null)
-                {
-                    latestVersion = (it.Value.GetAs<string>() ?? "").Trim();
-                    outdated = !TourBot.Active && latestVersion.Length > 0 && CompareVersion(Application.version, latestVersion) < 0;
-                }
+                if (r != null && r.TryGetValue("en_dusuk", out it) && it != null) v = (it.Value.GetAs<string>() ?? "").Trim();
             }
-            catch (Exception e) { Debug.LogWarning("surum kontrolu: " + e.Message); }   // kayit yoksa / okunamazsa engel yok
+            catch (Exception e) { Debug.LogWarning("surum kontrolu (panel): " + e.Message); }
+            if (!string.IsNullOrEmpty(FounderPlayerId))
+            {
+                try
+                {
+                    Dictionary<string, Unity.Services.CloudSave.Models.Item> r2 = await CloudSaveService.Instance.Data.Player.LoadAsync(new HashSet<string> { "surum" },
+                        new Unity.Services.CloudSave.Models.Data.Player.LoadOptions(new Unity.Services.CloudSave.Models.Data.Player.PublicReadAccessClassOptions(FounderPlayerId)));
+                    Unity.Services.CloudSave.Models.Item it2;
+                    if (r2 != null && r2.TryGetValue("surum", out it2) && it2 != null)
+                    {
+                        string fv = (it2.Value.GetAs<string>() ?? "").Trim();
+                        if (CompareVersion(fv, v) > 0) v = fv;
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("surum kontrolu (kurucu): " + e.Message); }
+            }
+            latestVersion = v;
+            outdated = !TourBot.Active && v.Length > 0 && CompareVersion(Application.version, v) < 0;
+        }
+
+        /// <summary>Kurucu yeni surumle girince surumu herkese acik veriye yazar: eski surumler kapanir.</summary>
+        async Task PublishVersion()
+        {
+            if (!IsFounder || testFounder) return;
+            try
+            {
+                string cur = "";
+                Dictionary<string, Unity.Services.CloudSave.Models.Item> r = await CloudSaveService.Instance.Data.Player.LoadAsync(new HashSet<string> { "surum" },
+                    new Unity.Services.CloudSave.Models.Data.Player.LoadOptions(new Unity.Services.CloudSave.Models.Data.Player.PublicReadAccessClassOptions()));
+                Unity.Services.CloudSave.Models.Item it;
+                if (r != null && r.TryGetValue("surum", out it) && it != null) cur = (it.Value.GetAs<string>() ?? "").Trim();
+                if (CompareVersion(Application.version, cur) <= 0) return;
+                await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { "surum", Application.version } },
+                    new Unity.Services.CloudSave.Models.Data.Player.SaveOptions(new Unity.Services.CloudSave.Models.Data.Player.PublicWriteAccessClassOptions()));
+                if (Game.I != null) Game.I.Message("Yeni sürüm (" + Application.version + ") yayınlandı: eski sürümler artık online'a giremez.", 4f);
+            }
+            catch (Exception e) { Debug.LogWarning("surum yayinlama: " + e.Message); }
         }
 
         static bool IsDownError(Exception e)
@@ -268,6 +305,7 @@ namespace Kirvana
             await CheckVersion();
             if (outdated) { synced = false; status = OutdatedText; PlayerPrefs.SetInt("cevrimdisi", 1); return; }   // eski surum: bulut yok
             await CloudLoad();
+            await PublishVersion();
         }
 
         // ---------------------------------------------------------------- bulut kaydi

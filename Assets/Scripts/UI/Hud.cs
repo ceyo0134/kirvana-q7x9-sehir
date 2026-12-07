@@ -2262,6 +2262,9 @@ namespace Kirvana
             Account ac = Account.I;
             if (ac == null || !ac.IsFounder) return;
             string[] labels = { "+$100.000 PARA", "+$1.000.000 PARA", "TÜM GÖREVLERİ BİTİR", "ARANMAYI SİL", "TÜM ARABALAR BENİM", "CAN + ZIRH + SİLAH" };
+            Shadow(new Rect(x, y, w * 0.66f, 30 * S), "Kurucu ID: " + ac.playerId, St(sLeft, 15, -1, (int)FontStyle.Normal), new Color(1f, 0.85f, 0.3f));
+            if (Btn(new Rect(x + w * 0.68f, y - 4 * S, w * 0.32f, 38 * S), "ID KOPYALA", St(sBtn, 14))) { GUIUtility.systemCopyBuffer = ac.playerId; Msg("Kurucu ID kopyalandı."); }
+            y += 42 * S;
             float bh = Mathf.Min(62 * S, (a.yMax - y - 150 * S) / labels.Length - 8 * S);
             for (int i = 0; i < labels.Length; i++)
             {
