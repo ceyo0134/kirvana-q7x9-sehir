@@ -53,6 +53,7 @@ namespace Kirvana
             g.AddMoney(-Price[i]);
             PlayerPrefs.SetInt("garaj_al_" + i, 1);
             PlayerPrefs.Save();
+            if (Account.I != null) Account.I.SaveNow();
             Sfx.UI(Sfx.cash, 0.9f);
             return null;
         }

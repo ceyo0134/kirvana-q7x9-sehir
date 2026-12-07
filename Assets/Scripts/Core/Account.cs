@@ -20,6 +20,9 @@ namespace Kirvana
         public List<string> owned = new List<string>();
         public List<string> modKeys = new List<string>();
         public List<string> modVals = new List<string>();
+        public List<int> garajAl = new List<int>();          // satin alinan garajlar
+        public List<string> garajIc = new List<string>();    // her garajdaki arabalar ("model,model")
+        public float pistRekor;
     }
 
     /// <summary>
@@ -196,6 +199,12 @@ namespace Kirvana
             d.missions = g != null ? g.missionsDone : 0;
             foreach (CarDef c in CarLib.Heroes) Collect(d, c.model);
             foreach (CarDef c in CarLib.Civil) Collect(d, c.model);
+            for (int i = 0; i < Garages.Names.Length; i++)
+            {
+                d.garajAl.Add(PlayerPrefs.GetInt("garaj_al_" + i, 0));
+                d.garajIc.Add(PlayerPrefs.GetString("garaj_" + i, ""));
+            }
+            d.pistRekor = PlayerPrefs.GetFloat("pist_rekor", 0f);
             return d;
         }
 
@@ -217,6 +226,12 @@ namespace Kirvana
             foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);
+            for (int i = 0; i < Garages.Names.Length; i++)
+            {
+                if (d.garajAl != null && i < d.garajAl.Count) PlayerPrefs.SetInt("garaj_al_" + i, d.garajAl[i]);
+                if (d.garajIc != null && i < d.garajIc.Count) PlayerPrefs.SetString("garaj_" + i, d.garajIc[i] ?? "");
+            }
+            if (d.pistRekor > 0f && (PlayerPrefs.GetFloat("pist_rekor", 0f) <= 0f || d.pistRekor < PlayerPrefs.GetFloat("pist_rekor", 0f))) PlayerPrefs.SetFloat("pist_rekor", d.pistRekor);
             PlayerPrefs.SetInt("kayit_ts", (int)d.ts);
             PlayerPrefs.Save();
             if (g != null)
