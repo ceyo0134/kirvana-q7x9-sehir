@@ -1497,6 +1497,7 @@ namespace Kirvana
                     g.money = Mathf.Max(g.money, 100000);
                     Listing ml = Market.list[0];
                     L("pazar: ilan goruldu " + ml.model + " " + ml.price + " satici=" + ml.sellerName + " mod=" + ml.mods.Length + " park yeri=" + ml.stall + " aciklama=" + ml.desc);
+                    PlayerPrefs.SetInt("own_" + ml.model, 0);   // test: alicida ayni model olmasin (oyunda ayni modelden ikinci araba alinamaz)
                     string br = Market.Buy(ml);
                     L("pazar: satin alma istegi " + (br ?? "gonderildi"));
                 }

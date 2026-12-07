@@ -308,6 +308,8 @@ namespace Kirvana
             for (int i = 0; i < cellMin.Length; i++) cellMin[i] = 1e9f;
             List<float> depth = new List<float>();
             List<int> cell = new List<int>();
+            // ust cikartma tavandan tasarsa egik yan camlara/kapilara akmasin
+            float th = d.side == 2 ? 0.62f : 0.32f;
             for (int k = 0; k + 2 < T.Length; k += 3)
             {
                 Vector3 a = V[T[k]], bb = V[T[k + 1]], c = V[T[k + 2]];
@@ -316,7 +318,7 @@ namespace Kirvana
                 if (nm < 1e-9f) continue;
                 Vector3 m = (a + bb + c) / 3f;
                 // her iki yuz yonunde modellenmis govdeler icin: projektore bakan ya da ters ama ice bakan yuzleri at
-                if (Mathf.Abs(Vector3.Dot(n / nm, F)) < 0.32f) continue;
+                if (Mathf.Abs(Vector3.Dot(n / nm, F)) < th) continue;
                 float ua = Vector3.Dot(a - O, R) / w, ub = Vector3.Dot(bb - O, R) / w, uc = Vector3.Dot(c - O, R) / w;
                 float va = Vector3.Dot(a - O, U) / h, vb = Vector3.Dot(bb - O, U) / h, vc = Vector3.Dot(c - O, U) / h;
                 if ((ua < -0.5f && ub < -0.5f && uc < -0.5f) || (ua > 0.5f && ub > 0.5f && uc > 0.5f)) continue;
