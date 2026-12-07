@@ -883,12 +883,201 @@ namespace Kirvana
             shopMsgT = Time.realtimeSinceStartup + 2.5f;
         }
 
+        // ---------------------------------------------------------------- galeri: secilen araba vitrinde donerek gorunur
+        Vector2 galScroll;
+        void GalleryMenu(Game g, Shops sh)
+        {
+            Event ev = Event.current;
+            Rect panel = new Rect(W - 640 * S, 14 * S, 626 * S, H - 28 * S);
+            if (ev.type == EventType.MouseDrag && ev.mousePosition.x < panel.x)
+            {
+                sh.galUserYaw += ev.delta.x * 0.35f;
+                sh.galUserPitch = Mathf.Clamp(sh.galUserPitch + ev.delta.y * 0.15f, -8f, 45f);
+                ev.Use();
+            }
+            CarDef[] all = new CarDef[CarLib.Heroes.Length + CarLib.Civil.Length];
+            CarLib.Civil.CopyTo(all, 0);
+            CarLib.Heroes.CopyTo(all, CarLib.Civil.Length);
+            System.Array.Sort(all, (a, b) => a.price.CompareTo(b.price));
+            if (sh.galCar == null) sh.GalleryShow(all[0]);
+            CarDef cur = sh.galDef ?? all[0];
+            bool own = Shops.Owned(cur.model);
+            // sol: secili arabanin bilgisi
+            Shadow(new Rect(24 * S, 16 * S, panel.x - 48 * S, 46 * S), cur.name, St(sLeft, 34), Color.white);
+            Shadow(new Rect(24 * S, 60 * S, panel.x - 48 * S, 34 * S), own ? "SENİN ARABAN" : Util.Money(cur.price), St(sLeft, 26), own ? new Color(0.5f, 1f, 0.5f) : (g.money >= cur.price ? new Color(1f, 0.9f, 0.4f) : new Color(1f, 0.5f, 0.4f)));
+            Shadow(new Rect(24 * S, 96 * S, panel.x - 48 * S, 28 * S), "Kaydırarak arabayı döndür", St(sLeft, 17), new Color(1, 1, 1, 0.6f));
+            string[] sn = { "HIZ", "İVME", "FREN", "YOL TUTUŞ" };
+            float[] sv = { Mathf.Clamp01(cur.maxSpeed * 3.6f / 380f), Mathf.Clamp01(cur.accel / 14f), Mathf.Clamp01(cur.brake / 20f), Mathf.Clamp01(cur.grip / 1.9f) };
+            float sy = H - 250 * S;
+            for (int i = 0; i < 4; i++)
+            {
+                Shadow(new Rect(24 * S, sy, 200 * S, 34 * S), sn[i], St(sLeft, 20), Color.white);
+                Box(new Rect(230 * S, sy + 8 * S, 360 * S, 18 * S), new Color(1, 1, 1, 0.15f));
+                Box(new Rect(230 * S, sy + 8 * S, 360 * S * sv[i], 18 * S), Color.white);
+                sy += 40 * S;
+            }
+            Shadow(new Rect(24 * S, sy, 600 * S, 30 * S), Mathf.RoundToInt(cur.maxSpeed * 3.6f) + " km/h", St(sLeft, 18), new Color(1, 1, 1, 0.7f));
+            // sag: liste
+            Box(panel, new Color(0.05f, 0.055f, 0.075f, 0.9f));
+            Shadow(new Rect(panel.x + 20 * S, panel.y + 10 * S, 360 * S, 50 * S), "GALERİ", St(sLeft, 36), Shops.Colors[(int)ShopKind.Galeri]);
+            Shadow(new Rect(panel.xMax - 300 * S, panel.y + 16 * S, 280 * S, 44 * S), Util.Money(g.money), St(sMoney, 28), new Color(0.45f, 0.95f, 0.45f));
+            Rect view = new Rect(panel.x + 12 * S, panel.y + 70 * S, panel.width - 24 * S, panel.height - 70 * S - 100 * S);
+            float rowH = 60 * S;
+            Rect content = new Rect(0, 0, view.width - 26 * S, all.Length * rowH);
+            galScroll = DragScroll(view, galScroll, content);
+            GUIStyle info = St(sLeft, 19, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold);
+            for (int i = 0; i < all.Length; i++)
+            {
+                CarDef d = all[i];
+                Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                bool sel = d == cur;
+                Box(row, sel ? new Color(0.3f, 0.8f, 1f, 0.45f) : (i % 2 == 0 ? new Color(1, 1, 1, 0.06f) : new Color(1, 1, 1, 0.03f)));
+                bool o2 = Shops.Owned(d.model);
+                Shadow(new Rect(row.x + 12 * S, row.y, row.width * 0.6f, row.height), d.name, info, Color.white);
+                Shadow(new Rect(row.x + row.width * 0.6f, row.y, row.width * 0.38f, row.height), o2 ? "SENİN" : Util.Money(d.price), St(sLeft, 18, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), o2 ? new Color(0.5f, 1f, 0.5f) : (g.money >= d.price ? Color.white : new Color(1f, 0.5f, 0.4f)));
+                if (GUI.Button(row, "", GUIStyle.none) && !sel) { sh.GalleryShow(d); Sfx.UI(Sfx.pickup, 0.3f); }
+            }
+            GUI.EndScrollView();
+            float bw = (panel.width - 36 * S) / 2f;
+            Rect buyR = new Rect(panel.x + 12 * S, panel.yMax - 84 * S, bw, 70 * S);
+            if (Btn(buyR, own ? "ÇAĞIR" : "SATIN AL", sBtn)) { string r2 = sh.BuyCar(cur); if (r2 != null) Msg(r2); return; }
+            if (Btn(new Rect(buyR.xMax + 12 * S, buyR.y, bw, 70 * S), "ÇIK", sBtn)) { sh.Close(); return; }
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(24 * S, H * 0.45f, panel.x - 48 * S, 50 * S), shopMsg, St(sLeft, 24), new Color(1f, 0.85f, 0.3f));
+        }
+
+        // ---------------------------------------------------------------- garaj
+        void GarageMenu(Game g, Shops sh, float x, float y, float w, Rect panel)
+        {
+            int gi = sh.GarageIndex(sh.open);
+            Garages ga = Garages.I;
+            GUIStyle info = St(sLeft, 22, -1, (int)FontStyle.Normal, 1);
+            Shadow(new Rect(x, y, w, 40 * S), Garages.Names[gi] + "  •  " + Garages.Slots[gi] + " araçlık", St(sLeft, 26), Color.white);
+            y += 50 * S;
+            if (!Garages.Owned(gi))
+            {
+                Shadow(new Rect(x, y, w, 110 * S), "GTA Online gibi: garajı satın al, arabalarını içeri koy. İçeride arabalarının arasında gez, birine bin ve kapıdan sürerek çık.\nFiyat: " + Util.Money(Garages.Price[gi]), info, new Color(1, 1, 1, 0.85f));
+                y += 130 * S;
+                if (Btn(new Rect(x, y, w, 74 * S), "SATIN AL  " + Util.Money(Garages.Price[gi]), sBtn)) { string r = ga.Buy(gi); Msg(r ?? "Garaj senin! Artık arabalarını buraya koyabilirsin."); }
+            }
+            else
+            {
+                System.Collections.Generic.List<string> st = Garages.Stored(gi);
+                string names = "";
+                foreach (string m in st) { CarDef d = CarLib.Find(m); names += (names.Length > 0 ? ", " : "") + (d != null ? d.name : m); }
+                Shadow(new Rect(x, y, w, 90 * S), "İçeride: " + st.Count + "/" + Garages.Slots[gi] + (names.Length > 0 ? "\n" + names : "\nHenüz araba yok."), info, new Color(1, 1, 1, 0.85f));
+                y += 110 * S;
+                string why;
+                if (g.inCar && g.car != null && ga.CanStore(gi, g.car, out why))
+                {
+                    if (Btn(new Rect(x, y, w, 70 * S), "ARABAYI GARAJA KOY VE GİR", sBtn)) { ga.Enter(gi, true); return; }
+                    y += 80 * S;
+                }
+                else if (g.inCar && g.car != null)
+                {
+                    ga.CanStore(gi, g.car, out why);
+                    Shadow(new Rect(x, y, w, 40 * S), why, St(sLeft, 19), new Color(1f, 0.8f, 0.4f)); y += 46 * S;
+                }
+                if (Btn(new Rect(x, y, w, 70 * S), g.inCar ? "ARABAYI DIŞARIDA BIRAK, GARAJA GİR" : "GARAJA GİR", sBtn)) { ga.Enter(gi, false); return; }
+            }
+            if (Btn(new Rect(panel.xMax - 220 * S, panel.yMax - 90 * S, 196 * S, 70 * S), "ÇIK", sBtn)) sh.Close();
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(x, panel.yMax - 160 * S, w, 44 * S), shopMsg, St(sLeft, 20), new Color(1f, 0.85f, 0.3f));
+        }
+
+        // ---------------------------------------------------------------- online oto pazari
+        int mktTab, mktPrice = 50000;
+        Vector2 mktScroll;
+        void MarketMenu(Game g, Shops sh, float x, float y, float w, Rect panel)
+        {
+            Online o = Online.I;
+            GUIStyle info = St(sLeft, 20, -1, (int)FontStyle.Normal, 1);
+            if (o == null || !Online.InRoom || !o.Connected)
+            {
+                Shadow(new Rect(x, y, w, 120 * S), "Oto Pazarı online odalarda çalışır.\nBir odaya gir ya da oda kur; odadaki oyuncular arabalarını (modifiye ve çıkartmalarıyla) burada birbirine satar.", info, Color.white);
+                if (Btn(new Rect(panel.xMax - 220 * S, panel.yMax - 90 * S, 196 * S, 70 * S), "ÇIK", sBtn)) sh.Close();
+                return;
+            }
+            float tw = (w - 12 * S) / 2f;
+            if (Btn(new Rect(x, y, tw, 56 * S), mktTab == 0 ? "[ SATILIKLAR ]" : "SATILIKLAR", St(sBtn, 19))) { mktTab = 0; mktScroll = Vector2.zero; }
+            if (Btn(new Rect(x + tw + 12 * S, y, tw, 56 * S), mktTab == 1 ? "[ ARABAMI SAT ]" : "ARABAMI SAT", St(sBtn, 19))) { mktTab = 1; mktScroll = Vector2.zero; }
+            y += 66 * S;
+            Rect view = new Rect(x, y, w, panel.yMax - y - 170 * S);
+            float rowH = 66 * S;
+            if (mktTab == 0)
+            {
+                System.Collections.Generic.List<Listing> ls = Market.list;
+                Rect content = new Rect(0, 0, w - 26 * S, Mathf.Max(1, ls.Count) * rowH);
+                mktScroll = DragScroll(view, mktScroll, content);
+                if (ls.Count == 0) Shadow(new Rect(0, 0, content.width, 60 * S), "Şu an ilan yok. Odadakiler ARABAMI SAT ile ilan koyabilir.", info, new Color(1, 1, 1, 0.75f));
+                for (int i = 0; i < ls.Count; i++)
+                {
+                    Listing l = ls[i];
+                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.06f) : new Color(1, 1, 1, 0.03f));
+                    CarDef d = l.Def;
+                    int nDec = Decals.Parse(ExtractDecals(l.mods)).Count;
+                    Shadow(new Rect(row.x + 12 * S, row.y + 2 * S, row.width * 0.6f, 34 * S), (d != null ? d.name : l.model) + (string.IsNullOrEmpty(l.mods) ? "" : "  (modifiyeli" + (nDec > 0 ? ", " + nDec + " çıkartma" : "") + ")"), St(sLeft, 19, -1, (int)FontStyle.Bold), Color.white);
+                    Shadow(new Rect(row.x + 12 * S, row.y + 32 * S, row.width * 0.6f, 28 * S), "Satıcı: " + l.sellerName + "   •   " + Util.Money(l.price), St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1f, 0.9f, 0.5f));
+                    bool mine = l.seller == o.MyId;
+                    if (Btn(new Rect(row.xMax - 190 * S, row.y + 6 * S, 180 * S, row.height - 12 * S), mine ? "KALDIR" : "SATIN AL", St(sBtn, 18)))
+                    {
+                        if (mine) Market.Unlist(l); else { string r = Market.Buy(l); if (r != null) Msg(r); }
+                        GUI.EndScrollView();
+                        return;
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            else
+            {
+                Shadow(new Rect(x, y - 2 * S, w, 30 * S), "Fiyat: " + Util.Money(mktPrice), St(sLeft, 22), new Color(1f, 0.9f, 0.4f));
+                int[] steps = { -10000, -1000, 1000, 10000, 100000 };
+                string[] sl = { "-10B", "-1B", "+1B", "+10B", "+100B" };
+                float sbw = (w * 0.62f - 4 * 6 * S) / 5f;
+                for (int i = 0; i < 5; i++)
+                    if (Btn(new Rect(x + w * 0.38f + i * (sbw + 6 * S), y - 6 * S, sbw, 44 * S), sl[i], St(sBtn, 15))) mktPrice = Mathf.Clamp(mktPrice + steps[i], 1000, 50000000);
+                view = new Rect(x, y + 46 * S, w, view.height - 46 * S);
+                System.Collections.Generic.List<CarDef> own = Shops.OwnedCars();
+                Rect content = new Rect(0, 0, w - 26 * S, Mathf.Max(1, own.Count) * rowH);
+                mktScroll = DragScroll(view, mktScroll, content);
+                for (int i = 0; i < own.Count; i++)
+                {
+                    CarDef d = own[i];
+                    Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                    Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.06f) : new Color(1, 1, 1, 0.03f));
+                    bool listed = false;
+                    foreach (Listing l in Market.list) if (l.seller == o.MyId && l.model == d.model) listed = true;
+                    Shadow(new Rect(row.x + 12 * S, row.y, row.width * 0.6f, row.height), d.name + (listed ? "  (ilanda)" : ""), St(sLeft, 19, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), listed ? new Color(0.6f, 1f, 0.6f) : Color.white);
+                    if (!listed && Btn(new Rect(row.xMax - 190 * S, row.y + 6 * S, 180 * S, row.height - 12 * S), "İLANA KOY", St(sBtn, 18)))
+                    {
+                        string r = Market.Sell(d, mktPrice);
+                        Msg(r ?? d.name + " " + Util.Money(mktPrice) + "'a ilana kondu. Odadakiler görüyor.");
+                        GUI.EndScrollView();
+                        return;
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            if (!string.IsNullOrEmpty(Market.status)) Shadow(new Rect(x, panel.yMax - 160 * S, w - 230 * S, 60 * S), Market.status, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.85f, 0.3f));
+            if (Btn(new Rect(panel.xMax - 220 * S, panel.yMax - 90 * S, 196 * S, 70 * S), "ÇIK", sBtn)) sh.Close();
+            if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
+                Shadow(new Rect(x, panel.yMax - 100 * S, w - 240 * S, 44 * S), shopMsg, St(sLeft, 18), new Color(1f, 0.85f, 0.3f));
+        }
+
+        static string ExtractDecals(string mods)
+        {
+            if (string.IsNullOrEmpty(mods)) return "";
+            try { ModData m = JsonUtility.FromJson<ModData>(mods); return m != null ? m.decals : ""; } catch { return ""; }
+        }
+
         void ShopMenu(Game g)
         {
             Shops sh = Shops.I;
             if (sh == null || sh.open < 0) { g.SetState(GameState.Playing); return; }
             ShopKind k = sh.OpenKind;
             if (k == ShopKind.Modifiye) { ModShopMenu(g); return; }
+            if (k == ShopKind.Galeri) { GalleryMenu(g, sh); return; }
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.75f));
             Rect panel = new Rect(W * 0.5f - 500 * S, 30 * S, 1000 * S, H - 60 * S);
             Box(panel, new Color(0.08f, 0.09f, 0.12f, 0.95f));
@@ -925,6 +1114,8 @@ namespace Kirvana
                 }
                 GUI.EndScrollView();
             }
+            else if (k == ShopKind.Garaj) { GarageMenu(g, sh, x, y, w, panel); return; }
+            else if (k == ShopKind.Pazar) { MarketMenu(g, sh, x, y, w, panel); return; }
             else if (k == ShopKind.Cekici)
             {
                 Shadow(new Rect(x, y, w, 40 * S), "Satın aldığın arabalar. Seç, çekici yanına getirsin (ücretsiz).", info, new Color(1, 1, 1, 0.85f));
@@ -964,6 +1155,162 @@ namespace Kirvana
 
         // ---------------------------------------------------------------- modifiye dukkani
         Vector2 modCatScroll, modOptScroll;
+
+        // ---------------------------------------------------------------- cikartma editoru
+        int sliderId = -1;
+        float decalApplyT;
+        System.Collections.Generic.List<Decal> decalWork;
+        string decalWorkSrc;
+
+        /// <summary>Kaydirilabilir listede calisan surgu (yatay surukleme listeyi kaydirmaz).</summary>
+        float Slider(Rect r, int id, float val, float min, float max, Texture2D bg = null)
+        {
+            Event e = Event.current;
+            Rect hit = new Rect(r.x, r.y - 10 * S, r.width, r.height + 20 * S);
+            if (bg != null) GUI.DrawTexture(r, bg); else Box(r, new Color(1, 1, 1, 0.15f));
+            float t = Mathf.InverseLerp(min, max, val);
+            Box(new Rect(r.x, r.y, r.width * t, r.height), bg != null ? new Color(0, 0, 0, 0f) : new Color(0.85f, 0.3f, 1f, 0.8f));
+            float kx = r.x + r.width * t;
+            Box(new Rect(kx - 9 * S, r.y - 8 * S, 18 * S, r.height + 16 * S), Color.white);
+            if (e.type == EventType.MouseDown && hit.Contains(e.mousePosition)) { sliderId = id; dragOn = false; e.Use(); }
+            if (sliderId == id && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
+            {
+                val = Mathf.Lerp(min, max, Mathf.Clamp01((e.mousePosition.x - r.x) / r.width));
+                if (e.type == EventType.MouseDrag) e.Use();
+            }
+            if (sliderId == id && e.type == EventType.MouseUp) { sliderId = -1; decalApplyT = -1f; }
+            return val;
+        }
+
+        void DecalCommit(bool force)
+        {
+            if (decalWork == null || ModShop.pending == null) return;
+            string js = Decals.Join(decalWork);
+            if (js == ModShop.pending.decals) return;
+            if (!force && Time.unscaledTime - decalApplyT < 0.25f) return;
+            decalApplyT = Time.unscaledTime;
+            ModShop.pending.decals = js;
+            decalWorkSrc = js;
+            ModRig rig = ModShop.car != null ? ModShop.car.GetComponent<ModRig>() : null;
+            if (rig != null) rig.DecalsApply(ModShop.pending); else ModShop.Preview();
+        }
+
+        static Texture2D hueTex;
+        void DecalPanel(ref float y, float ow, ModData p, ModData sv)
+        {
+            if (decalWork == null || decalWorkSrc != p.decals) { decalWork = Decals.Parse(p.decals); decalWorkSrc = p.decals; }
+            System.Collections.Generic.List<Decal> dl = decalWork;
+            float rh = 52 * S, gp = 6 * S;
+            GUIStyle sub = St(sLeft, 19, -1, (int)FontStyle.Bold);
+            GUIStyle small = St(sLeft, 16, -1, (int)FontStyle.Normal, 1);
+            Shadow(new Rect(0, y, ow, 44 * S), "Tanesi " + Util.Money(Decals.Price) + " • sınırsız renk • istediğin boyut • en fazla " + Decals.Max, small, new Color(1f, 0.9f, 0.5f)); y += 48 * S;
+            float bw = (ow - 12 * S) / 3f;
+            if (Btn(new Rect(0, y, bw, 54 * S), "+ YENİ", St(sBtn, 18)) && dl.Count < Decals.Max)
+            {
+                Decal nd = new Decal { shape = 0, color = Color.white, side = 0, size = 0.5f };
+                if (ModShop.decalSel >= 0 && ModShop.decalSel < dl.Count) { nd = dl[ModShop.decalSel].Clone(); nd.u = Mathf.Clamp(nd.u - 0.25f, -1f, 1f); }
+                dl.Add(nd); ModShop.decalSel = dl.Count - 1; DecalCommit(true); Sfx.UI(Sfx.pickup, 0.25f);
+            }
+            bool has = ModShop.decalSel >= 0 && ModShop.decalSel < dl.Count;
+            if (has && Btn(new Rect(bw + 6 * S, y, bw, 54 * S), "AYNA YANA", St(sBtn, 16)) && dl.Count < Decals.Max)
+            {
+                Decal md = dl[ModShop.decalSel].Clone();
+                if (md.side == 0) md.side = 1; else if (md.side == 1) md.side = 0; else md.u = -md.u;
+                dl.Add(md); ModShop.decalSel = dl.Count - 1; DecalCommit(true);
+            }
+            if (has && Btn(new Rect(2 * (bw + 6 * S), y, bw, 54 * S), "SİL", St(sBtn, 18)))
+            {
+                dl.RemoveAt(ModShop.decalSel); ModShop.decalSel = Mathf.Min(ModShop.decalSel, dl.Count - 1); DecalCommit(true);
+                has = ModShop.decalSel >= 0 && ModShop.decalSel < dl.Count;
+            }
+            y += 62 * S;
+            if (dl.Count == 0) { Shadow(new Rect(0, y, ow, 60 * S), "Henüz çıkartma yok. + YENİ ile ekle.", St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f)); y += 64 * S; return; }
+            for (int i = 0; i < dl.Count; i++)
+            {
+                Rect r = new Rect(0, y, ow, 44 * S);
+                bool sel = i == ModShop.decalSel;
+                Box(r, sel ? new Color(0.85f, 0.3f, 1f, 0.5f) : new Color(1, 1, 1, 0.06f));
+                GUI.color = dl[i].color; GUI.DrawTexture(new Rect(r.x + 6 * S, r.y + 4 * S, 36 * S, 36 * S), Decals.Shape(dl[i].shape)); GUI.color = Color.white;
+                Shadow(new Rect(r.x + 50 * S, r.y, ow - 60 * S, r.height), (i + 1) + ". " + Decals.ShapeNames[dl[i].shape] + "  •  " + Decals.SideNames[dl[i].side], St(sLeft, 17, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
+                if (GUI.Button(r, "", GUIStyle.none)) { ModShop.decalSel = i; Sfx.UI(Sfx.pickup, 0.2f); }
+                y += 48 * S;
+            }
+            y += 8 * S;
+            if (!has) { Shadow(new Rect(0, y, ow, 40 * S), "Düzenlemek için bir çıkartma seç.", small, new Color(1, 1, 1, 0.7f)); y += 44 * S; return; }
+            Decal d = dl[ModShop.decalSel];
+            // sekil
+            Shadow(new Rect(0, y, ow, 30 * S), "ŞEKİL", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+            int cols = 6; float cs = (ow - (cols - 1) * 6 * S) / cols;
+            for (int i = 0; i < Decals.ShapeNames.Length; i++)
+            {
+                Rect c = new Rect((i % cols) * (cs + 6 * S), y + (i / cols) * (cs + 6 * S), cs, cs);
+                Box(c, i == d.shape ? new Color(0.85f, 0.3f, 1f, 0.6f) : new Color(1, 1, 1, 0.08f));
+                GUI.color = d.color; GUI.DrawTexture(new Rect(c.x + 6 * S, c.y + 6 * S, cs - 12 * S, cs - 12 * S), Decals.Shape(i)); GUI.color = Color.white;
+                if (GUI.Button(c, "", GUIStyle.none)) { d.shape = i; DecalCommit(true); }
+            }
+            y += ((Decals.ShapeNames.Length + cols - 1) / cols) * (cs + 6 * S) + 6 * S;
+            // yer
+            Shadow(new Rect(0, y, ow, 30 * S), "YERİ", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;
+            float sw = (ow - 4 * 6 * S) / 5f;
+            for (int i = 0; i < 5; i++)
+            {
+                Rect c = new Rect(i * (sw + 6 * S), y, sw, 48 * S);
+                Box(c, i == d.side ? new Color(0.85f, 0.3f, 1f, 0.6f) : new Color(1, 1, 1, 0.08f));
+                Shadow(c, Decals.SideNames[i], St(sCenter, 14), Color.white);
+                if (GUI.Button(c, "", GUIStyle.none)) { d.side = i; DecalCommit(true); }
+            }
+            y += 56 * S;
+            // surguler
+            string[] ln = { "İleri / geri", "Yukarı / aşağı", "Boyut", "Genişlik", "Açı" };
+            for (int k = 0; k < 5; k++)
+            {
+                float val = k == 0 ? d.u : k == 1 ? d.v : k == 2 ? d.size : k == 3 ? d.aspect : d.rot;
+                string vs = k == 2 ? Mathf.RoundToInt(val * 100f) + " cm" : k == 3 ? "x" + val.ToString("0.0") : k == 4 ? Mathf.RoundToInt(val) + "°" : Mathf.RoundToInt(val * 100f).ToString();
+                Shadow(new Rect(0, y, ow, 28 * S), ln[k] + ":  " + vs, St(sLeft, 17), Color.white); y += 32 * S;
+                float mn = k <= 1 ? -1f : k == 2 ? 0.08f : k == 3 ? 0.2f : 0f, mx = k <= 1 ? 1f : k == 2 ? 3f : k == 3 ? 6f : 360f;
+                float nv = Slider(new Rect(14 * S, y, ow - 28 * S, 26 * S), 100 + k, val, mn, mx);
+                if (nv != val)
+                {
+                    if (k == 0) d.u = nv; else if (k == 1) d.v = nv; else if (k == 2) d.size = nv; else if (k == 3) d.aspect = nv; else d.rot = nv;
+                    DecalCommit(false);
+                }
+                y += 46 * S;
+            }
+            if (Btn(new Rect(0, y, ow * 0.48f, 50 * S), d.mirror ? "AYNALI: AÇIK" : "AYNALI: KAPALI", St(sBtn, 16))) { d.mirror = !d.mirror; DecalCommit(true); }
+            if (Btn(new Rect(ow * 0.52f, y, ow * 0.48f, 50 * S), "ORTALA", St(sBtn, 16))) { d.u = 0f; d.v = 0f; d.rot = 0f; DecalCommit(true); }
+            y += 60 * S;
+            // renk (HSV: sinirsiz renk)
+            Shadow(new Rect(0, y, ow, 30 * S), "RENK", sub, new Color(1, 1, 1, 0.8f));
+            Box(new Rect(ow - 90 * S, y - 2 * S, 90 * S, 34 * S), d.color);
+            y += 40 * S;
+            float h, sat, vv;
+            Color.RGBToHSV(d.color, out h, out sat, out vv);
+            if (hueTex == null)
+            {
+                hueTex = new Texture2D(64, 1, TextureFormat.RGB24, false);
+                for (int i = 0; i < 64; i++) hueTex.SetPixel(i, 0, Color.HSVToRGB(i / 63f, 1f, 1f));
+                hueTex.wrapMode = TextureWrapMode.Clamp; hueTex.Apply();
+            }
+            string[] cn = { "Ton", "Doygunluk", "Parlaklık" };
+            float[] cv = { h, sat, vv };
+            for (int k = 0; k < 3; k++)
+            {
+                Shadow(new Rect(0, y, ow, 26 * S), cn[k], St(sLeft, 16), new Color(1, 1, 1, 0.85f)); y += 28 * S;
+                float nv = Slider(new Rect(14 * S, y, ow - 28 * S, 26 * S), 200 + k, cv[k], 0f, 1f, k == 0 ? hueTex : null);
+                if (nv != cv[k]) { cv[k] = nv; d.color = Color.HSVToRGB(cv[0], cv[1], cv[2]); DecalCommit(false); }
+                y += 44 * S;
+            }
+            // hazir renkler
+            int pc = 8; float pw = (ow - (pc - 1) * 6 * S) / pc;
+            for (int i = 0; i < CarMods.Colors.Length; i++)
+            {
+                Rect c = new Rect((i % pc) * (pw + 6 * S), y + (i / pc) * (pw * 0.7f + 6 * S), pw, pw * 0.7f);
+                Box(c, CarMods.Colors[i]);
+                if (GUI.Button(c, "", GUIStyle.none)) { d.color = CarMods.Colors[i]; DecalCommit(true); }
+            }
+            y += ((CarMods.Colors.Length + pc - 1) / pc) * (pw * 0.7f + 6 * S) + 10 * S;
+            if (Event.current.type == EventType.Repaint && sliderId < 0) DecalCommit(true);
+        }
 
         void ModSet(System.Action<ModData> f)
         {
@@ -1225,6 +1572,7 @@ namespace Kirvana
                 y += 70 * S;
                 Shadow(new Rect(0, y, ow, 30 * S), "Fiyat: " + Util.Money(600), St(sLeft, 19), new Color(1f, 0.9f, 0.5f)); y += 36 * S;
             }
+            else if (c == "ÇIKARTMA") DecalPanel(ref y, ow, p, sv);
             else if (c == "PERFORMANS")
             {
                 int[] cur = { p.engine, p.brakes, p.turbo, p.susp, p.nitro }, own = { sv.engine, sv.brakes, sv.turbo, sv.susp, sv.nitro };

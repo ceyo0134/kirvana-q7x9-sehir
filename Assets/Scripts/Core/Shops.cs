@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Kirvana
 {
-    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci, Cekici, Modifiye }
+    public enum ShopKind { Galeri, Tamirci, Silahci, Hurdaci, Cekici, Modifiye, Garaj, Pazar }
 
     /// <summary>Para harcanan yerler: galeri, tamirci (polisi sifirlar), silahci, hurdaci (araba sat).</summary>
     public class Shops : MonoBehaviour
@@ -16,8 +16,11 @@ namespace Kirvana
         public int open = -1;
         int lastClosed = -1;
         float sellCd;
-        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI", "ÇEKİCİ", "MODİFİYE" };
-        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f), new Color(1f, 0.85f, 0.15f), new Color(0.85f, 0.3f, 1f) };
+        public static readonly string[] Names = { "GALERİ", "TAMİRCİ", "SİLAHÇI", "HURDACI", "ÇEKİCİ", "MODİFİYE", "GARAJ", "OTO PAZARI" };
+        public static readonly Color[] Colors = { new Color(0.3f, 0.85f, 1f), new Color(1f, 0.55f, 0.1f), new Color(0.85f, 0.2f, 0.2f), new Color(0.6f, 0.6f, 0.6f), new Color(1f, 0.85f, 0.15f), new Color(0.85f, 0.3f, 1f), new Color(0.35f, 0.9f, 0.55f), new Color(1f, 0.45f, 0.7f) };
+        public static bool AnyMode(ShopKind k) { return k == ShopKind.Garaj || k == ShopKind.Pazar; }   // yaya ya da arabayla girilir
+        public int GarageIndex(int marker) { int n = 0; for (int k = 0; k < marker && k < kinds.Count; k++) if (kinds[k] == ShopKind.Garaj) n++; return n; }
+        public void SuppressReopen(Vector3 p) { int b = -1; float bd = 30f; for (int k = 0; k < pos.Count; k++) { float d = Util.FlatDist(pos[k], p); if (d < bd) { bd = d; b = k; } } lastClosed = b; }
 
         void Awake() { I = this; }
 
@@ -44,6 +47,11 @@ namespace Kirvana
             // sehir disi: Liman Kasabasi tamircisi ve pist garaji
             Add(ShopKind.Tamirci, new Vector3(City.TownR(2) + 3f, 0f, City.TownZ(2) - 16f), Vector3.zero, 0f);
             Add(ShopKind.Tamirci, new Vector3(-60f, 0f, -783f), Vector3.zero, 0f);
+            // garajlar (satin alinir) ve online oto pazari
+            Add(ShopKind.Garaj, new Vector3(City.R(1) + 5.25f, 0f, City.BC(1) + 10f), Vector3.zero, 0f);
+            Add(ShopKind.Garaj, new Vector3(City.TownR(1) - 3f, 0f, City.TownZ(2) - 16f), Vector3.zero, 0f);
+            Add(ShopKind.Garaj, new Vector3(-39f + 3.5f, 0f, 520f), Vector3.zero, 0f);
+            Add(ShopKind.Pazar, new Vector3(City.R(3) - 5.25f, 0f, City.BC(4) + 8f), Vector3.zero, 0f);
         }
 
         readonly List<GameObject[]> markers = new List<GameObject[]>();
@@ -52,7 +60,7 @@ namespace Kirvana
         {
             pos.Add(p); kinds.Add(k); spawnPos.Add(sp); spawnYaw.Add(yaw);
             Color col = Colors[(int)k];
-            float r = NeedsCar(k) ? 4.5f : 1.6f;
+            float r = NeedsCar(k) || AnyMode(k) ? 4.5f : 1.6f;
             GameObject g = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 0.06f, new Vector3(r * 2f, 0.05f, r * 2f), Mats.Fade(new Color(col.r, col.g, col.b, 0.45f)));
             g.name = "dukkan_" + Names[(int)k];
             GameObject pole = Prims.Part(PrimitiveType.Cylinder, transform, p + Vector3.up * 1.4f, new Vector3(0.08f, 1.4f, 0.08f), Mats.Color(new Color(0.2f, 0.2f, 0.22f)));
@@ -77,9 +85,10 @@ namespace Kirvana
             {
                 float d = Util.FlatDist(pos[i], pp);
                 if (lastClosed == i) { if (d > 7f) lastClosed = -1; continue; }
-                bool need = NeedsCar(kinds[i]);
-                float r = need ? 4.5f : 1.8f;
-                if (d < r && (!need || (g.inCar && g.car != null && g.car.Speed < 5f)) && (need || !g.inCar))
+                bool need = NeedsCar(kinds[i]), any = AnyMode(kinds[i]);
+                float r = need || any ? 4.5f : 1.8f;
+                bool ok = any ? (!g.inCar || (g.car != null && g.car.Speed < 5f)) : ((!need || (g.inCar && g.car != null && g.car.Speed < 5f)) && (need || !g.inCar));
+                if (d < r && ok)
                 {
                     open = i;
                     if (g.inCar && g.car != null) { g.car.throttle = 0; g.car.brake = 1; }
@@ -94,10 +103,74 @@ namespace Kirvana
         void LateUpdate()
         {
             if (ModShop.active) ModShop.CamTick(Time.unscaledDeltaTime);
+            if (galCar != null && open >= 0) GalleryCam(Time.unscaledDeltaTime);
+        }
+
+        // ---------------------------------------------------------------- galeri vitrini: secilen araba donen platformda
+        public static readonly Vector3 Showroom = new Vector3(-905f, 0f, -405f);
+        GameObject stage;
+        public Vehicle galCar;
+        public CarDef galDef;
+        public float galYaw, galUserYaw, galUserPitch;
+
+        void BuildStage()
+        {
+            if (stage != null) return;
+            stage = new GameObject("galeri_vitrin");
+            Vector3 c = Showroom;
+            Prims.Part(PrimitiveType.Cylinder, stage.transform, c + new Vector3(0f, 0.08f, 0f), new Vector3(11f, 0.08f, 11f), Mats.Color(new Color(0.16f, 0.17f, 0.2f), 0.5f, 0.85f), true);
+            Prims.Part(PrimitiveType.Cylinder, stage.transform, c + new Vector3(0f, 0.03f, 0f), new Vector3(13f, 0.03f, 13f), Mats.Emit(new Color(0.85f, 0.3f, 1f), 1.2f));
+            Material wall = Mats.Color(new Color(0.9f, 0.9f, 0.92f), 0f, 0.2f);
+            Prims.Part(PrimitiveType.Cube, stage.transform, c + new Vector3(0f, 4f, 12f), new Vector3(30f, 8f, 0.4f), wall);
+            Prims.Part(PrimitiveType.Cube, stage.transform, c + new Vector3(-12f, 4f, 0f), new Vector3(0.4f, 8f, 30f), wall);
+            Prims.Part(PrimitiveType.Cube, stage.transform, c + new Vector3(12f, 4f, 0f), new Vector3(0.4f, 8f, 30f), wall);
+            Prims.Part(PrimitiveType.Cube, stage.transform, c + new Vector3(0f, 0.01f, 0f), new Vector3(30f, 0.02f, 30f), Mats.Color(new Color(0.75f, 0.76f, 0.8f), 0f, 0.6f));
+        }
+
+        public void GalleryShow(CarDef d)
+        {
+            Game g = Game.I;
+            if (d == null || g == null) return;
+            BuildStage();
+            if (galCar != null) Destroy(galCar.gameObject);
+            galDef = d;
+            galCar = CarLib.Spawn(d, Showroom + Vector3.up * 0.25f, galYaw);
+            galCar.remote = true;
+            galCar.rb.isKinematic = true;
+            galCar.lodPinned = true;
+            LODGroup lg = galCar.GetComponent<LODGroup>();
+            if (lg != null) lg.ForceLOD(0);
+            if (Owned(d.model)) CarMods.ApplySaved(galCar);
+            if (g.rig != null) g.rig.manual = true;
+        }
+
+        void GalleryCam(float dt)
+        {
+            Game g = Game.I;
+            if (g == null || g.cam == null || galCar == null) return;
+            galYaw += dt * 14f;
+            galCar.transform.rotation = Quaternion.Euler(0f, galYaw, 0f);
+            float dist = galCar.length * 0.95f + 2.6f;
+            Quaternion q = Quaternion.Euler(10f + galUserPitch, 215f + galUserYaw, 0f);
+            Vector3 tgt = Showroom + Vector3.up * 0.75f;
+            Vector3 p = tgt + q * Vector3.back * dist;
+            g.cam.transform.position = p;
+            float vf = g.cam.fieldOfView * Mathf.Deg2Rad * 0.5f, hf = Mathf.Atan(Mathf.Tan(vf) * g.cam.aspect);
+            float off = Mathf.Atan((0.5f - 0.3f) * 2f * Mathf.Tan(hf)) * Mathf.Rad2Deg;
+            g.cam.transform.rotation = Quaternion.LookRotation(tgt - p) * Quaternion.Euler(0f, off, 0f);
+        }
+
+        void GalleryEnd()
+        {
+            if (galCar != null) Destroy(galCar.gameObject);
+            galCar = null; galDef = null;
+            Game g = Game.I;
+            if (g != null && g.rig != null && !ModShop.active) { g.rig.manual = false; g.rig.SnapBehind(); }
         }
 
         public void Close()
         {
+            GalleryEnd();
             if (ModShop.active) { ModShop.End(); ShowMarker(open, true); }
             lastClosed = open;
             open = -1;

@@ -119,6 +119,7 @@ namespace Kirvana
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
+            gameObject.AddComponent<Garages>();
             Skids.Ensure();
             loadProgress = 0.86f;
             yield return null;

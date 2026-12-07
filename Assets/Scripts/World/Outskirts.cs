@@ -603,6 +603,7 @@ namespace Kirvana
                 if (q.x > townCenter.x - 130f && Mathf.Abs(q.z - townCenter.z) < 160f) continue;
                 if (q.x > TownR(3) + 20f) continue;
                 if (q.z < -740f && q.z > -1330f && Mathf.Abs(q.x) < 500f) continue;
+                if (Util.FlatDist(q, Shops.Showroom) < 45f) continue;   // galeri vitrini
                 if (NearAnyRoad(q, 16f)) continue;
                 if (k % 9 == 0)
                 {

@@ -26,6 +26,7 @@ namespace Kirvana
         public int number = 0;       // 0 yok, 1-99 yaris numarasi
         public int engine, brakes, turbo, susp, nitro;
         public int camber = 0;       // 0..4 (0, 3, 6, 9, 12 derece)
+        public string decals = "";   // cikartmalar (Decals.Join bicimi)
         public int kit = 0;          // 0 yok, 1 sokak (govde rengi), 2 karbon, 3 yaris (karbon + difuzor) — sadece spor arabalar
 
         public ModData Clone() { return (ModData)MemberwiseClone(); }
@@ -108,7 +109,7 @@ namespace Kirvana
             Apply(v, m);
         }
 
-        public static bool IsStock(ModData m) { return Total(new ModData(), m, false) == 0 && m.paint < 0 && string.IsNullOrEmpty(m.plate) && m.number == 0; }
+        public static bool IsStock(ModData m) { return Total(new ModData(), m, false) == 0 && m.paint < 0 && string.IsNullOrEmpty(m.plate) && m.number == 0 && string.IsNullOrEmpty(m.decals); }
 
         public static void Apply(Vehicle v, ModData m)
         {
@@ -159,6 +160,8 @@ namespace Kirvana
             if ((to.plate ?? "") != (from.plate ?? "") && !string.IsNullOrEmpty(to.plate)) l.Add(new Line { name = "Plaka: " + to.plate, price = 500 });
             if (to.exhaust != from.exhaust && to.exhaust > 0) l.Add(new Line { name = ExhaustNames[to.exhaust], price = ExhaustPrice[to.exhaust] });
             if (to.number != from.number && to.number > 0) l.Add(new Line { name = "Yarış numarası: " + to.number, price = 600 });
+            int nd = Decals.NewCount(from.decals, to.decals);
+            if (nd > 0) l.Add(new Line { name = "Çıkartma x" + nd, price = nd * Decals.Price });
             int[] f = { from.engine, from.brakes, from.turbo, from.susp, from.nitro }, t = { to.engine, to.brakes, to.turbo, to.susp, to.nitro };
             for (int i = 0; i < 5; i++)
                 if (t[i] > f[i])
@@ -1249,7 +1252,17 @@ namespace Kirvana
             backfire = m.exhaust == 2;
             v.def = CarMods.Perf(baseDef, m);
             v.nitroEff = 1f + 0.3f * m.nitro;
+            DecalsApply(m);
             cur = m.Clone();
+        }
+
+        string decalKey;
+        public void DecalsApply(ModData m)
+        {
+            string k = v.VisualModel + "|" + (m.decals ?? "");
+            if (k == decalKey) return;
+            decalKey = k;
+            try { Decals.Build(v, m.decals); } catch (System.Exception e) { Debug.LogWarning("cikartma: " + e.Message); }
         }
 
         void Rims(ModData m)

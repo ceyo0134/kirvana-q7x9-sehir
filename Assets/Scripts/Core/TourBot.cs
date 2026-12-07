@@ -150,6 +150,14 @@ namespace Kirvana
                     L("yolcu: indi, biniyor=" + g.Riding);
                 }
                 else L("yolcu: ev sahibinin arabasi yok");
+                // oto pazari: arabami ilana koy, ev sahibi alsin
+                PlayerPrefs.SetInt("own_taurino_furia", 1);
+                int m0 = g.money;
+                string sr = Market.Sell(CarLib.Find("taurino_furia"), 12345);
+                L("pazar: ilana koyma " + (sr ?? "tamam"));
+                t = 0f;
+                while (t < 20f && Shops.Owned("taurino_furia")) { t += Time.unscaledDeltaTime; yield return null; }
+                L("pazar sonuc (satici): hala sahip=" + Shops.Owned("taurino_furia") + " para " + m0 + " -> " + g.money);
                 // cikip ayni sifreyle tekrar gir
                 o.Leave();
                 yield return W(2f);
@@ -468,6 +476,98 @@ namespace Kirvana
             Stats(name);
         }
 
+        // ---------------------------------------------------------------- cikartma, galeri vitrini, garaj
+        IEnumerator YeniTest(Vehicle v)
+        {
+            Game g = Game.I;
+            g.SetState(GameState.Playing);
+            g.money = 500000;
+            // cikartmalar
+            List<Decal> dl = new List<Decal> {
+                new Decal { shape = 1, color = new Color(1f, 0.4f, 0.05f), side = 0, u = 0.35f, v = -0.1f, size = 0.7f, aspect = 2.2f },
+                new Decal { shape = 1, color = new Color(1f, 0.4f, 0.05f), side = 1, u = 0.35f, v = -0.1f, size = 0.7f, aspect = 2.2f },
+                new Decal { shape = 3, color = Color.white, side = 2, u = 0f, v = 0f, size = 0.9f, aspect = 6f, rot = 90f },
+                new Decal { shape = 0, color = new Color(0.2f, 0.6f, 1f), side = 0, u = -0.45f, v = 0.1f, size = 0.45f },
+                new Decal { shape = 13, color = Color.black, side = 4, u = 0.3f, v = 0.1f, size = 0.3f } };
+            ModData md = CarMods.Load(v.def.model);
+            md.paint = 3;
+            md.decals = Decals.Join(dl);
+            CarMods.Save(v.def.model, md);
+            CarMods.ApplySaved(v);
+            yield return W(0.5f);
+            Transform cr = null;
+            foreach (Transform t in v.GetComponentsInChildren<Transform>(true)) if (t.name == "cikartmalar") cr = t;
+            int nm = 0, nv = 0;
+            if (cr != null) foreach (MeshFilter mf in cr.GetComponentsInChildren<MeshFilter>()) { nm++; nv += mf.sharedMesh.vertexCount; }
+            L("cikartma: kod uzunlugu=" + md.decals.Length + " mesh=" + nm + " kose=" + nv + " / json=" + JsonUtility.ToJson(md).Length);
+            Hud.hideAll = true;
+            Transform vt = v.transform;
+            PutCar(v, new Vector3(-905f + 40f, 0f, -405f), Vector3.forward);
+            yield return W(0.6f);
+            vt = v.transform;
+            Cam(vt.position - vt.right * 6.5f + Vector3.up * 1.4f, vt.position + Vector3.up * 0.6f);
+            yield return W(0.4f);
+            yield return Shot("yeni_01_cikartma_sol");
+            Cam(vt.position + vt.right * 6.5f + Vector3.up * 1.4f, vt.position + Vector3.up * 0.6f);
+            yield return W(0.4f);
+            yield return Shot("yeni_02_cikartma_sag");
+            Cam(vt.position - vt.forward * 5f + Vector3.up * 6f, vt.position);
+            yield return W(0.4f);
+            yield return Shot("yeni_03_cikartma_ust_arka");
+            Hud.hideAll = false;
+            g.rig.manual = false;
+            // modifiye dukkaninda cikartma editoru
+            int mi = Shops.I.kinds.IndexOf(ShopKind.Modifiye);
+            Shops.I.open = mi;
+            g.SetState(GameState.Shop);
+            ModShop.Begin(v);
+            ModShop.cat = System.Array.IndexOf(ModShop.Cats, "ÇIKARTMA");
+            ModShop.decalSel = 0;
+            yield return W(1.2f);
+            yield return Shot("yeni_04_cikartma_editoru");
+            Shops.I.Close();
+            yield return W(0.5f);
+            // galeri vitrini
+            int gi2 = Shops.I.kinds.IndexOf(ShopKind.Galeri);
+            Shops.I.open = gi2;
+            g.SetState(GameState.Shop);
+            Shops.I.GalleryShow(CarLib.Find("taurino_furia") ?? CarLib.Heroes[0]);
+            yield return W(1.5f);
+            yield return Shot("yeni_10_galeri_vitrin");
+            Shops.I.GalleryShow(CarLib.Find("t_coupe") ?? CarLib.Heroes[1]);
+            yield return W(1f);
+            yield return Shot("yeni_11_galeri_vitrin2");
+            Shops.I.Close();
+            yield return W(0.5f);
+            // garaj: satin al, arabayi koy, iceri gir, arabayla cik
+            string br = Garages.I.Buy(0);
+            L("garaj satin alma: " + (br ?? "tamam") + " para=" + g.money);
+            PlayerPrefs.SetInt("own_t_coupe", 1); PlayerPrefs.SetInt("own_g_alpha", 1);
+            PlayerPrefs.SetString("garaj_0", "t_coupe,g_alpha");
+            if (!g.inCar) g.EnterCar(v);
+            Garages.I.Enter(0, true);
+            yield return W(1.5f);
+            L("garaj ici: icerde=" + Garages.I.inside + " kayitli=" + string.Join(",", Garages.Stored(0).ToArray()) + " oyuncu=" + g.PlayerPos.ToString("0.0"));
+            Hud.hideAll = true;
+            Cam(Garages.Room + new Vector3(21f, 3.2f, 0f), Garages.Room + new Vector3(-6f, 0.5f, 0f));
+            yield return W(0.6f);
+            yield return Shot("yeni_20_garaj_ici");
+            Hud.hideAll = false;
+            g.rig.manual = false;
+            Vehicle gc = null;
+            foreach (Vehicle cv in FindObjectsOfType<Vehicle>()) if (Garages.I.InRoom(cv.transform.position) && cv.def != null && cv.def.model == "g_alpha") gc = cv;
+            if (gc != null)
+            {
+                g.EnterCar(gc);
+                yield return W(0.5f);
+                gc.Teleport(Garages.Room + new Vector3(23f, 0.5f, 0f), Quaternion.LookRotation(Vector3.right));
+                yield return W(1f);
+                L("garajdan cikis: arabada=" + g.inCar + " konum=" + g.PlayerPos.ToString("0.0") + " icerde=" + Garages.I.inside + " kayitli=" + string.Join(",", Garages.Stored(0).ToArray()));
+                yield return Shot("yeni_21_garajdan_cikis");
+            }
+            else L("garaj: g_alpha icerde bulunamadi");
+        }
+
         IEnumerator WorldTest()
         {
             Game g = Game.I;
@@ -603,6 +703,7 @@ namespace Kirvana
             L("telefon tamir: sonuc=" + (res ?? "tamam") + " para " + m0 + " -> " + g.money + " can=" + v.health + " motor=" + v.engineOn);
             yield return W(0.5f);
             yield return Shot("dunya_51_tamir_sonrasi");
+            yield return YeniTest(v);
             L("dunya testi bitti");
         }
 
@@ -1369,7 +1470,21 @@ namespace Kirvana
             }
             File.WriteAllText(Path.Combine(dir, "ev_sahibi_arabada.txt"), "1");
             t = 0f;
-            while (t < 90f && !File.Exists(Path.Combine(dir, "ikinci_bitti.txt"))) { t += Time.unscaledDeltaTime; yield return null; }
+            bool bought = false;
+            while (t < 90f && !File.Exists(Path.Combine(dir, "ikinci_bitti.txt")))
+            {
+                if (!bought && Market.list.Count > 0)
+                {
+                    bought = true;
+                    g.money = Mathf.Max(g.money, 100000);
+                    Listing ml = Market.list[0];
+                    L("pazar: ilan goruldu " + ml.model + " " + ml.price + " satici=" + ml.sellerName + " mod=" + ml.mods.Length);
+                    string br = Market.Buy(ml);
+                    L("pazar: satin alma istegi " + (br ?? "gonderildi"));
+                }
+                t += Time.unscaledDeltaTime; yield return null;
+            }
+            L("pazar sonuc (alici): sahip=" + Shops.Owned("taurino_furia") + " para=" + g.money + " durum=" + Market.status + " mod=" + PlayerPrefs.GetString("mod_taurino_furia", "").Length);
             L("online ev sahibi: ortak trafik takipci=" + o.TrafficFollower + " kendi trafik=" + TrafficAI.All.Count + " uzak=" + o.remotes.Count);
             foreach (RemotePlayer r in o.remotes.Values) L("   uzak " + r.name + " id=" + r.id + " arabada=" + r.inCar + " yolcu=" + r.riding + " park=" + r.parkModel + "/" + (r.parkCar != null) + " hiz=" + r.fwd.ToString("0.0") + " direksiyon=" + r.steer.ToString("0.0"));
             o.Leave();

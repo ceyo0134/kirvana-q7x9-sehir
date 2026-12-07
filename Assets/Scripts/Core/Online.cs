@@ -76,11 +76,62 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16;
 
         void Awake() { I = this; }
 
         string MyName { get { return Account.I != null ? Account.I.username : "oyuncu"; } }
+        public string MyNamePublic { get { return MyName; } }
+        public int MyId { get { return myId; } }
+
+        // ---------------------------------------------------------------- oto pazari agi
+        /// <summary>op: 1 ilan, 2 ilan kaldir, 3 satin alma istegi, 4 satis onayi, 5 red. to: hedef oyuncu (-1 herkes).</summary>
+        public void MarketSend(byte op, int to, Listing l)
+        {
+            if (!InRoom || l == null) return;
+            int from = myId;
+            Writer f = (ref DataStreamWriter w) => WriteMkt(ref w, op, from, to, l, MyName);
+            if (IsHost)
+            {
+                if (to < 0) Broadcast(M_MKT, f, true, -1);
+                else { NetworkConnection c; if (idConn.TryGetValue(to, out c)) Send(c, M_MKT, f, true); }
+            }
+            else Send(server, M_MKT, f, true);
+        }
+
+        static void WriteMkt(ref DataStreamWriter w, byte op, int from, int to, Listing l, string name)
+        {
+            w.WriteByte(op); w.WriteInt(from); w.WriteInt(to);
+            w.WriteInt(l.seller); w.WriteInt(l.lid); w.WriteInt(l.price);
+            WStr(ref w, l.sellerName ?? ""); WStr(ref w, l.model ?? ""); WStr(ref w, l.mods ?? ""); WStr(ref w, name ?? "");
+        }
+
+        void ReadMkt(ref DataStreamReader rd, NetworkConnection con)
+        {
+            byte op = rd.ReadByte(); int from = rd.ReadInt(); int to = rd.ReadInt();
+            Listing l = new Listing { seller = rd.ReadInt(), lid = rd.ReadInt(), price = rd.ReadInt() };
+            l.sellerName = RStr(ref rd); l.model = RStr(ref rd); l.mods = RStr(ref rd);
+            string name = RStr(ref rd);
+            if (IsHost)
+            {
+                from = IdOf(con); if (from < 0) return;
+                if (op == 1 || op == 2) l.seller = from;          // ilan sahibi gonderenin kendisi
+                int f2 = from; Listing l2 = l; string n2 = name;
+                Writer fw = (ref DataStreamWriter w) => WriteMkt(ref w, op, f2, to, l2, n2);
+                if (to < 0) Broadcast(M_MKT, fw, true, from);
+                else if (to != 0) { NetworkConnection c; if (idConn.TryGetValue(to, out c)) Send(c, M_MKT, fw, true); }
+                if (to >= 0 && to != 0) return;                   // ev sahibine degil
+            }
+            else if (to >= 0 && to != myId) return;
+            switch (op)
+            {
+                case 1: Market.Upsert(l); break;
+                case 2: Market.Remove(l.seller, l.lid); break;
+                case 3: Market.OnBuyRequest(from, name, l.lid); break;
+                case 4: Market.OnSold(l); break;
+                case 5: Market.OnRejected(); break;
+            }
+        }
         bool MyFounder { get { return Account.I != null && Account.I.IsFounder && !Account.testFounder; } }
         string MyPid { get { return Account.I != null ? Account.I.playerId : ""; } }
 
@@ -316,6 +367,7 @@ namespace Kirvana
             foreach (RemotePlayer r in remotes.Values) DestroyRemote(r);
             remotes.Clear();
             ClearGhosts();
+            Market.Clear();
             if (Game.I != null && Game.I.Riding) Game.I.StopRide(null);
             lobby = null;
             state = 0;
@@ -352,6 +404,7 @@ namespace Kirvana
             foreach (RemotePlayer r in remotes.Values) DestroyRemote(r);
             remotes.Clear();
             ClearGhosts();
+            Market.Clear();
             if (Game.I != null && Game.I.Riding) Game.I.StopRide(null);
             helloDone = false;
             state = 3;
@@ -438,7 +491,7 @@ namespace Kirvana
         static void WStr(ref DataStreamWriter w, string s)
         {
             byte[] b = Encoding.UTF8.GetBytes(s ?? "");
-            int n = Mathf.Min(b.Length, 900);
+            int n = Mathf.Min(b.Length, 1300);
             w.WriteUShort((ushort)n);
             for (int i = 0; i < n; i++) w.WriteByte(b[i]);
         }
@@ -575,6 +628,7 @@ namespace Kirvana
                 foreach (KeyValuePair<long, Ghost> kv in new List<KeyValuePair<long, Ghost>>(ghosts))
                     if ((kv.Key >> 32) == id) { if (kv.Value.v != null) Destroy(kv.Value.v.gameObject); ghosts.Remove(kv.Key); }
                 DestroyRemote(r); remotes.Remove(id);
+                Market.RemoveSeller(id);
             }
             int lid = id;
             Broadcast(M_LEAVE, (ref DataStreamWriter w) => w.WriteInt(lid), true, -1);
@@ -701,6 +755,11 @@ namespace Kirvana
                 Send(c, M_PCAR, (ref DataStreamWriter w) => WritePark(ref w, rid, pm, pmo, pp, pq), true);
             }
             parkResendT = 0f;   // ev sahibinin park arabasi da gitsin
+            foreach (Listing ml in Market.list)
+            {
+                Listing l2 = ml;
+                Send(c, M_MKT, (ref DataStreamWriter w) => WriteMkt(ref w, 1, l2.seller, -1, l2, l2.sellerName), true);
+            }
         }
 
         RemotePlayer Get(int id)
@@ -789,6 +848,9 @@ namespace Kirvana
                     }
                 case M_TRAF:
                     ReadTraffic(ref rd, con);
+                    break;
+                case M_MKT:
+                    ReadMkt(ref rd, con);
                     break;
                 case M_PCAR:
                     {

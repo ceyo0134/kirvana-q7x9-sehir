@@ -9,7 +9,8 @@ namespace Kirvana
     /// </summary>
     public static class ModShop
     {
-        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "BODY KIT", "SÜSPANSİYON", "KAMBER", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "YARIŞ NO", "PERFORMANS" };
+        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "BODY KIT", "SÜSPANSİYON", "KAMBER", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "YARIŞ NO", "ÇIKARTMA", "PERFORMANS" };
+        public static int decalSel = -1;
         public static Vehicle car;
         public static ModData saved, pending;
         public static int cat;
@@ -27,6 +28,7 @@ namespace Kirvana
             car = v;
             active = true;
             cat = 0;
+            decalSel = -1;
             userYaw = 0f; userPitch = 0f;
             camInit = false;
             if (!CanMod(v)) { saved = pending = null; return; }
@@ -106,6 +108,18 @@ namespace Kirvana
             else if (c == "BODY KIT") { yaw = carYaw + 215f; pitch = 6f; dist = car.length * 0.8f + 2.4f; tgt = ct.TransformPoint(new Vector3(0f, 0.4f, car.body.center.z + car.length * 0.15f)); }
             else if (c == "YARIŞ NO") { yaw = carYaw + 92f; pitch = 8f; dist = car.length * 0.8f + 2f; }
             else if (c == "CAM FİLMİ") { yaw = carYaw + 130f; pitch = 10f; }
+            else if (c == "ÇIKARTMA")
+            {
+                int side = 0;
+                List<Decal> dl = pending != null ? Decals.Parse(pending.decals) : null;
+                if (dl != null && decalSel >= 0 && decalSel < dl.Count) side = dl[decalSel].side;
+                dist = car.length * 0.85f + 2.4f;
+                if (side == 0) { yaw = carYaw + 90f; pitch = 6f; }
+                else if (side == 1) { yaw = carYaw - 90f; pitch = 6f; }
+                else if (side == 2) { yaw = carYaw + 150f; pitch = 52f; }
+                else if (side == 3) { yaw = carYaw + 180f; pitch = 8f; dist = car.length * 0.6f + 2.4f; }
+                else { yaw = carYaw; pitch = 8f; dist = car.length * 0.6f + 2.4f; }
+            }
             yaw += userYaw;
             pitch = Mathf.Clamp(pitch + userPitch, -2f, 60f);
             if (!camInit) { camYaw = yaw; camPitch = pitch; camDist = dist; camTarget = tgt; camInit = true; }
