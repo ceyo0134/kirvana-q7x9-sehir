@@ -1966,7 +1966,7 @@ namespace Kirvana
                 y += 70 * S;
                 if (Btn(new Rect(x, y, w, 62 * S), "ŞİMDİ KAYDET", sBtn) && !ac.busy) ac.SaveNow();
                 y += 72 * S;
-                if (Btn(new Rect(x, y, w, 62 * S), "ÇIKIŞ YAP", sBtn)) ac.SignOut();
+                if (Btn(new Rect(x, y, w, 62 * S), "ÇIKIŞ YAP", sBtn)) { ac.SignOut(); if (Game.I != null && Game.I.state != GameState.Title && !TourBot.Active) { if (Online.InRoom) Online.I.Leave(); Game.I.ToTitle(); } }
                 y += 72 * S;
             }
             else
@@ -2321,10 +2321,29 @@ namespace Kirvana
         {
             Box(new Rect(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f));
             Box(new Rect(W * 0.5f, 0, W * 0.12f, H), new Color(0, 0, 0, 0.25f));
-            if (Online.InRoom) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
+            Account acc0 = Account.I;
+            bool needLogin = !TourBot.Active && (acc0 == null || !acc0.Ready);
+            if (needLogin && menuPage != 1 && menuPage != 2) menuPage = 3;     // hesap zorunlu
+            if (Online.InRoom && !needLogin) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
             if (menuPage == 1) { SettingsPage(g); return; }
             if (menuPage == 2) { CreditsPage(); return; }
-            if (menuPage == 3) { TitlePanel(g, "HESAP"); return; }
+            if (menuPage == 3)
+            {
+                TitlePanel(g, needLogin ? "GİRİŞ ZORUNLU" : "HESAP");
+                if (needLogin)
+                {
+                    Rect nr = new Rect(W * 0.52f, 60 * S, W * 0.44f, 260 * S);
+                    Shadow(new Rect(nr.x, nr.y, nr.width, 110 * S), "CEYO CITY", St(sBig, 70, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));
+                    Shadow(new Rect(nr.x, nr.y + 110 * S, nr.width, 150 * S), "Oynamak için hesap gerekli.\nParan, arabaların, modifiyelerin ve garajların hesabına (buluta) kaydedilir; telefon değişse de kaybolmaz.", St(sLeft, 21, -1, (int)FontStyle.Normal, 1), Color.white);
+                    if (acc0 != null && acc0.signedIn && !acc0.synced && !acc0.syncing)
+                    {
+                        Shadow(new Rect(nr.x, nr.y + 270 * S, nr.width, 40 * S), "Hesabın yüklenemedi. İnternetini kontrol et.", St(sLeft, 20), new Color(1f, 0.6f, 0.4f));
+                        if (Btn(new Rect(nr.x, nr.y + 316 * S, 360 * S, 62 * S), "TEKRAR DENE", sBtn)) acc0.RetrySync();
+                    }
+                    else if (acc0 != null && acc0.syncing) Shadow(new Rect(nr.x, nr.y + 270 * S, nr.width, 40 * S), "Hesap yükleniyor...", St(sLeft, 20), new Color(0.6f, 1f, 0.7f));
+                }
+                return;
+            }
             if (menuPage == 4) { TitlePanel(g, "ONLINE"); return; }
             if (menuPage == 5) { TitlePanel(g, "ODA KUR"); return; }
             Shadow(new Rect(60 * S, 60 * S, W * 0.5f, 110 * S), "CEYO CITY", St(sBig, 84, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));

@@ -305,6 +305,18 @@ namespace Kirvana
         public bool lastSaveOk;
 
         /// <summary>Kaydet ve sonucu bekle (pazar satisi gibi geri alinamaz islemler icin).</summary>
+        /// <summary>Hesap zorunlu: oyuna girmek icin giris + bulut kaydi okunmus olmali.</summary>
+        public bool Ready { get { return signedIn && synced; } }
+        public bool syncing;
+        public async void RetrySync()
+        {
+            if (!signedIn || syncing) return;
+            syncing = true; status = "Hesap yükleniyor...";
+            await CloudLoad();
+            syncing = false;
+            if (synced) status = "Hesabın yüklendi.";
+        }
+
         public async Task<bool> SaveStrict()
         {
             if (!signedIn || !synced) return false;
