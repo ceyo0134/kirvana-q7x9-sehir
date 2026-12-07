@@ -321,13 +321,15 @@ namespace Kirvana
                 }
                 y = t;
             }
-            y[0] = 0f; y[n - 1] = 0f;
             const float grade = 0.11f;
+            // uclar otoban seviyesinde (0): bastan ve sondan uzakliga gore egim zarfi
+            float[] sd = new float[n];
+            for (int i = 1; i < n; i++) sd[i] = sd[i - 1] + Util.FlatDist(p[i - 1], p[i]);
+            for (int i = 0; i < n; i++) y[i] = Mathf.Clamp(y[i], 0f, Mathf.Min(sd[i], sd[n - 1] - sd[i]) * grade);
             for (int it = 0; it < 3; it++)
             {
                 for (int i = 1; i < n; i++) { float ds = Util.FlatDist(p[i - 1], p[i]) * grade; y[i] = Mathf.Clamp(y[i], y[i - 1] - ds, y[i - 1] + ds); }
                 for (int i = n - 2; i >= 0; i--) { float ds = Util.FlatDist(p[i + 1], p[i]) * grade; y[i] = Mathf.Clamp(y[i], y[i + 1] - ds, y[i + 1] + ds); }
-                y[0] = 0f; y[n - 1] = 0f;
             }
             int top = 0;
             for (int i = 0; i < n; i++) { p[i] = new Vector3(p[i].x, y[i], p[i].z); if (y[i] > y[top]) top = i; }
@@ -525,7 +527,7 @@ namespace Kirvana
             swc.size = new Vector3(2f, 40f, TER_Z0 + WORLD);
             mb.Attach(go, BlockMats());
             MeshBuilder wb = new MeshBuilder(1);
-            wb.Flat(0, sea, -WORLD, WORLD + 40f, WORLD, 0.05f, 1f / 20f);
+            wb.Flat(0, sea, -WORLD, WORLD + 40f, WORLD, 0.1f, 1f / 20f);
             wb.Make("deniz", Static(), new[] { Mats.Color(new Color(0.12f, 0.36f, 0.55f), 0.1f, 0.85f) }, false);
         }
 

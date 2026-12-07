@@ -60,8 +60,7 @@ namespace Kirvana
 
         void Place(Vehicle v)
         {
-            v.transform.SetPositionAndRotation(gridPos + Vector3.up * 0.3f, Quaternion.LookRotation(City.trackDir));
-            if (v.rb != null) { v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; }
+            v.Teleport(new Vector3(gridPos.x, 0.45f, gridPos.z), Quaternion.LookRotation(City.trackDir));
         }
 
         public void Stop(string why)
@@ -124,7 +123,12 @@ namespace Kirvana
             {
                 int before = Mathf.CeilToInt(countT);
                 countT -= dt;
-                if (g.inCar && g.car != null) Place(g.car);
+                if (g.inCar && g.car != null)
+                {
+                    // izgarada bekle: kaymasin, ama her kare isinlanip havada kalmasin
+                    if (Util.FlatDist(g.car.transform.position, gridPos) > 0.6f) Place(g.car);
+                    else if (g.car.rb != null) { Vector3 vv = g.car.rb.velocity; g.car.rb.velocity = new Vector3(0f, Mathf.Min(0f, vv.y), 0f); g.car.rb.angularVelocity = Vector3.zero; }
+                }
                 int after = Mathf.CeilToInt(countT);
                 if (after != before && after >= 1) { g.Big(after.ToString(), Color.white, 0.8f); Sfx.UI(Sfx.pickup, 0.5f); }
                 if (countT <= 0f) { state = 2; g.Big("BAŞLA!", new Color(0.3f, 1f, 0.4f), 1f); Sfx.UI(Sfx.cash, 0.8f); }

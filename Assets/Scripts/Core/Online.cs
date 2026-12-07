@@ -867,8 +867,7 @@ namespace Kirvana
             foreach (Vector3 c in tries) if (Util.Free(c, car ? 2.4f : 0.8f)) { p = c; break; }
             if (car)
             {
-                g.car.transform.SetPositionAndRotation(p + Vector3.up * 1.2f, Quaternion.LookRotation(f));
-                if (g.car.rb != null) { g.car.rb.velocity = Vector3.zero; g.car.rb.angularVelocity = Vector3.zero; }
+                g.car.Teleport(p + Vector3.up * 1.2f, Quaternion.LookRotation(f));
             }
             else g.player.Teleport(p + Vector3.up * 0.3f, Quaternion.LookRotation(f).eulerAngles.y);
             sendT = 0f;

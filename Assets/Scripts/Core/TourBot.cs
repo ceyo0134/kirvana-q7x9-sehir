@@ -412,8 +412,7 @@ namespace Kirvana
             RaycastHit h;
             float y = p.y;
             if (Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out h, 80f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) y = h.point.y;
-            v.transform.SetPositionAndRotation(new Vector3(p.x, y + 0.6f, p.z), Quaternion.LookRotation(fwd.normalized));
-            v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero;
+            v.Teleport(new Vector3(p.x, y + 0.6f, p.z), Quaternion.LookRotation(fwd.normalized));
         }
 
         IEnumerator ChaseShot(string name, Vehicle v, Vector3 p, Vector3 fwd)

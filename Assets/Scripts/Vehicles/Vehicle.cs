@@ -674,6 +674,18 @@ namespace Kirvana
             if (byPlayer && Wanted.I != null) Wanted.I.Crime(isPolice ? 2f : 1f, p);
         }
 
+        /// <summary>Arabayi isinla (enterpolasyonlu rigidbody'de transform tek basina yetmez).</summary>
+        public void Teleport(Vector3 p, Quaternion r)
+        {
+            if (rb != null)
+            {
+                rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+                rb.position = p; rb.rotation = r;
+            }
+            transform.SetPositionAndRotation(p, r);
+            Physics.SyncTransforms();
+        }
+
         public void Unflip()
         {
             Vector3 f = Util.Flat(transform.forward);

@@ -1757,7 +1757,7 @@ namespace Kirvana
             if (rc == null) return;
             if (rc.Active)
             {
-                if (Btn(new Rect(W - 230 * S, 150 * S, 210 * S, 48 * S), "YARIŞTAN ÇIK", St(sBtn, 16))) rc.Stop("Yarıştan çıktın.");
+                if (Btn(new Rect(W * 0.5f - 105 * S, 96 * S, 210 * S, 44 * S), "YARIŞTAN ÇIK", St(sBtn, 15))) rc.Stop("Yarıştan çıktın.");
                 return;
             }
             if (rc.state == 3 || !g.inCar || g.car == null || !Race.NearStart(g.car.transform.position)) return;
@@ -1785,7 +1785,7 @@ namespace Kirvana
             }
             if (rc.results.Count > 0 && (rc.state == 3 || rc.online))
             {
-                float y = 100 * S, w = 360 * S, x = W - w - 20 * S;
+                float w = 380 * S, x = W * 0.5f - w / 2f, y = rc.Active ? 150 * S : 100 * S;
                 Box(new Rect(x - 8 * S, y - 6 * S, w + 16 * S, (rc.results.Count + 1) * 32 * S + 12 * S), new Color(0, 0, 0, 0.55f));
                 Shadow(new Rect(x, y, w, 30 * S), "SONUÇLAR", St(sLeft, 20), new Color(1f, 0.85f, 0.25f)); y += 32 * S;
                 for (int i = 0; i < rc.results.Count; i++)
