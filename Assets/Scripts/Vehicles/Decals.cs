@@ -316,7 +316,7 @@ namespace Kirvana
                 if (nm < 1e-9f) continue;
                 Vector3 m = (a + bb + c) / 3f;
                 // her iki yuz yonunde modellenmis govdeler icin: projektore bakan ya da ters ama ice bakan yuzleri at
-                if (Mathf.Abs(Vector3.Dot(n / nm, F)) < 0.18f) continue;
+                if (Mathf.Abs(Vector3.Dot(n / nm, F)) < 0.32f) continue;
                 float ua = Vector3.Dot(a - O, R) / w, ub = Vector3.Dot(bb - O, R) / w, uc = Vector3.Dot(c - O, R) / w;
                 float va = Vector3.Dot(a - O, U) / h, vb = Vector3.Dot(bb - O, U) / h, vc = Vector3.Dot(c - O, U) / h;
                 if ((ua < -0.5f && ub < -0.5f && uc < -0.5f) || (ua > 0.5f && ub > 0.5f && uc > 0.5f)) continue;
