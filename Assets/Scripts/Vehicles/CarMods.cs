@@ -52,7 +52,7 @@ namespace Kirvana
         public static readonly string[] CamberNames = { "Stok (0°)", "Hafif (-3°)", "Spor (-6°)", "Stance (-9°)", "Aşırı stance (-12°)" };
         public static readonly float[] CamberDeg = { 0f, 3f, 6f, 9f, 12f };
         public static readonly int[] CamberPrice = { 0, 800, 1200, 1600, 2000 };
-        public static readonly string[] KitNames = { "Yok", "Sokak kiti (gövde rengi)", "Karbon kit", "Yarış kiti (karbon + difüzör)" };
+        public static readonly string[] KitNames = { "Yok", "Ön lip + marşpiyel (gövde rengi)", "Ön lip + marşpiyel (karbon)", "Tam kit: lip, marşpiyel, difüzör (karbon)" };
         public static readonly int[] KitPrice = { 0, 6000, 9500, 14000 };
         public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
         public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
@@ -332,11 +332,172 @@ namespace Kirvana
         /// Govdenin alt hattini olcup ona oturan body kit mesh'i uretir (arac koordinati):
         /// on tamponun alt kenarini izleyen lip/splitter, iki yanda tekerler arasi marspiyel, (yaris kitinde) arka difuzor.
         /// </summary>
+        class KitPart { public int type; public Vector3[] r; public int[] t; }
+        static List<KitPart> kitParts;
+
+        static List<KitPart> KitParts()
+        {
+            if (kitParts != null) return kitParts;
+            kitParts = new List<KitPart>();
+            TextAsset ta = Resources.Load<TextAsset>("Kit/adro");
+            if (ta == null) return kitParts;
+            try
+            {
+                using (System.IO.BinaryReader br = new System.IO.BinaryReader(new System.IO.MemoryStream(ta.bytes)))
+                {
+                    br.ReadBytes(4);
+                    int n = br.ReadInt32();
+                    for (int p = 0; p < n; p++)
+                    {
+                        KitPart kp = new KitPart { type = br.ReadSByte() };
+                        int nv = br.ReadInt32(), nt = br.ReadInt32();
+                        kp.r = new Vector3[nv];
+                        for (int i = 0; i < nv; i++) kp.r[i] = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                        kp.t = new int[nt * 3];
+                        for (int i = 0; i < nt * 3; i++) kp.t[i] = br.ReadInt32();
+                        kitParts.Add(kp);
+                    }
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[CarMods] kit verisi okunamadi: " + e.Message); kitParts.Clear(); }
+            return kitParts;
+        }
+
+        static float Lerp1(float[] xs, float[] v, float x)
+        {
+            if (x <= xs[0]) return v[0];
+            if (x >= xs[xs.Length - 1]) return v[v.Length - 1];
+            for (int i = 1; i < xs.Length; i++)
+                if (x <= xs[i]) { float t = (x - xs[i - 1]) / Mathf.Max(1e-5f, xs[i] - xs[i - 1]); return Mathf.Lerp(v[i - 1], v[i], t); }
+            return v[v.Length - 1];
+        }
+
+        /// <summary>
+        /// Gercek 3D kit parcalari (ADRO tarzi karbon aero: on splitter + kanardlar, yan marspiyel, arka difuzor).
+        /// Parcalar kaynak arabanin tampon/esik hattina gore goreli saklanir; burada bu arabanin hattina yeniden oturtulur.
+        /// </summary>
         public static Mesh KitMesh(Vehicle v, int k)
         {
             string ck = v.def.model + "|" + k;
             Mesh cm;
             if (kitCache.TryGetValue(ck, out cm)) return cm;
+            List<KitPart> parts = KitParts();
+            if (parts.Count > 0)
+            {
+                Mesh dm = KitFromData(v, k, parts);
+                if (dm != null) { kitCache[ck] = dm; return dm; }
+            }
+            return KitProcedural(v, k, ck);
+        }
+
+        static Mesh KitFromData(Vehicle v, int k, List<KitPart> parts)
+        {
+            Transform bt = v.transform.Find("body");
+            MeshFilter mf = bt != null ? bt.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return null;
+            Vector3 off = bt.localPosition;
+            Vector3[] all = mf.sharedMesh.vertices;
+            Bounds b = v.body;
+            float yCut = b.min.y + b.size.y * 0.45f;
+            List<Vector3> low = new List<Vector3>();
+            int st = Mathf.Max(1, all.Length / 60000);
+            for (int i = 0; i < all.Length; i += st) { Vector3 p = all[i] + off; if (p.y < yCut) low.Add(p); }
+            if (low.Count < 50) return null;
+            const float bin = 0.05f;
+            float fz = float.MinValue, rz = float.MaxValue, R = 0.33f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (v.wheelPos[i].z > fz) fz = v.wheelPos[i].z;
+                if (v.wheelPos[i].z < rz) rz = v.wheelPos[i].z;
+                if (v.radius[i] > 0.1f) R = v.radius[i];
+            }
+            // on / arka tampon alt hatti (kaynak veriyle ayni olcum)
+            System.Func<int, float[][]> endLine = sign =>
+            {
+                float edge = sign > 0 ? b.max.z : b.min.z;
+                float minY = float.MaxValue;
+                foreach (Vector3 p in low) if ((sign > 0 ? p.z > edge - 0.45f : p.z < edge + 0.45f) && p.y < minY) minY = p.y;
+                float hw = 0f;
+                foreach (Vector3 p in low) if ((sign > 0 ? p.z > edge - 0.3f : p.z < edge + 0.3f) && p.y < minY + 0.12f && Mathf.Abs(p.x) > hw) hw = Mathf.Abs(p.x);
+                if (hw < 0.3f) hw = b.size.x * 0.4f;
+                int n = Mathf.Max(4, Mathf.CeilToInt(hw * 2f / bin) + 1);
+                float[] xs = new float[n], Z = new float[n], Y = new float[n];
+                for (int j = 0; j < n; j++)
+                {
+                    float x = -hw + j * (hw * 2f / (n - 1)), ez = sign > 0 ? float.MinValue : float.MaxValue, ey = float.MaxValue;
+                    foreach (Vector3 p in low)
+                        if (Mathf.Abs(p.x - x) < bin && (sign > 0 ? p.z > edge - 0.6f : p.z < edge + 0.6f) && p.y < minY + 0.16f)
+                        { if (sign > 0 ? p.z > ez : p.z < ez) ez = p.z; if (p.y < ey) ey = p.y; }
+                    xs[j] = x; Z[j] = (ez > float.MinValue && ez < float.MaxValue) ? ez : edge - 0.1f * sign; Y[j] = ey < float.MaxValue ? ey : minY;
+                }
+                Smooth(Z, 2); Smooth(Y, 2);
+                return new[] { xs, Z, Y, new[] { hw } };
+            };
+            float[][] F = endLine(1), Rr = endLine(-1);
+            float zA = rz + R + 0.1f, zB = fz - R - 0.1f;
+            int ns = Mathf.Max(2, Mathf.CeilToInt((zB - zA) / bin) + 1);
+            float[] sz = new float[ns], SX = new float[ns], SY = new float[ns];
+            for (int j = 0; j < ns; j++)
+            {
+                float z = zA + j * bin, my = float.MaxValue, ox = 0f;
+                foreach (Vector3 p in low) if (Mathf.Abs(p.z - z) < bin && p.x > 0f && p.y < my) my = p.y;
+                foreach (Vector3 p in low) if (Mathf.Abs(p.z - z) < bin && p.x > 0f && p.y < my + 0.2f && p.x > ox) ox = p.x;
+                sz[j] = z; SX[j] = ox; SY[j] = my < float.MaxValue ? my : b.min.y + 0.15f;
+            }
+            Smooth(SX, 3); Smooth(SY, 3);
+            const float srcHalfF = 0.846f, srcHalfR = 0.758f;
+            List<Vector3> V = new List<Vector3>();
+            List<int> T = new List<int>();
+            foreach (KitPart kp in parts)
+            {
+                if (kp.type == 2 && k < 3) continue;
+                if (kp.type == 1)
+                {
+                    for (int side = 1; side >= -1; side -= 2)
+                    {
+                        int b0 = V.Count;
+                        foreach (Vector3 r in kp.r)
+                        {
+                            float z = zA + r.z * (zB - zA), zc = Mathf.Clamp(z, sz[0], sz[ns - 1]);
+                            V.Add(new Vector3(side * (Lerp1(sz, SX, zc) + r.x), Lerp1(sz, SY, zc) + r.y - 0.004f, z));
+                        }
+                        AddTris(T, kp.t, b0, side < 0);
+                    }
+                    continue;
+                }
+                float[][] L = kp.type == 0 ? F : Rr;
+                float hw = L[3][0], sc = Mathf.Clamp(hw / (kp.type == 0 ? srcHalfF : srcHalfR), 0.85f, 1.2f);
+                int c0 = V.Count;
+                foreach (Vector3 r in kp.r)
+                {
+                    float x = r.x * hw, xc = Mathf.Clamp(x, -hw, hw);
+                    V.Add(new Vector3(x, Lerp1(L[0], L[2], xc) + r.y * sc - 0.004f, Lerp1(L[0], L[1], xc) + r.z * sc));
+                }
+                AddTris(T, kp.t, c0, false);
+            }
+            if (V.Count == 0) return null;
+            // iki yuzlu: kaynak modelin yuz yonu farkli olabilir, arka yuzleri ayri noktalarla ekle
+            int nv = V.Count, nt = T.Count;
+            for (int i = 0; i < nv; i++) V.Add(V[i]);
+            for (int i = 0; i < nt; i += 3) { T.Add(T[i] + nv); T.Add(T[i + 2] + nv); T.Add(T[i + 1] + nv); }
+            Mesh mesh = new Mesh { name = "bodykit3d_" + v.def.model };
+            if (V.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(V); mesh.SetTriangles(T, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static void AddTris(List<int> T, int[] src, int b0, bool flip)
+        {
+            for (int i = 0; i + 2 < src.Length; i += 3)
+            {
+                if (!flip) { T.Add(b0 + src[i]); T.Add(b0 + src[i + 1]); T.Add(b0 + src[i + 2]); }
+                else { T.Add(b0 + src[i]); T.Add(b0 + src[i + 2]); T.Add(b0 + src[i + 1]); }
+            }
+        }
+
+        static Mesh KitProcedural(Vehicle v, int k, string ck)
+        {
             Transform bt = v.transform.Find("body");
             MeshFilter mf = bt != null ? bt.GetComponent<MeshFilter>() : null;
             if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) { kitCache[ck] = null; return null; }
