@@ -491,6 +491,9 @@ namespace Kirvana
                     Cam(c - vt.forward * (L * 0.5f + 3.2f) + Vector3.up * 0.25f, c - vt.forward * L * 0.3f);
                     yield return W(0.12f);
                     yield return Shot("kit_" + d.model + "_" + cb[0] + "_arka");
+                    Cam(c + vt.forward * (L * 0.5f + 3.6f) + Vector3.up * 0.05f, c + Vector3.down * 0.1f);
+                    yield return W(0.12f);
+                    yield return Shot("kit_" + d.model + "_" + cb[0] + "_kamber");
                 }
                 g.cam.fieldOfView = fov0;
                 Destroy(v.gameObject);
