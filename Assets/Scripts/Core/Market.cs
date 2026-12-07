@@ -47,6 +47,7 @@ namespace Kirvana
         {
             Online o = Online.I;
             if (o == null || !Online.InRoom || !o.Connected) return "Oto pazarı sadece online odada çalışır.";
+            if (Account.I == null || !Account.I.signedIn || !Account.I.synced) return "Pazar için hesabın buluttan yüklenmiş olmalı (internet?).";
             if (v == null || v.def == null || !Shops.Owned(v.def.model)) return "Bu araba senin değil, satamazsın.";
             if (v.def.model == CarLib.Starter.model) return "İlk araban satılamaz.";
             if (stall < 0 || !City.InStall(stall, v.transform.position, 0f)) return "Arabayı bir park yerinin içine çek.";
@@ -106,6 +107,7 @@ namespace Kirvana
             Online o = Online.I;
             Game g = Game.I;
             if (o == null || !Online.InRoom || l == null) return "Oto pazarı sadece online odada çalışır.";
+            if (Account.I == null || !Account.I.signedIn || !Account.I.synced) return "Pazar için hesabın buluttan yüklenmiş olmalı (internet?).";
             if (l.seller == o.MyId) return "Kendi ilanını alamazsın.";
             if (Shops.Owned(l.model)) return "Bu modelden zaten bir araban var.";
             if (g.money < l.price) return "Yetersiz para! (" + Util.Money(l.price - g.money) + " eksik)";
@@ -116,13 +118,18 @@ namespace Kirvana
 
         // ---------------------------------------------------------------- ag olaylari
         /// <summary>Satici tarafi: biri ilanimi almak istiyor.</summary>
-        public static void OnBuyRequest(int buyer, string buyerName, int lid)
+        static bool selling;
+        public static async void OnBuyRequest(int buyer, string buyerName, int lid)
         {
             Online o = Online.I;
             Game g = Game.I;
             Listing l = Find(o.MyId, lid);
-            if (l == null || !Shops.Owned(l.model)) { o.MarketSend(5, buyer, l ?? new Listing { seller = o.MyId, lid = lid }); return; }
+            if (selling || l == null || !Shops.Owned(l.model) || Account.I == null || !Account.I.synced) { o.MarketSend(5, buyer, l ?? new Listing { seller = o.MyId, lid = lid }); return; }
+            selling = true;
             list.Remove(l);
+            string oldMods = PlayerPrefs.GetString("mod_" + l.model, "");
+            string[] oldGar = new string[Garages.Names.Length];
+            for (int i = 0; i < oldGar.Length; i++) oldGar[i] = PlayerPrefs.GetString("garaj_" + i, "");
             PlayerPrefs.SetInt("own_" + l.model, 0);
             PlayerPrefs.DeleteKey("mod_" + l.model);
             for (int i = 0; i < Garages.Names.Length; i++)
@@ -131,6 +138,23 @@ namespace Kirvana
                 if (s.Contains(l.model)) PlayerPrefs.SetString("garaj_" + i, string.Join(",", System.Array.FindAll(s.Split(','), m => m != l.model)));
             }
             PlayerPrefs.Save();
+            g.AddMoney(l.price);
+            // satis once buluta yazilir; yazilamazsa (baska cihaz, eski kayit, internet) satis iptal ve her sey geri alinir
+            bool ok = Account.I != null && await Account.I.SaveStrict();
+            if (!ok)
+            {
+                g.AddMoney(-l.price);
+                PlayerPrefs.SetInt("own_" + l.model, 1);
+                if (oldMods.Length > 0) PlayerPrefs.SetString("mod_" + l.model, oldMods);
+                for (int i = 0; i < oldGar.Length; i++) PlayerPrefs.SetString("garaj_" + i, oldGar[i]);
+                PlayerPrefs.Save();
+                o.MarketSend(2, -1, l);
+                o.MarketSend(5, buyer, l);
+                g.Message("Satış buluta kaydedilemedi, iptal edildi.", 3f);
+                selling = false;
+                return;
+            }
+            selling = false;
             // park yerindeki araba artik alicinin: benim dunyamdan kalkar (icindeysem inerim)
             Vehicle v = MyCar(l.model);
             if (v != null)
@@ -139,7 +163,6 @@ namespace Kirvana
                 if (g.lastCar == v) g.lastCar = null;
                 Object.Destroy(v.gameObject);
             }
-            g.AddMoney(l.price);
             Sfx.UI(Sfx.cash, 0.9f);
             string cn = l.Def != null ? l.Def.name : l.model;
             g.Big("SATILDI  +" + Util.Money(l.price), new Color(0.4f, 1f, 0.5f), 2.5f);
@@ -147,7 +170,6 @@ namespace Kirvana
             o.AddChat("[PAZAR] " + buyerName + ", " + o.MyNamePublic + "'in " + cn + " arabasını " + Util.Money(l.price) + "'a aldı.");
             o.MarketSend(2, -1, l);
             o.MarketSend(4, buyer, l);
-            if (Account.I != null) Account.I.SaveNow();
         }
 
         /// <summary>Alici tarafi: satici onayladi, araba benim; ayni park yerinde belirir.</summary>

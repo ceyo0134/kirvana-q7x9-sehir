@@ -38,6 +38,8 @@ namespace Kirvana
         float checkT = 20f, saveCd;
         string lastJson = "";
         bool saving;
+        string cloudLock;              // bulut kaydinin yazma kilidi: baska cihaz/eski kayit ustune yazamaz
+        public bool synced;            // bu oturumda bulut kaydi okundu (pazar icin sart)
 
         public static bool testFounder;   // sadece test turu (ekran goruntusu) icin
         public bool IsFounder { get { return testFounder || (signedIn && string.Equals(username, FounderName, StringComparison.OrdinalIgnoreCase)); } }
@@ -163,7 +165,7 @@ namespace Kirvana
         {
             if (busy) return;
             try { if (ready && AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true); } catch { }
-            signedIn = false; username = ""; playerId = "";
+            signedIn = false; synced = false; cloudLock = null; username = ""; playerId = "";
             status = "Çıkış yapıldı. İlerlemen bu telefonda duruyor.";
         }
 
@@ -253,15 +255,17 @@ namespace Kirvana
                 if (r != null && r.TryGetValue("kayit", out it) && it != null)
                 {
                     CloudSaveData d = JsonUtility.FromJson<CloudSaveData>(it.Value.GetAs<string>());
-                    long localTs = PlayerPrefs.GetInt("kayit_ts", 0);
-                    if (d != null && (acc != playerId || d.ts >= localTs))
+                    cloudLock = it.WriteLock;
+                    // hesap buluttadir: telefondaki kayit (yedekten geri yuklenmis olsa bile) her zaman bulutla ezilir
+                    if (d != null)
                     {
                         Import(d);
-                        if (Game.I != null) Game.I.Message("Bulut kaydı yüklendi.", 2.5f);
+                        if (Game.I != null) Game.I.Message("Hesabın yüklendi.", 2.5f);
                     }
                     else await CloudSave(true);
                 }
-                else await CloudSave(true);
+                else { cloudLock = null; await CloudSave(true); }
+                synced = true;
                 PlayerPrefs.SetString("kayit_hesap", playerId);
                 PlayerPrefs.Save();
                 lastJson = JsonUtility.ToJson(Export());
@@ -281,11 +285,32 @@ namespace Kirvana
                 d.ts = Now();
                 PlayerPrefs.SetInt("kayit_ts", (int)d.ts);
                 string js = JsonUtility.ToJson(d);
-                await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object> { { "kayit", js } });
+                Dictionary<string, string> res = await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, Unity.Services.CloudSave.Models.SaveItem> { { "kayit", new Unity.Services.CloudSave.Models.SaveItem(js, cloudLock) } });
+                string wl;
+                if (res != null && res.TryGetValue("kayit", out wl)) cloudLock = wl;
                 lastJson = JsonUtility.ToJson(Export());
+                lastSaveOk = true;
             }
-            catch (Exception e) { Debug.LogWarning("bulut kayit: " + e.Message); }
+            catch (Exception e)
+            {
+                lastSaveOk = false;
+                Debug.LogWarning("bulut kayit: " + e.Message);
+                string m = e.ToString().ToLowerInvariant();
+                // baska bir yerden (ikinci telefon / eski kayit) yazilmis: bulut kazanir
+                if (m.Contains("conflict") || m.Contains("409") || m.Contains("lock")) { saving = false; synced = false; await CloudLoad(); }
+            }
             finally { saving = false; }
+        }
+
+        public bool lastSaveOk;
+
+        /// <summary>Kaydet ve sonucu bekle (pazar satisi gibi geri alinamaz islemler icin).</summary>
+        public async Task<bool> SaveStrict()
+        {
+            if (!signedIn || !synced) return false;
+            for (int i = 0; i < 20 && saving; i++) await Task.Delay(100);
+            await CloudSave(true);
+            return lastSaveOk;
         }
 
         public async void SaveNow()
