@@ -23,6 +23,7 @@ namespace Kirvana
         public List<int> garajAl = new List<int>();          // satin alinan garajlar
         public List<string> garajIc = new List<string>();    // her garajdaki arabalar ("model,model")
         public float pistRekor;
+        public string kod = "";        // kaydin geldigi telefonun 8 haneli kodu
     }
 
     /// <summary>
@@ -254,6 +255,7 @@ namespace Kirvana
                 d.garajIc.Add(PlayerPrefs.GetString("garaj_" + i, ""));
             }
             d.pistRekor = PlayerPrefs.GetFloat("pist_rekor", 0f);
+            d.kod = PlayerPrefs.GetString("save_kod", "");
             return d;
         }
 
@@ -303,7 +305,7 @@ namespace Kirvana
                 {
                     CloudSaveData d = JsonUtility.FromJson<CloudSaveData>(it.Value.GetAs<string>());
                     cloudLock = it.WriteLock;
-                    bool offlinePlay = PlayerPrefs.GetInt("cevrimdisi", 0) == 1 && acc == playerId;
+                    bool offlinePlay = PlayerPrefs.GetInt("cevrimdisi", 0) == 1 && acc == playerId && !SaveGuard.Foreign;
                     bool sameBase = PlayerPrefs.GetString("kayit_surum", "") == (it.WriteLock ?? "");
                     if (offlinePlay && sameBase)
                     {
@@ -318,11 +320,11 @@ namespace Kirvana
                         Import(d);
                         if (Game.I != null) Game.I.Message(offlinePlay ? "Hesabında daha yeni bir kayıt vardı, o yüklendi." : "Hesabın yüklendi.", 3f);
                     }
-                    else await CloudSave(true);
+                    else { CleanForeign(); await CloudSave(true); }   // buluttaki kayit okunamadi (bozuk): telefondaki (temizse) yuklenir
                     PlayerPrefs.SetInt("cevrimdisi", 0);
                     PlayerPrefs.SetString("kayit_surum", cloudLock ?? "");
                 }
-                else { cloudLock = null; await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
+                else { cloudLock = null; CleanForeign(); await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
                 synced = true;
                 cloudDown = false;
                 SaveGuard.Stamp();   // hesap yuklendi: kayit artik bu telefonun
@@ -331,6 +333,16 @@ namespace Kirvana
                 lastJson = JsonUtility.ToJson(Export());
             }
             catch (Exception e) { Debug.LogWarning("bulut yukleme: " + e); status = "Bulut kaydı okunamadı: " + Short(e); MarkDown(e); }
+        }
+
+        /// <summary>Hesaba ilk kez yuklenecek telefon kaydi baska telefondan atilmissa yuklenmez, once silinir.</summary>
+        void CleanForeign()
+        {
+            if (!SaveGuard.Foreign) return;
+            SaveGuard.Wipe();
+            Game g = Game.I;
+            if (g != null) { g.money = 500; g.hasGun = false; g.ammo = 0; g.armor = 0f; g.missionsDone = 0; g.Message("Telefondaki kayıt bu telefona ait değildi, hesaba yüklenmedi. Hazır save olmaz!", 4f); }
+            if (Story.I != null) Story.I.progress = 0;
         }
 
         public async Task CloudSave(bool force)
