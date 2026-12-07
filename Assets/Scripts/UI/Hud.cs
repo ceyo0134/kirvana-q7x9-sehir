@@ -1078,7 +1078,6 @@ namespace Kirvana
             {
                 for (int i = 0; i < CarMods.SpoilerNames.Length; i++)
                 {
-                    if (i != 0 && i != CarMods.SpoilerOnly) continue;
                     int ii = i;
                     if (ModRow(new Rect(0, y, ow, rh), CarMods.SpoilerNames[i], PriceTag(sv.spoiler == i, i == 0, CarMods.SpoilerPrice[i]), p.spoiler == i, sv.spoiler == i)) ModSet(m => m.spoiler = ii);
                     y += rh + gp;

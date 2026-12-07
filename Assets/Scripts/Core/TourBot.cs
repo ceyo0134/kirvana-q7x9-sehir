@@ -429,7 +429,6 @@ namespace Kirvana
                 if (CarMods.NoSpoiler(d.model)) { Destroy(v.gameObject); yield return null; continue; }
                 for (int k = 0; k <= CarMods.SpoilerKeys.Length - 1; k++)
                 {
-                    if (k != 0 && k != CarMods.SpoilerOnly) continue;
                     CarMods.Apply(v, new ModData { paint = 3, spoiler = k, spoilerMat = 2 });
                     yield return W(0.15f);
                     Transform vt = v.transform;

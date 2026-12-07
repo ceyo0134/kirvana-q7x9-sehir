@@ -1422,11 +1422,11 @@ namespace Kirvana
 
         void Spoiler(ModData m)
         {
-            if (m.spoiler > 0 && (CarMods.NoSpoiler(v.def.model) || m.spoiler != CarMods.SpoilerOnly || v.VisualModel != v.def.model))
+            if (m.spoiler > 0 && (CarMods.NoSpoiler(v.def.model) || v.VisualModel != v.def.model || m.spoiler >= CarMods.SpoilerNames.Length))
             {
                 m = JsonUtility.FromJson<ModData>(JsonUtility.ToJson(m));
-                // eski kayitlardaki diger spoylerler tek modele cevrilir; ozel kitin kendi kanadi var
-                m.spoiler = CarMods.NoSpoiler(v.def.model) || v.VisualModel != v.def.model ? 0 : CarMods.SpoilerOnly;
+                // spor araba degilse spoyler yok; ozel kitin kendi kanadi var
+                m.spoiler = 0;
             }
             StockWing(m.spoiler > 0);
             int key = m.spoiler * 100 + m.spoilerMat * 10 + (m.paint + 1) * 1000 + m.finish * 100000;
