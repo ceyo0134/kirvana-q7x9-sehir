@@ -264,6 +264,7 @@ namespace Kirvana
             bool host = IsHost;
             string pid = MyPid;
             if (host) { Broadcast(M_CLOSE, (ref DataStreamWriter w) => { }, true, -1); try { driver.ScheduleUpdate().Complete(); } catch { } }
+            else if (state == 3 && driverOn) { int mid = myId; try { Send(server, M_LEAVE, (ref DataStreamWriter w) => w.WriteInt(mid), true); driver.ScheduleUpdate().Complete(); } catch { } }
             Cleanup();
             status = why ?? "Odadan çıktın.";
             if (!string.IsNullOrEmpty(why) && Game.I != null) Game.I.Message(why, 3.5f);
@@ -693,7 +694,7 @@ namespace Kirvana
                     return;
                 case M_LEAVE:
                     {
-                        if (IsHost) return;
+                        if (IsHost) { DropConn(con); try { driver.Disconnect(con); } catch { } return; }
                         int id = rd.ReadInt();
                         RemotePlayer r;
                         if (remotes.TryGetValue(id, out r)) { AddChat(r.name + " ayrıldı."); DestroyRemote(r); remotes.Remove(id); }
