@@ -405,7 +405,29 @@ namespace Kirvana
             g.top = t;
         }
 
-        public struct Fit { public float sc, baseY, zc, gapAvg, gapMax, width; public bool ok; public string note; }
+        public struct Fit { public float sc, baseY, zc, zr, gapAvg, gapMax, width; public bool ok; public string note; }
+
+        static readonly Dictionary<string, float> zoneCache = new Dictionary<string, float>();
+
+        /// <summary>
+        /// Arabanin spoyler yeri (arka kenar z): GT kanadiyla bir kez bulunur, butun spoylerler ayni bolgeye takilir
+        /// (ayni arabada biri tavana biri bagaja gitmesin).
+        /// </summary>
+        public static float Zone(Geo g, string model)
+        {
+            float z;
+            if (zoneCache.TryGetValue(model, out z)) return z;
+            z = float.NaN;
+            GameObject pf = Resources.Load<GameObject>("Props/s_gt");
+            MeshFilter mf = pf != null ? pf.GetComponent<MeshFilter>() : null;
+            if (mf != null && mf.sharedMesh != null)
+            {
+                Fit f = FitSpoiler(g, mf.sharedMesh, "s_gt", float.NaN);
+                if (f.ok) z = f.zr;
+            }
+            zoneCache[model] = z;
+            return z;
+        }
 
         static readonly Dictionary<string, Vector3[]> spVertCache = new Dictionary<string, Vector3[]>();
 
@@ -414,7 +436,7 @@ namespace Kirvana
         /// govdeye girmeyecek en alcak yukseklige indirilir, ayaklarin govdeye degme boslugu olculur.
         /// Ayaklari yuzeye en iyi oturan, en arkadaki konum secilir.
         /// </summary>
-        public static Fit FitSpoiler(Geo g, Mesh mesh, string key)
+        public static Fit FitSpoiler(Geo g, Mesh mesh, string key, float zone)
         {
             Fit best = new Fit { ok = false };
             if (g.top == null || mesh == null || !mesh.isReadable) return best;
@@ -431,20 +453,30 @@ namespace Kirvana
             }
             bool lip = key == "s_lip";
             float footH = pb.min.y + pb.size.y * (lip ? 0.25f : 0.07f);
-            float bestScore = float.MaxValue;
+            float bestScore = float.MaxValue, bestScoreOk = float.MaxValue;
+            Fit bestOk = new Fit { ok = false };
             float zStart = g.minZ, zEnd = g.minZ + g.length * 0.48f;
+            if (!float.IsNaN(zone)) { zStart = Mathf.Max(g.minZ, zone - 0.12f); zEnd = Mathf.Min(zEnd, zone + 0.3f); }
             for (float zr = zStart; zr <= zEnd; zr += 0.02f)
             {
                 // bu konumda yuzeyin genisligi: orta cizgi yuksekliginin 8 cm altina kadar olan kisim
                 float zProbe = zr + 0.12f;
                 float midTop = g.Top(0f, zProbe);
                 if (float.IsNegativeInfinity(midTop)) continue;
+                // kanat genisligi: bu konumdan 50 cm one kadar govdenin en genis ust yuzeyi (kuyruk daralsa da kanat dar kalmasin)
                 float span = 0f;
-                for (float x = 0f; x < g.width * 0.5f; x += g.hcell)
+                for (float zp = zr + 0.04f; zp <= zr + 0.5f; zp += 0.06f)
                 {
-                    float tl = g.Top(x, zProbe), tr = g.Top(-x, zProbe);
-                    if (tl < midTop - 0.25f || tr < midTop - 0.25f) break;
-                    span = x;
+                    float mt = g.Top(0f, zp);
+                    if (float.IsNegativeInfinity(mt)) continue;
+                    float sp = 0f;
+                    for (float x = 0f; x < g.width * 0.5f; x += g.hcell)
+                    {
+                        float tl = g.Top(x, zp), tr = g.Top(-x, zp);
+                        if (tl < mt - 0.25f || tr < mt - 0.25f) break;
+                        sp = x;
+                    }
+                    if (sp > span) span = sp;
                 }
                 float width = Mathf.Clamp(Mathf.Min(span * 2f * (lip ? 0.9f : 0.94f), g.width * 0.9f), 0.8f, 2.1f);
                 float sc = width / Mathf.Max(0.1f, pb.size.x);
@@ -477,13 +509,12 @@ namespace Kirvana
                 float ga = gs / gn;
                 float airF = air / (float)(gn + air);
                 float score = ga * 10f + gm * 4f + airF * 3f + (zr - zStart) * 1.5f;
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    best = new Fit { ok = true, sc = sc, baseY = baseY, zc = zc, gapAvg = ga, gapMax = gm, width = width, note = "hava=" + airF.ToString("0.00") };
-                }
+                Fit cand = new Fit { ok = true, sc = sc, baseY = baseY, zc = zc, zr = zr, gapAvg = ga, gapMax = gm, width = width, note = "hava=" + airF.ToString("0.00") };
+                if (score < bestScore) { bestScore = score; best = cand; }
+                // ayaklar havada kalmasin: en buyuk bosluk 5 cm'den azsa oncelik bunlarda
+                if (gm <= 0.05f && airF < 0.05f && score < bestScoreOk) { bestScoreOk = score; bestOk = cand; }
             }
-            return best;
+            return bestOk.ok ? bestOk : best;
         }
 
         public static Geo Measure(Vehicle v)
@@ -982,7 +1013,7 @@ namespace Kirvana
                 }
                 strutCache[key] = strut;
             }
-            CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key);
+            CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key, CarMods.Zone(g, v.def.model));
             float sc, py, pz;
             if (fit.ok)
             {
