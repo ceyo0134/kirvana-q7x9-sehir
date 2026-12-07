@@ -418,6 +418,32 @@ namespace Kirvana
             float z;
             if (zoneCache.TryGetValue(model, out z)) return z;
             z = float.NaN;
+            // bagaj kapagi (yatay arka yuzey) yoksa — hatchback, SUV, van, station — spoyler tavanin arka kenarina takilir
+            if (g.top != null)
+            {
+                float zEndP = g.minZ + g.length * 0.55f, roofMax = float.NegativeInfinity;
+                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) roofMax = Mathf.Max(roofMax, g.Top(0f, zz));
+                float hMin = g.minY + (g.maxY - g.minY) * 0.55f, z0 = float.NaN;
+                for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (g.Top(0f, zz) >= hMin) { z0 = zz; break; }
+                bool deck = false;
+                if (!float.IsNaN(z0))
+                {
+                    float lo = float.MaxValue, hi = float.MinValue, sum = 0f; int n = 0;
+                    for (float zz = z0 + 0.04f; zz < z0 + 0.4f; zz += g.hcell)
+                    {
+                        float t = g.Top(0f, zz);
+                        if (float.IsNegativeInfinity(t)) continue;
+                        lo = Mathf.Min(lo, t); hi = Mathf.Max(hi, t); sum += t; n++;
+                    }
+                    deck = n > 5 && hi - lo < 0.1f && sum / n < roofMax - 0.2f;
+                }
+                if (!deck)
+                {
+                    float edge = float.NaN;
+                    for (float zz = g.minZ; zz < zEndP; zz += g.hcell) if (g.Top(0f, zz) >= roofMax - 0.06f) { edge = zz; break; }
+                    if (!float.IsNaN(edge)) { zoneCache[model] = edge - 0.05f; return edge - 0.05f; }
+                }
+            }
             GameObject pf = Resources.Load<GameObject>("Props/s_gt");
             MeshFilter mf = pf != null ? pf.GetComponent<MeshFilter>() : null;
             if (mf != null && mf.sharedMesh != null)
@@ -1108,6 +1134,7 @@ namespace Kirvana
                 strutCache[key] = strut;
             }
             CarMods.Fit fit = CarMods.FitSpoiler(g, mesh, key, CarMods.Zone(g, v.def.model));
+            if (!fit.ok) fit = CarMods.FitSpoiler(g, mesh, key, float.NaN);
             float sc, py, pz;
             if (fit.ok)
             {
