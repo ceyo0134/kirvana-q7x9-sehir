@@ -30,6 +30,7 @@ namespace Kirvana
         public float airT, driftScore, driftIdle;
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
+        [System.NonSerialized] public float camber;   // derece: tekerin ustu ice yatar (modifiye)
         [System.NonSerialized] public float enginePitchMul = 1f, engineVolMul = 1f, nitroEff = 1f;
         [System.NonSerialized] public bool owned;
         public float SteerAngle { get { return steerAngle; } }
@@ -423,7 +424,8 @@ namespace Kirvana
                 if (spin[i] > 360f) spin[i] -= 360f; else if (spin[i] < -360f) spin[i] += 360f;
                 float off = Mathf.Clamp(REST - springLen[i], -0.12f, 0.2f);
                 wheels[i].localPosition = wheelPos[i] + Vector3.up * off;
-                wheels[i].localRotation = Quaternion.Euler(0f, front[i] ? steerAngle : 0f, 0f) * Quaternion.Euler(spin[i], 0f, 0f);
+                float cb = camber == 0f ? 0f : (wheelPos[i].x > 0f ? camber : -camber);
+                wheels[i].localRotation = Quaternion.Euler(0f, front[i] ? steerAngle : 0f, 0f) * Quaternion.Euler(0f, 0f, cb) * Quaternion.Euler(spin[i], 0f, 0f);
             }
             SkidTick(dt);
             if (engineSrc != null && isPlayer)

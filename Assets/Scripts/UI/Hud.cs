@@ -1091,6 +1091,31 @@ namespace Kirvana
                     y += rh + gp;
                 }
             }
+            else if (c == "KAMBER")
+            {
+                for (int i = 0; i < CarMods.CamberNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.CamberNames[i], PriceTag(sv.camber == i, i == 0, CarMods.CamberPrice[i]), p.camber == i, sv.camber == i)) ModSet(m => m.camber = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "Tekerlerin üstü içe yatar (stance görünüm).", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "BODY KIT" && ModShop.car != null && CarMods.NoKit(ModShop.car.def.model))
+            {
+                Shadow(new Rect(0, y, ow, 60 * S), "Body kit sadece spor arabalara takılabilir.", sub, new Color(1f, 0.85f, 0.4f));
+                y += 64 * S;
+            }
+            else if (c == "BODY KIT")
+            {
+                for (int i = 0; i < CarMods.KitNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.KitNames[i], PriceTag(sv.kit == i, i == 0, CarMods.KitPrice[i]), p.kit == i, sv.kit == i)) ModSet(m => m.kit = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "Ön lip, yan marşpiyel; yarış kitinde arka difüzör.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
             else if (c == "SÜSPANSİYON")
             {
                 Shadow(new Rect(0, y, ow, 30 * S), "YÜKSEKLİK", sub, new Color(1, 1, 1, 0.8f)); y += 34 * S;

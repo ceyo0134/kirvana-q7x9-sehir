@@ -25,6 +25,8 @@ namespace Kirvana
         public int exhaust = 0;      // 0 stok, 1 spor, 2 yaris (alev + patlama)
         public int number = 0;       // 0 yok, 1-99 yaris numarasi
         public int engine, brakes, turbo, susp, nitro;
+        public int camber = 0;       // 0..4 (0, 3, 6, 9, 12 derece)
+        public int kit = 0;          // 0 yok, 1 sokak (govde rengi), 2 karbon, 3 yaris (karbon + difuzor) — sadece spor arabalar
 
         public ModData Clone() { return (ModData)MemberwiseClone(); }
     }
@@ -47,6 +49,11 @@ namespace Kirvana
         public static readonly int[] SpoilerPrice = { 0, 1800, 3200, 6500, 7500, 9500, 8500 };
         public static readonly string[] SpoilerKeys = { "", "s_lip", "s_street", "s_gt", "s_swan", "s_race", "s_double" };
         public static readonly string[] SpoilerMatNames = { "Gövde rengi", "Karbon", "Mat siyah" };
+        public static readonly string[] CamberNames = { "Stok (0°)", "Hafif (-3°)", "Spor (-6°)", "Stance (-9°)", "Aşırı stance (-12°)" };
+        public static readonly float[] CamberDeg = { 0f, 3f, 6f, 9f, 12f };
+        public static readonly int[] CamberPrice = { 0, 800, 1200, 1600, 2000 };
+        public static readonly string[] KitNames = { "Yok", "Sokak kiti (gövde rengi)", "Karbon kit", "Yarış kiti (karbon + difüzör)" };
+        public static readonly int[] KitPrice = { 0, 6000, 9500, 14000 };
         public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
         public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
         public static readonly int[] TintPrice = { 0, 400, 700, 1000 };
@@ -125,6 +132,8 @@ namespace Kirvana
             if (to.rimColor != from.rimColor && to.rimColor >= 0) l.Add(new Line { name = "Jant rengi: " + ColorNames[to.rimColor], price = 900 });
             if (to.caliper != from.caliper && to.caliper >= 0) l.Add(new Line { name = "Kaliper: " + ColorNames[to.caliper], price = 700 });
             if ((to.spoiler != from.spoiler || to.spoilerMat != from.spoilerMat) && to.spoiler > 0) l.Add(new Line { name = "Spoyler: " + SpoilerNames[to.spoiler], price = SpoilerPrice[to.spoiler] + (to.spoilerMat == 1 ? 1200 : 0) });
+            if (to.camber != from.camber && to.camber > 0) l.Add(new Line { name = "Kamber: " + CamberNames[to.camber], price = CamberPrice[to.camber] });
+            if (to.kit != from.kit && to.kit > 0) l.Add(new Line { name = "Body kit: " + KitNames[to.kit], price = KitPrice[to.kit] });
             if (to.height != from.height && to.height != 0) l.Add(new Line { name = "Yükseklik: " + HeightNames[to.height + 3], price = 1200 });
             if (to.tint != from.tint && to.tint > 0) l.Add(new Line { name = "Cam filmi: " + TintNames[to.tint], price = TintPrice[to.tint] });
             if (to.neon != from.neon && to.neon >= 0) l.Add(new Line { name = "Neon: " + ColorNames[to.neon], price = 3000 });
@@ -315,6 +324,169 @@ namespace Kirvana
             "bavaro_m", "g_dominator", "g_dominator_gtx", "g_alpha", "t_spor", "t_coupe" };
         public const int SpoilerOnly = 2;
         public static bool NoSpoiler(string model) { return !sportCars.Contains(model); }
+        public static bool NoKit(string model) { return !sportCars.Contains(model); }
+
+        static readonly Dictionary<string, Mesh> kitCache = new Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// Govdenin alt hattini olcup ona oturan body kit mesh'i uretir (arac koordinati):
+        /// on tamponun alt kenarini izleyen lip/splitter, iki yanda tekerler arasi marspiyel, (yaris kitinde) arka difuzor.
+        /// </summary>
+        public static Mesh KitMesh(Vehicle v, int k)
+        {
+            string ck = v.def.model + "|" + k;
+            Mesh cm;
+            if (kitCache.TryGetValue(ck, out cm)) return cm;
+            Transform bt = v.transform.Find("body");
+            MeshFilter mf = bt != null ? bt.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) { kitCache[ck] = null; return null; }
+            Vector3 off = bt.localPosition;
+            Vector3[] all = mf.sharedMesh.vertices;
+            Bounds b = v.body;
+            float L = b.size.z, W = b.size.x;
+            // teker konumlari ve yaricap
+            float fz = float.MinValue, rz = float.MaxValue, R = 0.33f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (v.wheelPos[i].z > fz) fz = v.wheelPos[i].z;
+                if (v.wheelPos[i].z < rz) rz = v.wheelPos[i].z;
+                if (v.radius[i] > 0.1f) R = v.radius[i];
+            }
+            // alt yari noktalari
+            List<Vector3> low = new List<Vector3>();
+            float yCut = b.min.y + b.size.y * 0.45f;
+            int st = Mathf.Max(1, all.Length / 60000);
+            for (int i = 0; i < all.Length; i += st) { Vector3 p = all[i] + off; if (p.y < yCut) low.Add(p); }
+            if (low.Count < 50) { kitCache[ck] = null; return null; }
+            List<Vector3> V = new List<Vector3>();
+            List<int> T = new List<int>();
+            const float bin = 0.05f;
+
+            // --- yan marspiyel: arka tekerin onu ile on tekerin arkasi arasi
+            float zA = rz + R + 0.1f, zB = fz - R - 0.1f;
+            if (zB - zA > 0.4f)
+            {
+                int n = Mathf.CeilToInt((zB - zA) / bin) + 1;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float[] sx = new float[n], sy = new float[n];
+                    for (int j = 0; j < n; j++)
+                    {
+                        float z = zA + j * bin, minY = float.MaxValue;
+                        foreach (Vector3 p in low) if (Mathf.Abs(p.z - z) < bin && p.x * s > 0f && p.y < minY) minY = p.y;
+                        float ox = 0f;
+                        foreach (Vector3 p in low) if (Mathf.Abs(p.z - z) < bin && p.y < minY + 0.2f && p.x * s > ox) ox = p.x * s;
+                        sx[j] = ox; sy[j] = minY < float.MaxValue ? minY : b.min.y + 0.15f;
+                    }
+                    Smooth(sx, 3); Smooth(sy, 3);
+                    // kesit: govdeye 2 cm gomulu ust, disari 3,5 cm, esigin 4 cm altina
+                    Vector2[] sec = { new Vector2(-0.025f, 0.06f), new Vector2(0.03f, 0.05f), new Vector2(0.035f, -0.025f), new Vector2(0.01f, -0.04f), new Vector2(-0.04f, -0.04f) };
+                    Extrude(V, T, n, j => new Vector3(0f, sy[j], zA + j * bin), j => sx[j], sec, s, true);
+                }
+            }
+            // --- on lip / splitter: on tamponun alt kenarini izler
+            {
+                float minYf = float.MaxValue;
+                foreach (Vector3 p in low) if (p.z > b.max.z - 0.45f && p.y < minYf) minYf = p.y;
+                float halfW = 0f;
+                foreach (Vector3 p in low) if (p.z > b.max.z - 0.3f && p.y < minYf + 0.12f && Mathf.Abs(p.x) > halfW) halfW = Mathf.Abs(p.x);
+                halfW *= 0.94f;
+                int n = Mathf.Max(4, Mathf.CeilToInt(halfW * 2f / bin) + 1);
+                float[] fzs = new float[n], fys = new float[n];
+                for (int j = 0; j < n; j++)
+                {
+                    float x = -halfW + j * (halfW * 2f / (n - 1)), mz = float.MinValue, my = float.MaxValue;
+                    foreach (Vector3 p in low) if (Mathf.Abs(p.x - x) < bin && p.z > b.max.z - 0.6f && p.y < minYf + 0.16f) { if (p.z > mz) mz = p.z; if (p.y < my) my = p.y; }
+                    fzs[j] = mz > float.MinValue ? mz : b.max.z - 0.1f; fys[j] = my < float.MaxValue ? my : minYf;
+                }
+                Smooth(fzs, 2); Smooth(fys, 2);
+                float lipOut = k == 3 ? 0.09f : 0.06f;
+                // kesit (y, z goreli): govdenin 12 cm icinden one lipOut kadar tasar, 2,5 cm kalin
+                Vector2[] sec = { new Vector2(0.025f, -0.12f), new Vector2(0.02f, lipOut - 0.01f), new Vector2(0.0f, lipOut), new Vector2(-0.012f, lipOut - 0.005f), new Vector2(-0.012f, -0.12f) };
+                int b0 = V.Count;
+                for (int j = 0; j < n; j++)
+                {
+                    float x = -halfW + j * (halfW * 2f / (n - 1));
+                    float taper = Mathf.Clamp01((halfW - Mathf.Abs(x)) / 0.12f) * 0.7f + 0.3f;
+                    foreach (Vector2 q in sec) V.Add(new Vector3(x, fys[j] - 0.005f + q.x, fzs[j] + (q.y > 0f ? q.y * taper : q.y)));
+                }
+                Strip(T, b0, n, sec.Length, false);
+                Cap(V, T, b0, sec.Length, false); Cap(V, T, b0 + (n - 1) * sec.Length, sec.Length, true);
+            }
+            // --- arka difuzor (yaris kiti)
+            if (k == 3)
+            {
+                float minYr = float.MaxValue, backZ = float.MaxValue;
+                foreach (Vector3 p in low) if (p.z < b.min.z + 0.45f && p.y < minYr) minYr = p.y;
+                foreach (Vector3 p in low) if (p.y < minYr + 0.15f && Mathf.Abs(p.x) < W * 0.3f && p.z < backZ) backZ = p.z;
+                float hw = W * 0.36f, y0 = minYr - 0.005f, z0 = backZ - 0.02f, z1 = backZ + 0.42f;
+                Box(V, T, new Vector3(0f, y0, (z0 + z1) * 0.5f), new Vector3(hw * 2f, 0.015f, z1 - z0));
+                for (int f = 0; f < 5; f++)
+                {
+                    float x = -hw * 0.8f + f * (hw * 1.6f / 4f);
+                    Box(V, T, new Vector3(x, y0 + 0.05f, z0 + 0.16f), new Vector3(0.012f, 0.1f, 0.32f));
+                }
+            }
+            Mesh mesh = new Mesh { name = "bodykit_" + v.def.model };
+            if (V.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(V); mesh.SetTriangles(T, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            kitCache[ck] = mesh;
+            return mesh;
+        }
+
+        static void Smooth(float[] a, int r)
+        {
+            float[] c = (float[])a.Clone();
+            for (int i = 0; i < a.Length; i++)
+            {
+                float s = 0f; int n = 0;
+                for (int j = Mathf.Max(0, i - r); j <= Mathf.Min(a.Length - 1, i + r); j++) { s += c[j]; n++; }
+                a[i] = s / n;
+            }
+        }
+
+        // kesit boyunca z yonunde cekim (marspiyel): sec.x = disari (x), sec.y = yukari (y)
+        static void Extrude(List<Vector3> V, List<int> T, int n, System.Func<int, Vector3> basePt, System.Func<int, float> outX, Vector2[] sec, int side, bool caps)
+        {
+            int b0 = V.Count;
+            for (int j = 0; j < n; j++)
+            {
+                Vector3 bp = basePt(j); float ox = outX(j);
+                float t = Mathf.Clamp01(Mathf.Min(j, n - 1 - j) / 3f) * 0.6f + 0.4f;   // uclarda incelir
+                foreach (Vector2 q in sec) V.Add(new Vector3(side * (ox + (q.x > 0f ? q.x * t : q.x)), bp.y + q.y * (q.y < 0f ? t : 1f), bp.z));
+            }
+            Strip(T, b0, n, sec.Length, side < 0);
+            if (caps) { Cap(V, T, b0, sec.Length, side > 0); Cap(V, T, b0 + (n - 1) * sec.Length, sec.Length, side < 0); }
+        }
+
+        static void Strip(List<int> T, int b0, int n, int m, bool flip)
+        {
+            for (int j = 0; j < n - 1; j++)
+                for (int q = 0; q < m; q++)
+                {
+                    int a = b0 + j * m + q, b = b0 + j * m + (q + 1) % m, c = a + m, d = b + m;
+                    if (!flip) { T.Add(a); T.Add(c); T.Add(b); T.Add(b); T.Add(c); T.Add(d); }
+                    else { T.Add(a); T.Add(b); T.Add(c); T.Add(b); T.Add(d); T.Add(c); }
+                }
+        }
+
+        static void Cap(List<Vector3> V, List<int> T, int b0, int m, bool flip)
+        {
+            for (int q = 1; q < m - 1; q++)
+            {
+                if (!flip) { T.Add(b0); T.Add(b0 + q); T.Add(b0 + q + 1); }
+                else { T.Add(b0); T.Add(b0 + q + 1); T.Add(b0 + q); }
+            }
+        }
+
+        static void Box(List<Vector3> V, List<int> T, Vector3 c, Vector3 s)
+        {
+            int b0 = V.Count; Vector3 h = s * 0.5f;
+            for (int i = 0; i < 8; i++) V.Add(c + new Vector3((i & 1) == 0 ? -h.x : h.x, (i & 2) == 0 ? -h.y : h.y, (i & 4) == 0 ? -h.z : h.z));
+            int[] f = { 0,2,1, 1,2,3, 4,5,6, 5,7,6, 0,1,4, 1,5,4, 2,6,3, 3,6,7, 0,4,2, 2,4,6, 1,3,5, 3,7,5 };
+            foreach (int i in f) T.Add(b0 + i);
+        }
 
         public static HashSet<long> WingSet(string model)
         {
@@ -737,7 +909,8 @@ namespace Kirvana
         Material[][] baseWheelMats = new Material[4][];
         readonly Dictionary<Material, Material> inst = new Dictionary<Material, Material>();
         Material lodBase, lodInst;
-        GameObject spoiler, neon, plateGo, numL, numR;
+        GameObject spoiler, neon, plateGo, numL, numR, kitGo;
+        int kitKey = -999;
         Transform[] hubs;
         GameObject[] calipers;
         Material caliperMat;
@@ -885,11 +1058,13 @@ namespace Kirvana
             Lod(m);
             Calipers(m);
             Spoiler(m);
+            BodyKit(m);
             Neon(m);
             Plate(m);
             Number(m);
             // yukseklik
             for (int i = 0; i < 4 && i < baseWheelPos.Length; i++) v.wheelPos[i] = baseWheelPos[i] + Vector3.up * (-m.height * 0.025f);
+            v.camber = CarMods.CamberDeg[Mathf.Clamp(m.camber, 0, CarMods.CamberDeg.Length - 1)];
             v.smokeTint = m.smoke > 0 ? CarMods.Colors[m.smoke - 1] : Color.clear;
             v.enginePitchMul = m.exhaust == 0 ? 1f : (m.exhaust == 1 ? 0.92f : 0.86f);
             v.engineVolMul = m.exhaust == 0 ? 1f : (m.exhaust == 1 ? 1.35f : 1.6f);
@@ -1190,6 +1365,26 @@ namespace Kirvana
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             }
             return true;
+        }
+
+        // ---------------- BODY KIT (sadece spor arabalar): on lip/splitter, yan marspiyel, arka difuzor ----------------
+        void BodyKit(ModData m)
+        {
+            int k = CarMods.NoSpoiler(v.def.model) ? 0 : Mathf.Clamp(m.kit, 0, 3);
+            int key = k * 100000 + (m.paint + 1) * 100 + m.finish;
+            if (key == kitKey && (kitGo != null || k == 0)) return;
+            kitKey = key;
+            if (kitGo != null) Destroy(kitGo);
+            kitGo = null;
+            if (k == 0) return;
+            Material mat = k == 1 ? CurrentPaint() : Mats.Color(new Color(0.045f, 0.045f, 0.05f), 0.4f, 0.85f);
+            Mesh mesh = CarMods.KitMesh(v, k);
+            if (mesh == null) return;
+            kitGo = Under("bodykit");
+            kitGo.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer r = kitGo.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         }
 
         static void Piece(Transform parent, Vector3 pos, Vector3 scale, float rotX, Material mat)

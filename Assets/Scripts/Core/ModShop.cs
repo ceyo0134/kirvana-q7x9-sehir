@@ -9,7 +9,7 @@ namespace Kirvana
     /// </summary>
     public static class ModShop
     {
-        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "SÜSPANSİYON", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "YARIŞ NO", "PERFORMANS" };
+        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "BODY KIT", "SÜSPANSİYON", "KAMBER", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "YARIŞ NO", "PERFORMANS" };
         public static Vehicle car;
         public static ModData saved, pending;
         public static int cat;
@@ -102,6 +102,8 @@ namespace Kirvana
             else if (c == "FARLAR") { yaw = carYaw + 200f; pitch = 9f; dist = car.length * 0.65f + 2.2f; tgt = ct.TransformPoint(new Vector3(0f, car.roofY * 0.45f, car.body.max.z - 0.4f)); }
             else if (c == "JANT" || c == "KALİPER") { yaw = carYaw - 120f; pitch = 6f; dist = 2.9f; tgt = ct.TransformPoint(car.wheelPos[1] + new Vector3(0f, 0.05f, 0f)); }
             else if (c == "NEON" || c == "SÜSPANSİYON") { yaw = carYaw + 95f; pitch = 3f; dist = car.length * 0.9f + 2.2f; tgt = ct.TransformPoint(new Vector3(0f, 0.45f, car.body.center.z)); }
+            else if (c == "KAMBER") { yaw = carYaw + 180f; pitch = 4f; dist = car.length * 0.55f + 2.6f; tgt = ct.TransformPoint(new Vector3(0f, 0.45f, car.body.min.z + 0.3f)); }
+            else if (c == "BODY KIT") { yaw = carYaw + 215f; pitch = 6f; dist = car.length * 0.8f + 2.4f; tgt = ct.TransformPoint(new Vector3(0f, 0.4f, car.body.center.z + car.length * 0.15f)); }
             else if (c == "YARIŞ NO") { yaw = carYaw + 92f; pitch = 8f; dist = car.length * 0.8f + 2f; }
             else if (c == "CAM FİLMİ") { yaw = carYaw + 130f; pitch = 10f; }
             yaw += userYaw;
