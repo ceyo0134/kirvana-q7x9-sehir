@@ -671,6 +671,9 @@ namespace Kirvana
                     MiniBlip(m.raceCps[i], pp, k, new Color(1f, 0.8f, 0.15f, 0.85f), 12, false, (i + 1).ToString());
             if (m != null && m.hasTarget) MiniBlip(m.target, pp, k, new Color(1f, 0.95f, 0.2f), Mathf.Repeat(Time.time * 2f, 1f) < 0.5f ? 18 : 15, true, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
             else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
+            if (Online.InRoom && Online.I != null)
+                foreach (RemotePlayer rp in Online.I.remotes.Values)
+                    if (rp.placed) MiniBlip(rp.drawPos, pp, k, new Color(1f, 0.35f, 0.75f), 16, true, string.IsNullOrEmpty(rp.name) ? "?" : rp.name.Substring(0, 1).ToUpperInvariant());
             float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
             Matrix4x4 old = GUI.matrix;
             GUIUtility.RotateAroundPivot(yaw, r.center);
@@ -1604,6 +1607,8 @@ namespace Kirvana
                     float bx = row.xMax;
                     if (o.CanKick(r) && r.id != 0) { bx -= 74 * S; if (Btn(new Rect(bx, row.y + 4 * S, 70 * S, row.height - 8 * S), "AT", St(sBtn, 17))) o.Kick(r.id); }
                     if (Account.I.IsFounder) { bx -= 104 * S; if (Btn(new Rect(bx, row.y + 4 * S, 100 * S, row.height - 8 * S), "+10 BİN", St(sBtn, 16))) o.Give(r.id, 10000); }
+                    if (r.lastT > 0f) { bx -= 134 * S; if (Btn(new Rect(bx, row.y + 4 * S, 130 * S, row.height - 8 * S), "YANINA GİT", St(sBtn, 15))) { o.GoTo(r); if (Game.I != null && Game.I.state == GameState.Phone) Game.I.SetState(GameState.Playing); } }
+                    else { bx -= 134 * S; Shadow(new Rect(bx, row.y, 130 * S, row.height), "bağlanıyor...", St(sCenter, 14), new Color(1f, 0.85f, 0.3f)); }
                     ri++;
                 }
                 GUI.EndScrollView();
@@ -1855,7 +1860,7 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.7", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.8", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()

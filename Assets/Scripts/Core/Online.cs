@@ -66,7 +66,8 @@ namespace Kirvana
         int nextId = 1;
         float heartbeatT, sendT, quotaT, modsT;
         string lastModsSent = "", lastModelSent = "";
-        bool helloDone;
+        bool helloDone, meetHost;
+        float connectT;
 
         const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11;
 
@@ -189,7 +190,7 @@ namespace Kirvana
                 StartDriver(ref rd);
                 server = driver.Connect(rd.Endpoint);
                 roomName = lobby.Name; roomCode = lobby.LobbyCode; maxPlayers = lobby.MaxPlayers;
-                helloDone = false;
+                helloDone = false; meetHost = true; connectT = 15f;
                 state = 3; quotaT = 60f;
                 status = "Bağlanılıyor...";
                 OnEnterRoom();
@@ -334,6 +335,12 @@ namespace Kirvana
                 }
             }
             if (!driverOn) return;
+            // oda sahibine baglanamazsa bekleyip durma
+            if (state == 3 && !helloDone)
+            {
+                connectT -= dt;
+                if (connectT <= 0f) { Leave("Oda sahibine bağlanılamadı. Oda kapanmış ya da sahibi oyundan çıkmış olabilir, odaları YENİLE."); return; }
+            }
             // kendi durumunu gonder (saniyede 12)
             sendT -= dt;
             if (sendT <= 0f) { sendT = 1f / 12f; SendState(); }
@@ -457,6 +464,7 @@ namespace Kirvana
                 case M_WELCOME:
                     myId = rd.ReadInt(); mode = RStr(ref rd); helloDone = true; lastModsSent = ""; lastModelSent = "~";
                     status = "Odadasın: " + roomName;
+                    if (Game.I != null) Game.I.Message("Odaya bağlandın! Oda sahibinin yanına gidiliyor...", 3f);
                     break;
                 case M_INFO:
                     {
@@ -651,6 +659,11 @@ namespace Kirvana
         {
             if (!InRoom) return;
             float dt = Time.deltaTime;
+            if (meetHost && helloDone)
+            {
+                RemotePlayer h;
+                if (remotes.TryGetValue(0, out h) && h.lastT > 0f) { meetHost = false; GoTo(h); }
+            }
             foreach (RemotePlayer r in remotes.Values)
             {
                 if (r.lastT <= 0f) continue;
@@ -663,7 +676,10 @@ namespace Kirvana
                 r.drawRot = Quaternion.Slerp(r.drawRot, r.rot, k);
                 if (r.inCar && !string.IsNullOrEmpty(r.model))
                 {
-                    if (r.car == null || r.carModel != r.model) MakeCar(r);
+                    if (r.car == null || r.carModel != r.model)
+                    {
+                        try { MakeCar(r); } catch (Exception e) { Debug.LogWarning("online araba: " + e); r.carModel = r.model; }
+                    }
                     if (r.car != null)
                     {
                         if (r.carMods != r.mods) ApplyMods(r);
@@ -705,7 +721,8 @@ namespace Kirvana
             if (r.car == null) return;
             ModData m = null;
             if (!string.IsNullOrEmpty(r.mods)) { try { m = JsonUtility.FromJson<ModData>(r.mods); } catch { m = null; } }
-            CarMods.Apply(r.car, m ?? new ModData());
+            try { CarMods.Apply(r.car, m ?? new ModData()); }
+            catch (Exception e) { Debug.LogWarning("online mod: " + e); }
         }
 
         void MakeAvatar(RemotePlayer r)
@@ -726,6 +743,29 @@ namespace Kirvana
         }
 
         /// <summary>Hud icin: isim etiketleri (dunya konumu).</summary>
+        // bir oyuncunun yanina isinlan (arabadaysan arabayla)
+        public void GoTo(RemotePlayer r)
+        {
+            Game g = Game.I;
+            if (g == null || g.player == null || r == null || r.lastT <= 0f) return;
+            Vector3 f = Util.Flat(r.rot * Vector3.forward);
+            if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+            f.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, f);
+            bool car = g.inCar && g.car != null;
+            float back = car ? 9f : 3f;
+            Vector3[] tries = { r.pos - f * back, r.pos + right * 4f - f * 6f, r.pos - right * 4f - f * 6f, r.pos + f * back, r.pos - f * 15f };
+            Vector3 p = tries[0];
+            foreach (Vector3 c in tries) if (Util.Free(c, car ? 2.4f : 0.8f)) { p = c; break; }
+            if (car)
+            {
+                g.car.transform.SetPositionAndRotation(p + Vector3.up * 1.2f, Quaternion.LookRotation(f));
+                if (g.car.rb != null) { g.car.rb.velocity = Vector3.zero; g.car.rb.angularVelocity = Vector3.zero; }
+            }
+            else g.player.Teleport(p + Vector3.up * 0.3f, Quaternion.LookRotation(f).eulerAngles.y);
+            sendT = 0f;
+        }
+
         public Vector3 TagPos(RemotePlayer r)
         {
             if (r.inCar && r.car != null) return r.car.transform.position + Vector3.up * (r.car.roofY + 0.6f);
