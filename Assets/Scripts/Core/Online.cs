@@ -6,6 +6,7 @@ using UnityEngine;
 using Unity.Collections;
 using Unity.Networking.Transport;
 using Unity.Networking.Transport.Relay;
+using Unity.Networking.Transport.Utilities;
 using Unity.Services.Authentication;
 using Unity.Services.CloudSave;
 using Unity.Services.Lobbies;
