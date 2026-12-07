@@ -1,0 +1,67 @@
+Ceyo City — Tescilli Yazılım Lisansı / Proprietary Software License
+
+Copyright (c) 2026 ceyo0134. Tüm hakları saklıdır. All rights reserved.
+
+TÜRKÇE
+
+1. Bu depodaki yazılım, kaynak kod, oyun tasarımı, harita, metinler, görseller ve diğer
+   tüm içerik ("Eser") ceyo0134'a aittir ve telif hakkı kanunlarıyla korunmaktadır
+   (5846 sayılı Fikir ve Sanat Eserleri Kanunu ve uluslararası telif anlaşmaları).
+
+2. Bu Eser açık kaynak DEĞİLDİR. Bu lisans hiç kimseye kullanma, kopyalama, değiştirme,
+   birleştirme, yayımlama, dağıtma, alt lisans verme, satma, kiralama, derlenmiş halini
+   (APK vb.) dağıtma, tersine mühendislik (decompile) yapma ya da Eser'den türetilmiş
+   bir iş oluşturma hakkı VERMEZ.
+
+3. Eser'in veya herhangi bir parçasının Google Play, App Store ya da başka bir mağaza,
+   site veya platformda yayımlanması, ceyo0134'un önceden verdiği yazılı izin olmadan
+   kesinlikle yasaktır.
+
+4. Deponun herkese açık (public) olarak görünür olduğu dönemler, bu hakların hiçbirinden
+   vazgeçildiği anlamına gelmez. GitHub Kullanım Koşulları gereği tanınan tek izin,
+   deponun GitHub sitesi içinde görüntülenmesi ve GitHub üzerinde fork'lanmasıdır;
+   bu izin GitHub dışında herhangi bir kullanımı kapsamaz.
+
+5. Bu lisansa aykırı her kullanım telif hakkı ihlalidir. Hak sahibi; mağazalardan
+   kaldırma (DMCA dahil) talebi, tazminat ve diğer tüm yasal yollara başvurma hakkını
+   saklı tutar.
+
+6. Üçüncü taraf içerikleri (ör. Unity, kullanılan paketler, dışarıdan alınan 3B modeller,
+   dokular, yazı tipleri) kendi sahiplerinin lisanslarına tabidir; bu lisans onlar
+   üzerinde hak iddia etmez.
+
+7. Eser "OLDUĞU GİBİ" sunulur; hiçbir garanti verilmez ve hak sahibi kullanımdan doğan
+   hiçbir zarardan sorumlu tutulamaz.
+
+İzin talepleri için: GitHub üzerinden ceyo0134 ile iletişime geçin.
+
+ENGLISH
+
+1. The software, source code, game design, maps, texts, images and all other content in
+   this repository (the "Work") are owned by ceyo0134 and protected by copyright law.
+
+2. The Work is NOT open source. No permission is granted to use, copy, modify, merge,
+   publish, distribute, sublicense, sell, rent, distribute compiled builds (APK etc.),
+   reverse engineer (decompile) or create derivative works of the Work.
+
+3. Publishing the Work or any part of it on Google Play, the App Store or any other store,
+   website or platform without prior written permission from ceyo0134 is strictly
+   prohibited.
+
+4. Any period during which this repository is publicly visible does not waive any of these
+   rights. The only permission granted is the one required by the GitHub Terms of Service:
+   viewing and forking the repository within GitHub. It does not cover any use outside
+   GitHub.
+
+5. Any use in violation of this license is copyright infringement. The owner reserves the
+   right to request takedowns (including DMCA notices), claim damages and pursue all other
+   legal remedies.
+
+6. Third-party content (e.g. Unity, packages, externally sourced 3D models, textures,
+   fonts) remains subject to the licenses of its respective owners; this license makes no
+   claim over it.
+
+7. The Work is provided "AS IS", without warranty of any kind, and the owner shall not be
+   liable for any damages arising from its use.
+
+For permission requests, contact ceyo0134 via GitHub.

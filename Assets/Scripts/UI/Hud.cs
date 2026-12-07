@@ -2263,7 +2263,7 @@ namespace Kirvana
             Story st = Story.I;
             string prog = st != null ? (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) : "";
             Shadow(new Rect(0, y, W, 40 * S), prog + "     " + Loc.T("Para: ") + Util.Money(g.money) + "     " + Loc.T("Görev: ") + g.missionsDone, sCenter, Color.white);
-            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "ceyo0134", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 40 * S, W, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır", St(sCenter, 14, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         // telefon sayfa numarasi -> ana menude ayni sayfa (hesap 3, online 4, oda kur 5)
@@ -2319,7 +2319,7 @@ namespace Kirvana
             if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "ceyo0134  •  v2.8", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır  •  v2.9", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()
