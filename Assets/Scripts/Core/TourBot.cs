@@ -517,6 +517,31 @@ namespace Kirvana
             L("yaris sonu: durum=" + Race.I.state + " sure=" + Race.I.myTime.ToString("0.0") + " sonuc=" + Race.I.results.Count + " tur=" + Race.I.lap);
             yield return W(0.5f);
             yield return Shot("dunya_33_yaris_bitis");
+            // GPS: sehirden zirveye, kasabaya, piste rota yollari izlemeli
+            Race.I.Stop(null);
+            PutCar(v, City.Node(3, 3) + new Vector3(0f, 0f, 20f), Vector3.forward);
+            Vector3[] gt = { City.summit, City.townCenter + new Vector3(-32f, 0f, 0f), new Vector3(-150f, 0f, -800f) };
+            string[] gn = { "zirve", "kasaba", "pist" };
+            for (int q = 0; q < gt.Length; q++)
+            {
+                g.waypoint = gt[q]; g.hasWaypoint = true;
+                yield return W(1.2f);
+                float worst = 0f;
+                foreach (Vector3 rp in Gps.route)
+                {
+                    float best = 1e9f;
+                    foreach (RoadPath r in City.outRoads) foreach (Vector3 pp in r.pts) best = Mathf.Min(best, Util.FlatDist(pp, rp));
+                    if (Mathf.Abs(rp.x) < 285f && Mathf.Abs(rp.z) < 285f) best = 0f;
+                    if (rp.x > City.TownR(0) - 8f && rp.x < City.TownR(3) + 8f && rp.z > City.TownZ(0) - 8f && rp.z < City.TownZ(3) + 8f) best = 0f;
+                    worst = Mathf.Max(worst, best);
+                }
+                L("GPS " + gn[q] + ": nokta=" + Gps.route.Count + " uzunluk=" + Gps.total.ToString("0") + "m yoldan en uzak nokta=" + worst.ToString("0.0") + "m ipucu=" + Gps.hint);
+                g.SetState(GameState.Map);
+                yield return W(0.8f);
+                yield return Shot("dunya_4" + (5 + q) + "_gps_" + gn[q]);
+                g.SetState(GameState.Playing);
+            }
+            g.hasWaypoint = false;
             // haritalar
             g.SetState(GameState.Map);
             yield return W(0.8f);

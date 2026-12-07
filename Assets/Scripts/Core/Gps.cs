@@ -70,10 +70,174 @@ namespace Kirvana
             return d.z >= 0f ? 1 : 3;
         }
 
+        // ---------------------------------------------------------------- sehir disi dahil tum yol agi (otoban, dag yolu, kasaba, pist)
+        static List<Vector3> gv;
+        static List<List<int>> gadj;
+        static int graphRoads = -1;
+
+        static int GAdd(Vector3 p) { gv.Add(new Vector3(p.x, p.y, p.z)); gadj.Add(new List<int>()); return gv.Count - 1; }
+        static void GLink(int a, int b) { if (a == b || a < 0 || b < 0 || gadj[a].Contains(b)) return; gadj[a].Add(b); gadj[b].Add(a); }
+
+        static List<int> GChain(Vector3 a, Vector3 b, int ia, int ib, float step)
+        {
+            List<int> l = new List<int> { ia };
+            int k = Mathf.Max(1, Mathf.CeilToInt(Util.FlatDist(a, b) / step));
+            int prev = ia;
+            for (int i = 1; i < k; i++) { int n = GAdd(Vector3.Lerp(a, b, i / (float)k)); GLink(prev, n); prev = n; l.Add(n); }
+            GLink(prev, ib);
+            l.Add(ib);
+            return l;
+        }
+
+        static void BuildGraph()
+        {
+            gv = new List<Vector3>(); gadj = new List<List<int>>();
+            graphRoads = City.outRoads.Count;
+            // sehir izgarasi
+            int[,] cn = new int[NN, NN];
+            for (int i = 0; i < NN; i++) for (int j = 0; j < NN; j++) cn[i, j] = GAdd(City.Node(i, j));
+            for (int i = 0; i < NN; i++)
+                for (int j = 0; j < NN; j++)
+                {
+                    if (i + 1 < NN) GChain(City.Node(i, j), City.Node(i + 1, j), cn[i, j], cn[i + 1, j], 14f);
+                    if (j + 1 < NN) GChain(City.Node(i, j), City.Node(i, j + 1), cn[i, j], cn[i, j + 1], 14f);
+                }
+            // kasaba izgarasi
+            int[,] tn = new int[4, 4];
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) tn[i, j] = GAdd(new Vector3(City.TownR(i), 0f, City.TownZ(j)));
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 4; j++)
+                {
+                    if (i + 1 < 4) GChain(gv[tn[i, j]], gv[tn[i + 1, j]], tn[i, j], tn[i + 1, j], 14f);
+                    if (j + 1 < 4) GChain(gv[tn[i, j]], gv[tn[i, j + 1]], tn[i, j], tn[i, j + 1], 14f);
+                }
+            int fixedCount = gv.Count;
+            // sehir disi yollar: her biri ayri zincir
+            List<int[]> ends = new List<int[]>();
+            List<int> roadStart = new List<int>();
+            foreach (RoadPath r in City.outRoads)
+            {
+                int s0 = gv.Count;
+                roadStart.Add(s0);
+                List<Vector3> p = r.pts;
+                int prev = -1, first = -1;
+                float acc = 1e9f;
+                for (int i = 0; i < p.Count; i++)
+                {
+                    if (prev >= 0) acc += Util.FlatDist(p[i - 1], p[i]);
+                    bool last = i == p.Count - 1;
+                    if (acc < 12f && !last) continue;
+                    int n = GAdd(p[i]);
+                    if (prev >= 0) GLink(prev, n); else first = n;
+                    prev = n; acc = 0f;
+                }
+                if (r.loop) GLink(prev, first);
+                else ends.Add(new[] { first, prev, s0, gv.Count });
+            }
+            // kavsaklar: acik uclu yollarin uclarini baska bir yapinin en yakin noktasina bagla
+            foreach (int[] e in ends)
+                for (int u = 0; u < 2; u++)
+                {
+                    int me = e[u];
+                    int best = -1; float bd = 32f * 32f;
+                    for (int k = 0; k < gv.Count; k++)
+                    {
+                        if (k >= e[2] && k < e[3]) continue;   // ayni yol
+                        float d = (Util.Flat(gv[k]) - Util.Flat(gv[me])).sqrMagnitude;
+                        if (d < bd) { bd = d; best = k; }
+                    }
+                    if (best >= 0) GLink(me, best);
+                }
+        }
+
+        static bool InCity(Vector3 p) { float e = City.R(City.N) + 10f; return Mathf.Abs(p.x) < e && Mathf.Abs(p.z) < e; }
+
+        /// <summary>Noktayi agdaki en yakin kenara yansit.</summary>
+        static Vector3 GProject(Vector3 p, out int a, out int b)
+        {
+            a = 0; b = 0;
+            float bd = 1e18f; Vector3 bq = p;
+            Vector2 q = new Vector2(p.x, p.z);
+            for (int i = 0; i < gv.Count; i++)
+                foreach (int j in gadj[i])
+                {
+                    if (j < i) continue;
+                    Vector2 u = new Vector2(gv[i].x, gv[i].z), w = new Vector2(gv[j].x, gv[j].z), uw = w - u;
+                    float t = Mathf.Clamp01(Vector2.Dot(q - u, uw) / Mathf.Max(1e-4f, uw.sqrMagnitude));
+                    Vector2 c = u + uw * t;
+                    float d = (c - q).sqrMagnitude;
+                    if (d < bd) { bd = d; a = i; b = j; bq = Vector3.Lerp(gv[i], gv[j], t); }
+                }
+            return bq;
+        }
+
+        static void BuildWorld(Vector3 from, Vector3 to)
+        {
+            if (gv == null || graphRoads != City.outRoads.Count) BuildGraph();
+            int a0, a1, b0, b1;
+            Vector3 qs = GProject(from, out a0, out a1), qt = GProject(to, out b0, out b1);
+            int n = gv.Count;
+            float[] dist = new float[n];
+            int[] prev = new int[n];
+            for (int k = 0; k < n; k++) { dist[k] = 1e9f; prev[k] = -1; }
+            // ikili yigin (maliyet, dugum)
+            List<KeyValuePair<float, int>> heap = new List<KeyValuePair<float, int>>();
+            System.Action<float, int> push = (c, v) =>
+            {
+                heap.Add(new KeyValuePair<float, int>(c, v));
+                int i = heap.Count - 1;
+                while (i > 0) { int pi = (i - 1) / 2; if (heap[pi].Key <= heap[i].Key) break; KeyValuePair<float, int> t = heap[pi]; heap[pi] = heap[i]; heap[i] = t; i = pi; }
+            };
+            System.Func<KeyValuePair<float, int>> pop = () =>
+            {
+                KeyValuePair<float, int> top = heap[0];
+                heap[0] = heap[heap.Count - 1]; heap.RemoveAt(heap.Count - 1);
+                int i = 0;
+                while (true)
+                {
+                    int l = 2 * i + 1, r = l + 1, m = i;
+                    if (l < heap.Count && heap[l].Key < heap[m].Key) m = l;
+                    if (r < heap.Count && heap[r].Key < heap[m].Key) m = r;
+                    if (m == i) break;
+                    KeyValuePair<float, int> t = heap[m]; heap[m] = heap[i]; heap[i] = t; i = m;
+                }
+                return top;
+            };
+            dist[a0] = Util.FlatDist(qs, gv[a0]); push(dist[a0], a0);
+            float d1 = Util.FlatDist(qs, gv[a1]);
+            if (d1 < dist[a1]) { dist[a1] = d1; push(d1, a1); }
+            while (heap.Count > 0)
+            {
+                KeyValuePair<float, int> cur = pop();
+                if (cur.Key > dist[cur.Value]) continue;
+                int u = cur.Value;
+                foreach (int v in gadj[u])
+                {
+                    float c = cur.Key + Vector3.Distance(gv[u], gv[v]);
+                    if (c < dist[v]) { dist[v] = c; prev[v] = u; push(c, v); }
+                }
+            }
+            int end = dist[b0] + Util.FlatDist(gv[b0], qt) <= dist[b1] + Util.FlatDist(gv[b1], qt) ? b0 : b1;
+            List<Vector3> nodes = new List<Vector3>();
+            for (int v = end; v >= 0; v = prev[v]) { nodes.Add(gv[v]); if (nodes.Count > 4000) break; }
+            nodes.Reverse();
+            route.Add(from);
+            route.Add(qs);
+            // ayni kenardaysa dogrudan
+            if (!((a0 == b0 && a1 == b1) || (a0 == b1 && a1 == b0))) route.AddRange(nodes);
+            route.Add(qt);
+            route.Add(to);
+            for (int k = route.Count - 1; k > 0; k--)
+                if (Util.FlatDist(route[k], route[k - 1]) < 0.5f) route.RemoveAt(k);
+            total = 0f;
+            for (int k = 1; k < route.Count; k++) total += Util.FlatDist(route[k - 1], route[k]);
+        }
+
         static void Build(Vector3 from, Vector3 fwd, bool moving, Vector3 to)
         {
             route.Clear();
             active = true;
+            if (City.outRoads.Count > 0 && (!InCity(from) || !InCity(to))) { BuildWorld(from, to); return; }
             int ai, aj, bi, bj, ci, cj, di, dj;
             Vector3 qs = Project(from, out ai, out aj, out bi, out bj);
             Vector3 qt = Project(to, out ci, out cj, out di, out dj);
