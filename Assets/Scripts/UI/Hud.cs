@@ -1203,7 +1203,7 @@ namespace Kirvana
             float rh = 52 * S, gp = 6 * S;
             GUIStyle sub = St(sLeft, 19, -1, (int)FontStyle.Bold);
             GUIStyle small = St(sLeft, 16, -1, (int)FontStyle.Normal, 1);
-            Shadow(new Rect(0, y, ow, 44 * S), "Tanesi " + Util.Money(Decals.Price) + " • sınırsız renk • istediğin boyut • en fazla " + Decals.Max, small, new Color(1f, 0.9f, 0.5f)); y += 48 * S;
+            Shadow(new Rect(0, y, ow, 44 * S), "Tanesi " + Util.Money(Decals.Price) + " • sınırsız çıkartma • sınırsız renk • istediğin boyut  (şu an " + dl.Count + ")", small, new Color(1f, 0.9f, 0.5f)); y += 48 * S;
             float bw = (ow - 12 * S) / 3f;
             if (Btn(new Rect(0, y, bw, 54 * S), "+ YENİ", St(sBtn, 18)) && dl.Count < Decals.Max)
             {

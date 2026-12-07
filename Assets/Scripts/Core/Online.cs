@@ -300,8 +300,11 @@ namespace Kirvana
         {
             NetworkSettings st = new NetworkSettings();
             st.WithRelayParameters(ref rd);
+            // buyuk mesajlar (yuzlerce cikartmali arabalar) parcalanip guvenli gonderilir
+            st.WithFragmentationStageParameters(payloadCapacity: 64 * 1024);
+            st.WithReliableStageParameters(windowSize: 64);
             driver = NetworkDriver.Create(st);
-            rel = driver.CreatePipeline(typeof(ReliableSequencedPipelineStage));
+            rel = driver.CreatePipeline(typeof(FragmentationPipelineStage), typeof(ReliableSequencedPipelineStage));
             unrel = driver.CreatePipeline(typeof(UnreliableSequencedPipelineStage));
             driverOn = true;
         }
@@ -491,7 +494,7 @@ namespace Kirvana
         static void WStr(ref DataStreamWriter w, string s)
         {
             byte[] b = Encoding.UTF8.GetBytes(s ?? "");
-            int n = Mathf.Min(b.Length, 1300);
+            int n = Mathf.Min(b.Length, 60000);
             w.WriteUShort((ushort)n);
             for (int i = 0; i < n; i++) w.WriteByte(b[i]);
         }

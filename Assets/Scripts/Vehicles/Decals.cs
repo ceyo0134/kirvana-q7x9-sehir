@@ -56,7 +56,7 @@ namespace Kirvana
     /// </summary>
     public static class Decals
     {
-        public const int Max = 24;
+        public const int Max = 100000;   // sinir yok (pratikte)
         public const int Price = 20;
         public static readonly string[] ShapeNames = { "Yıldız", "Alev", "Şerit", "Çift şerit", "Şimşek", "Daire", "Halka", "Kalp", "Damalı", "Ok", "Üçgen", "Elmas", "Kanat", "Pençe", "Dalga", "Kare" };
         public static readonly string[] SideNames = { "SOL YAN", "SAĞ YAN", "ÜST", "ÖN", "ARKA" };
@@ -228,29 +228,56 @@ namespace Kirvana
         {
             Transform body = v.transform.Find("body");
             if (body == null) return;
-            Transform old = body.Find("cikartmalar");
-            if (old != null) Object.Destroy(old.gameObject);
-            List<Decal> list = Parse(data);
-            if (list.Count == 0) return;
             MeshFilter mf = body.GetComponent<MeshFilter>();
-            if (mf == null || mf.sharedMesh == null) return;
+            Transform old = body.Find("cikartmalar");
+            List<Decal> list = Parse(data);
+            if (list.Count == 0 || mf == null || mf.sharedMesh == null) { if (old != null) Object.Destroy(old.gameObject); return; }
+            // ayni govdede degismeyen cikartmalar yeniden hesaplanmaz (yuzlerce cikartmada da hizli)
+            string bodyKey = mf.sharedMesh.GetInstanceID().ToString();
+            Dictionary<string, List<GameObject>> keep = new Dictionary<string, List<GameObject>>();
+            if (old != null && old.name == "cikartmalar")
+            {
+                if (old.childCount > 0 && old.GetChild(0).name.StartsWith(bodyKey + "|"))
+                    foreach (Transform ch in old)
+                    {
+                        List<GameObject> l2;
+                        if (!keep.TryGetValue(ch.name, out l2)) keep[ch.name] = l2 = new List<GameObject>();
+                        l2.Add(ch.gameObject);
+                    }
+                else { Object.Destroy(old.gameObject); old = null; }
+            }
             BodyCache bc = Body(mf.sharedMesh);
             if (bc.v.Length == 0) return;
             Bounds b = mf.sharedMesh.bounds;
-            GameObject root = new GameObject("cikartmalar");
-            root.transform.SetParent(body, false);
+            GameObject root = old != null ? old.gameObject : new GameObject("cikartmalar");
+            if (old == null) root.transform.SetParent(body, false);
+            int order = 0;
             foreach (Decal d in list)
             {
+                string key = bodyKey + "|" + d.Encode();
+                List<GameObject> have;
+                if (keep.TryGetValue(key, out have) && have.Count > 0)
+                {
+                    GameObject reuse = have[have.Count - 1]; have.RemoveAt(have.Count - 1);
+                    reuse.transform.SetSiblingIndex(order);
+                    MeshRenderer rr = reuse.GetComponent<MeshRenderer>();
+                    if (rr != null) rr.sharedMaterial.renderQueue = 3010;
+                    order++;
+                    continue;
+                }
                 Mesh dm = Project(bc, b, d);
                 if (dm == null) continue;
-                GameObject go = new GameObject("cikartma");
+                GameObject go = new GameObject(key);
                 go.transform.SetParent(root.transform, false);
+                go.transform.SetSiblingIndex(order++);
                 go.AddComponent<MeshFilter>().sharedMesh = dm;
                 MeshRenderer mr = go.AddComponent<MeshRenderer>();
                 mr.sharedMaterial = Mat(d.shape, d.color);
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 mr.receiveShadows = true;
             }
+            // artik listede olmayanlar silinir
+            foreach (List<GameObject> l3 in keep.Values) foreach (GameObject go2 in l3) Object.Destroy(go2);
         }
 
         static void Frame(Bounds b, Decal d, out Vector3 O, out Vector3 R, out Vector3 U, out Vector3 F, out float depthStart)
