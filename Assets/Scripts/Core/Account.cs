@@ -53,7 +53,42 @@ namespace Kirvana
         public bool cloudDown;
         float downRetryT;
         public const string DownText = "Bulut sistemlerimiz şu an bakımda. Yerel kayıtların (save) duruyor ama hesabına kaydolmuyor, lütfen oyunu silme! Sistemlerimiz açılınca kayıtların otomatik olarak hesabına kaydolacak.";
-        public bool OfflineMode { get { return cloudDown && !Ready; } }
+        public bool OfflineMode { get { return (cloudDown || outdated) && !Ready; } }
+
+        // ---------------------------------------------------------------- canli surum kontrolu
+        // Her yeni APK yayinlaninca derleme sistemi Unity'ye (Cloud Save oyun verisi "surum" / "en_dusuk") yeni surumu yazar.
+        // Daha eski surumler online'a ve bulut kaydina giremez; cevrimdisi oynanir, guncelleyince ilerleme hesaba gecer.
+        public bool outdated;
+        public string latestVersion = "";
+        public const string OutdatedText = "Yeni sürüm çıktı! Online ve bulut kaydı için oyunu güncelle. Şimdilik çevrimdışı oynayabilirsin; güncelleyince ilerlemen otomatik olarak hesabına geçecek.";
+
+        public static int CompareVersion(string a, string b)
+        {
+            string[] x = (a ?? "0").Split('.'), y = (b ?? "0").Split('.');
+            for (int i = 0; i < Mathf.Max(x.Length, y.Length); i++)
+            {
+                int xi = 0, yi = 0;
+                if (i < x.Length) int.TryParse(x[i], out xi);
+                if (i < y.Length) int.TryParse(y[i], out yi);
+                if (xi != yi) return xi.CompareTo(yi);
+            }
+            return 0;
+        }
+
+        async Task CheckVersion()
+        {
+            try
+            {
+                Dictionary<string, Unity.Services.CloudSave.Models.Item> r = await CloudSaveService.Instance.Data.Custom.LoadAsync("surum", new HashSet<string> { "en_dusuk" });
+                Unity.Services.CloudSave.Models.Item it;
+                if (r != null && r.TryGetValue("en_dusuk", out it) && it != null)
+                {
+                    latestVersion = (it.Value.GetAs<string>() ?? "").Trim();
+                    outdated = !TourBot.Active && latestVersion.Length > 0 && CompareVersion(Application.version, latestVersion) < 0;
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("surum kontrolu: " + e.Message); }   // kayit yoksa / okunamazsa engel yok
+        }
 
         static bool IsDownError(Exception e)
         {
@@ -230,6 +265,8 @@ namespace Kirvana
             if (string.IsNullOrEmpty(username)) username = PlayerPrefs.GetString("hesap_adi", "");
             PlayerPrefs.SetString("hesap_adi", username);
             PlayerPrefs.Save();
+            await CheckVersion();
+            if (outdated) { synced = false; status = OutdatedText; PlayerPrefs.SetInt("cevrimdisi", 1); return; }   // eski surum: bulut yok
             await CloudLoad();
         }
 
@@ -347,7 +384,7 @@ namespace Kirvana
 
         public async Task CloudSave(bool force)
         {
-            if (!signedIn || saving) return;
+            if (!signedIn || saving || outdated) return;
             CloudSaveData d = Export();
             string body = JsonUtility.ToJson(d);
             if (!force && body == lastJson) return;
@@ -408,6 +445,11 @@ namespace Kirvana
 
         void Update()
         {
+            if (outdated)
+            {
+                if (Game.I != null && Game.I.state != GameState.Title) PlayerPrefs.SetInt("cevrimdisi", 1);
+                return;
+            }
             if (cloudDown)
             {
                 // bakimda oynaniyor: ilerleme telefonda; ara ara servisler acildi mi dene

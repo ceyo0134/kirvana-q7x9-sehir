@@ -2011,9 +2011,15 @@ namespace Kirvana
             float bottom = a.yMax - 130 * S;
             if (Account.I != null && Account.I.OfflineMode)
             {
-                Shadow(new Rect(x, y, w, 50 * S), "BULUT BAKIMDA", St(sLeft, 30), new Color(1f, 0.7f, 0.25f));
-                Shadow(new Rect(x, y + 56 * S, w, 160 * S), Account.DownText, St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
+                bool od = Account.I.outdated;
+                Shadow(new Rect(x, y, w, 50 * S), od ? "GÜNCELLEME GEREKLİ" : "BULUT BAKIMDA", St(sLeft, 30), new Color(1f, 0.7f, 0.25f));
+                Shadow(new Rect(x, y + 56 * S, w, 160 * S), (od ? Account.OutdatedText + "\nSenin sürümün: " + Application.version + "  •  Yeni sürüm: " + Account.I.latestVersion : Account.DownText), St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
                 return;
+            }
+            if (!string.IsNullOrEmpty(o.newerSeen) && !Online.InRoom)
+            {
+                Shadow(new Rect(x, y, w, 40 * S), "Yeni sürüm (" + o.newerSeen + ") çıktı! Güncelleyince o odaları da görürsün.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.8f, 0.3f));
+                y += 44 * S;
             }
             if (Online.Maintenance && !Online.InRoom)
             {
@@ -2216,7 +2222,7 @@ namespace Kirvana
         void OnlineOverlay(Game g)
         {
             if (Account.I != null && Account.I.OfflineMode && !TourBot.Active)
-                Shadow(new Rect(W * 0.5f - 330 * S, 4 * S, 660 * S, 26 * S), "BULUT BAKIMDA • yerel kayıt • oyunu silme, açılınca otomatik kaydolacak", St(sCenter, 15), new Color(1f, 0.75f, 0.35f));
+                Shadow(new Rect(W * 0.5f - 330 * S, 4 * S, 660 * S, 26 * S), Account.I.outdated ? "YENİ SÜRÜM ÇIKTI • online ve bulut için güncelle • şimdilik çevrimdışı" : "BULUT BAKIMDA • yerel kayıt • oyunu silme, açılınca otomatik kaydolacak", St(sCenter, 15), new Color(1f, 0.75f, 0.35f));
             Online o = Online.I;
             if (o == null || !Online.InRoom) return;
             // ust orta: oda bilgisi
@@ -2361,9 +2367,10 @@ namespace Kirvana
             bool needLogin = !TourBot.Active && (acc0 == null || !(acc0.Ready || acc0.OfflineMode));
             if (acc0 != null && acc0.OfflineMode && !TourBot.Active)
             {
+                bool od = acc0.outdated;
                 Box(new Rect(W * 0.5f, 0, W * 0.5f, 150 * S), new Color(0.35f, 0.08f, 0.05f, 0.85f));
-                Shadow(new Rect(W * 0.5f + 20 * S, 8 * S, W * 0.5f - 40 * S, 36 * S), "BULUT SİSTEMLERİ BAKIMDA", St(sLeft, 24), new Color(1f, 0.75f, 0.3f));
-                Shadow(new Rect(W * 0.5f + 20 * S, 44 * S, W * 0.5f - 40 * S, 104 * S), Account.DownText, St(sLeft, 17, -1, (int)FontStyle.Normal, 1), Color.white);
+                Shadow(new Rect(W * 0.5f + 20 * S, 8 * S, W * 0.5f - 40 * S, 36 * S), od ? "YENİ SÜRÜM ÇIKTI! (" + acc0.latestVersion + ")" : "BULUT SİSTEMLERİ BAKIMDA", St(sLeft, 24), new Color(1f, 0.75f, 0.3f));
+                Shadow(new Rect(W * 0.5f + 20 * S, 44 * S, W * 0.5f - 40 * S, 104 * S), od ? Account.OutdatedText : Account.DownText, St(sLeft, 17, -1, (int)FontStyle.Normal, 1), Color.white);
             }
             if (needLogin && menuPage != 1 && menuPage != 2) menuPage = 3;     // hesap zorunlu
             if (Online.InRoom && !needLogin) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
@@ -2416,7 +2423,7 @@ namespace Kirvana
             }
             if (st != null)
                 Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır  •  v2.9", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır  •  v" + Application.version, St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
         }
 
         void CreditsPage()

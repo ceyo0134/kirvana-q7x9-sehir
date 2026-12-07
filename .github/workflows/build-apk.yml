@@ -93,6 +93,7 @@ jobs:
           buildName: CeyoCity
           buildMethod: KirvanaBuild.Android
           versioning: None
+          customParameters: -ceyoSurum 3.${{ github.run_number }}
 
       - name: APK'yı yükle
         uses: actions/upload-artifact@v4
@@ -116,3 +117,22 @@ jobs:
           TAG="build-${{ github.run_number }}"
           gh release create "$TAG" CeyoCity.apk --repo "${{ github.repository }}" --title "Ceyo City APK #${{ github.run_number }}" --notes "Ceyo City — GTA tarzı açık dünya (Unity). Doğrudan indir: CeyoCity.apk" --latest
           echo "İndirme: https://github.com/${{ github.repository }}/releases/latest/download/CeyoCity.apk"
+
+      - name: Yeni sürümü Unity'ye yaz (eski sürümler online'a ve buluta giremez)
+        if: github.ref_name == 'main'
+        continue-on-error: true
+        env:
+          UGS_KEY_ID: ${{ secrets.UGS_KEY_ID }}
+          UGS_SECRET: ${{ secrets.UGS_SECRET }}
+        run: |
+          if [ -z "$UGS_KEY_ID" ] || [ -z "$UGS_SECRET" ]; then echo "UGS_KEY_ID / UGS_SECRET yok: surum Unity'ye yazilmadi"; exit 0; fi
+          V="3.${{ github.run_number }}"
+          P=a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a
+          AUTH=$(printf '%s:%s' "$UGS_KEY_ID" "$UGS_SECRET" | base64 -w0)
+          ENV=$(curl -s -H "Authorization: Basic $AUTH" "https://services.api.unity.com/unity/v1/projects/$P/environments" | jq -r '.results[] | select(.name=="production") | .id' | head -1)
+          echo "surum=$V ortam=$ENV"
+          [ -n "$ENV" ] || { echo "ortam bulunamadi"; exit 0; }
+          curl -s -o out.json -w "HTTP %{http_code}\n" -X POST -H "Authorization: Basic $AUTH" -H "Content-Type: application/json" \
+            -d "{\"key\":\"en_dusuk\",\"value\":\"$V\"}" \
+            "https://services.api.unity.com/cloud-save/v1/data/projects/$P/environments/$ENV/custom/surum/items"
+          cat out.json; echo

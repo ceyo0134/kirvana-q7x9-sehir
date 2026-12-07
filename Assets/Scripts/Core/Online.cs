@@ -170,6 +170,7 @@ namespace Kirvana
 
         string CanStart()
         {
+            if (Account.I != null && Account.I.outdated) return Account.OutdatedText;
             if (Account.I == null || !Account.I.signedIn) return "Online için önce Hesap'tan giriş yap.";
             if (Story.I != null && Story.I.active) return "Önce görevi bitir.";
             if (Missions.I != null && Missions.I.Busy) return "Önce yan görevi bitir.";
@@ -187,6 +188,7 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- oda listesi
+        public string newerSeen = "";
         public async void Refresh()
         {
             if (Maintenance) { status = MaintenanceText; return; }
@@ -205,6 +207,14 @@ namespace Kirvana
                     if (!string.IsNullOrEmpty(me) && l.HostId == me && (lobby == null || lobby.Id != l.Id))
                     {
                         try { await LobbyService.Instance.DeleteLobbyAsync(l.Id); } catch (Exception e) { Debug.LogWarning("eski oda silinemedi: " + e.Message); }
+                        continue;
+                    }
+                    // baska surumun odasi: girilemez (ag protokolu farkli); daha yeni surum varsa haber ver
+                    DataObject vo;
+                    string lv = l.Data != null && l.Data.TryGetValue("v", out vo) ? vo.Value : "";
+                    if (lv != Application.version)
+                    {
+                        if (lv.Length > 0 && Account.CompareVersion(lv, Application.version) > 0) newerSeen = lv;
                         continue;
                     }
                     // oda sahibi 90 sn'dir sinyal vermiyorsa oda olu (oyun kapanmis)
@@ -245,7 +255,8 @@ namespace Kirvana
                     Data = new Dictionary<string, DataObject>
                     {
                         { "relay", new DataObject(DataObject.VisibilityOptions.Member, join) },
-                        { "mod", new DataObject(DataObject.VisibilityOptions.Public, mode) }
+                        { "mod", new DataObject(DataObject.VisibilityOptions.Public, mode) },
+                        { "v", new DataObject(DataObject.VisibilityOptions.Public, Application.version) }
                     }
                 };
                 if (!string.IsNullOrEmpty(pass)) o.Password = LobbyPass(pass);
