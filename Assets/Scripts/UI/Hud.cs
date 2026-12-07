@@ -2009,6 +2009,12 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 17, -1, (int)FontStyle.Normal, 1);
             GUIStyle tf = new GUIStyle(GUI.skin.textField) { fontSize = (int)(22 * S), alignment = TextAnchor.MiddleLeft };
             float bottom = a.yMax - 130 * S;
+            if (Account.I != null && Account.I.OfflineMode)
+            {
+                Shadow(new Rect(x, y, w, 50 * S), "BULUT BAKIMDA", St(sLeft, 30), new Color(1f, 0.7f, 0.25f));
+                Shadow(new Rect(x, y + 56 * S, w, 160 * S), Account.DownText, St(sLeft, 19, -1, (int)FontStyle.Normal, 1), Color.white);
+                return;
+            }
             if (Online.Maintenance && !Online.InRoom)
             {
                 Shadow(new Rect(x, y, w, 50 * S), "ONLINE BAKIMDA", St(sLeft, 30), new Color(1f, 0.7f, 0.25f));
@@ -2209,6 +2215,8 @@ namespace Kirvana
 
         void OnlineOverlay(Game g)
         {
+            if (Account.I != null && Account.I.OfflineMode && !TourBot.Active)
+                Shadow(new Rect(W * 0.5f - 330 * S, 4 * S, 660 * S, 26 * S), "BULUT BAKIMDA • yerel kayıt • oyunu silme, açılınca otomatik kaydolacak", St(sCenter, 15), new Color(1f, 0.75f, 0.35f));
             Online o = Online.I;
             if (o == null || !Online.InRoom) return;
             // ust orta: oda bilgisi
@@ -2328,7 +2336,13 @@ namespace Kirvana
             Box(new Rect(0, 0, W * 0.5f, H), new Color(0, 0, 0, 0.55f));
             Box(new Rect(W * 0.5f, 0, W * 0.12f, H), new Color(0, 0, 0, 0.25f));
             Account acc0 = Account.I;
-            bool needLogin = !TourBot.Active && (acc0 == null || !acc0.Ready);
+            bool needLogin = !TourBot.Active && (acc0 == null || !(acc0.Ready || acc0.OfflineMode));
+            if (acc0 != null && acc0.OfflineMode && !TourBot.Active)
+            {
+                Box(new Rect(W * 0.5f, 0, W * 0.5f, 150 * S), new Color(0.35f, 0.08f, 0.05f, 0.85f));
+                Shadow(new Rect(W * 0.5f + 20 * S, 8 * S, W * 0.5f - 40 * S, 36 * S), "BULUT SİSTEMLERİ BAKIMDA", St(sLeft, 24), new Color(1f, 0.75f, 0.3f));
+                Shadow(new Rect(W * 0.5f + 20 * S, 44 * S, W * 0.5f - 40 * S, 104 * S), Account.DownText, St(sLeft, 17, -1, (int)FontStyle.Normal, 1), Color.white);
+            }
             if (needLogin && menuPage != 1 && menuPage != 2) menuPage = 3;     // hesap zorunlu
             if (Online.InRoom && !needLogin) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
             if (menuPage == 1) { SettingsPage(g); return; }

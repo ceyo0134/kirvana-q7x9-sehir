@@ -46,6 +46,52 @@ namespace Kirvana
 
         void Awake() { I = this; }
 
+        // ---------------------------------------------------------------- bulut bakimi (servis limiti / kesinti)
+        // Unity servisleri (hesap, bulut kaydi) kota/limit/kesinti hatasi verirse oyun cevrimdisi oynanir; ilerleme
+        // telefonda saklanir ve servisler acilinca hesaba yuklenir. Internet yoksa bu mod ACILMAZ (hile yolu olmasin).
+        public bool cloudDown;
+        float downRetryT;
+        public const string DownText = "Bulut sistemlerimiz şu an bakımda. Yerel kayıtların (save) duruyor ama hesabına kaydolmuyor, lütfen oyunu silme! Sistemlerimiz açılınca kayıtların otomatik olarak hesabına kaydolacak.";
+        public bool OfflineMode { get { return cloudDown && !Ready; } }
+
+        static bool IsDownError(Exception e)
+        {
+            if (e == null || Application.internetReachability == NetworkReachability.NotReachable) return false;
+            RequestFailedException rf = e as RequestFailedException;
+            if (rf != null && rf.ErrorCode == CommonErrorCodes.TooManyRequests) return true;
+            string m = e.ToString().ToLowerInvariant();
+            if (m.Contains("password") || m.Contains("username")) return false;
+            return m.Contains("429") || m.Contains("too many") || m.Contains("quota") || m.Contains("limit exceeded") || m.Contains("rate limit") || m.Contains("exceed")
+                || m.Contains("billing") || m.Contains("payment") || m.Contains("suspend") || m.Contains("503") || m.Contains("502") || m.Contains("500 ")
+                || m.Contains("service unavailable") || m.Contains("internal server error") || m.Contains("bad gateway");
+        }
+
+        void MarkDown(Exception e)
+        {
+            if (!IsDownError(e)) return;
+            cloudDown = true;
+            downRetryT = 120f;
+            status = DownText;
+        }
+
+        async void AutoSignIn()
+        {
+            if (busy) return;
+            busy = true;
+            try
+            {
+                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (AuthenticationService.Instance.SessionTokenExists)
+                {
+                    if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+                    await AfterSignIn();
+                    if (synced) { cloudDown = false; status = "Bulut sistemleri açıldı, kaydın hesabına yüklendi."; if (Game.I != null) Game.I.Message(status, 4f); }
+                }
+            }
+            catch (Exception e) { MarkDown(e); Debug.LogWarning("bulut tekrar: " + e.Message); }
+            finally { busy = false; }
+        }
+
         async void Start()
         {
             try
@@ -73,6 +119,7 @@ namespace Kirvana
             {
                 status = "Çevrimdışı: " + Short(e);
                 Debug.LogWarning("hesap baslatilamadi: " + e);
+                MarkDown(e);
             }
         }
 
@@ -138,7 +185,7 @@ namespace Kirvana
                 await AfterSignIn();
                 status = "Hesap açıldı! Hoş geldin " + username;
             }
-            catch (Exception e) { status = Err(e); Debug.LogWarning("kayit: " + e); }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("kayit: " + e); MarkDown(e); }
             finally { busy = false; }
         }
 
@@ -157,7 +204,7 @@ namespace Kirvana
                 await AfterSignIn();
                 status = "Giriş yapıldı: " + username;
             }
-            catch (Exception e) { status = Err(e); Debug.LogWarning("giris: " + e); }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("giris: " + e); MarkDown(e); }
             finally { busy = false; }
         }
 
@@ -256,21 +303,33 @@ namespace Kirvana
                 {
                     CloudSaveData d = JsonUtility.FromJson<CloudSaveData>(it.Value.GetAs<string>());
                     cloudLock = it.WriteLock;
-                    // hesap buluttadir: telefondaki kayit (yedekten geri yuklenmis olsa bile) her zaman bulutla ezilir
-                    if (d != null)
+                    bool offlinePlay = PlayerPrefs.GetInt("cevrimdisi", 0) == 1 && acc == playerId;
+                    bool sameBase = PlayerPrefs.GetString("kayit_surum", "") == (it.WriteLock ?? "");
+                    if (offlinePlay && sameBase)
+                    {
+                        // bakim sirasinda oynanan ilerleme: bulut o zamandan beri degismediyse telefondaki yuklenir
+                        synced = true;
+                        await CloudSave(true);
+                        if (Game.I != null) Game.I.Message("Bakımdayken oynadığın ilerleme hesabına kaydedildi.", 4f);
+                    }
+                    // hesap buluttadir: telefondaki kayit (yedekten geri yuklenmis olsa bile) bulutla ezilir
+                    else if (d != null)
                     {
                         Import(d);
-                        if (Game.I != null) Game.I.Message("Hesabın yüklendi.", 2.5f);
+                        if (Game.I != null) Game.I.Message(offlinePlay ? "Hesabında daha yeni bir kayıt vardı, o yüklendi." : "Hesabın yüklendi.", 3f);
                     }
                     else await CloudSave(true);
+                    PlayerPrefs.SetInt("cevrimdisi", 0);
+                    PlayerPrefs.SetString("kayit_surum", cloudLock ?? "");
                 }
-                else { cloudLock = null; await CloudSave(true); }
+                else { cloudLock = null; await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
                 synced = true;
+                cloudDown = false;
                 PlayerPrefs.SetString("kayit_hesap", playerId);
                 PlayerPrefs.Save();
                 lastJson = JsonUtility.ToJson(Export());
             }
-            catch (Exception e) { Debug.LogWarning("bulut yukleme: " + e); status = "Bulut kaydı okunamadı: " + Short(e); }
+            catch (Exception e) { Debug.LogWarning("bulut yukleme: " + e); status = "Bulut kaydı okunamadı: " + Short(e); MarkDown(e); }
         }
 
         public async Task CloudSave(bool force)
@@ -287,7 +346,7 @@ namespace Kirvana
                 string js = JsonUtility.ToJson(d);
                 Dictionary<string, string> res = await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, Unity.Services.CloudSave.Models.SaveItem> { { "kayit", new Unity.Services.CloudSave.Models.SaveItem(js, cloudLock) } });
                 string wl;
-                if (res != null && res.TryGetValue("kayit", out wl)) cloudLock = wl;
+                if (res != null && res.TryGetValue("kayit", out wl)) { cloudLock = wl; PlayerPrefs.SetString("kayit_surum", wl ?? ""); }
                 lastJson = JsonUtility.ToJson(Export());
                 lastSaveOk = true;
             }
@@ -295,6 +354,8 @@ namespace Kirvana
             {
                 lastSaveOk = false;
                 Debug.LogWarning("bulut kayit: " + e.Message);
+                MarkDown(e);
+                if (cloudDown) { PlayerPrefs.SetInt("cevrimdisi", 1); synced = false; }
                 string m = e.ToString().ToLowerInvariant();
                 // baska bir yerden (ikinci telefon / eski kayit) yazilmis: bulut kazanir
                 if (m.Contains("conflict") || m.Contains("409") || m.Contains("lock")) { saving = false; synced = false; await CloudLoad(); }
@@ -334,6 +395,14 @@ namespace Kirvana
 
         void Update()
         {
+            if (cloudDown)
+            {
+                // bakimda oynaniyor: ilerleme telefonda; ara ara servisler acildi mi dene
+                if (Game.I != null && Game.I.state != GameState.Title) PlayerPrefs.SetInt("cevrimdisi", 1);
+                downRetryT -= Time.unscaledDeltaTime;
+                if (downRetryT <= 0f) { downRetryT = 120f; AutoSignIn(); }
+                return;
+            }
             if (!signedIn) return;
             checkT -= Time.unscaledDeltaTime;
             if (checkT <= 0f) { checkT = 60f; Fire(); }
