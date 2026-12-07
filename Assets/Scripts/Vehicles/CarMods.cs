@@ -430,6 +430,100 @@ namespace Kirvana
         }
 
         static readonly Dictionary<string, Vector3[]> spVertCache = new Dictionary<string, Vector3[]>();
+        static readonly Dictionary<string, Mesh> fittedCache = new Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// Spoyleri govdeye tam oturtur: kanat duz kalir, her ayak (ve ayak sutunu) altindaki yuzeye kadar uzatilir.
+        /// Kuyruk tipi (lip) ise butun alt yuzuyle govdenin egrisini takip eder.
+        /// </summary>
+        public static Mesh Fitted(Geo g, Mesh src, string key, string model, float sc, float py, float pz)
+        {
+            string ck = model + "|" + key;
+            Mesh m;
+            if (fittedCache.TryGetValue(ck, out m) && m != null) return m;
+            if (src == null || !src.isReadable || g.top == null) return src;
+            m = UnityEngine.Object.Instantiate(src);
+            m.name = src.name + "_" + model;
+            Bounds pb = src.bounds;
+            Vector3[] vs = src.vertices;
+            bool lip = key == "s_lip";
+            float H = pb.size.y;
+            float bottom = py + pb.min.y * sc;            // spoylerin alt seviyesi (arac koordinati)
+            // ayak kumeleri: alt %6'daki noktalar, 3 cm'lik izgarada komsuluk
+            List<Vector4> feet = new List<Vector4>();     // x0,x1,z0,z1 (model birimi)
+            if (!lip)
+            {
+                float footH = pb.min.y + H * 0.06f, cell = 0.03f / Mathf.Max(0.01f, sc);
+                Dictionary<long, int> lab = new Dictionary<long, int>();
+                List<Vector3> pts = new List<Vector3>();
+                for (int i = 0; i < vs.Length; i++) if (vs[i].y <= footH) pts.Add(vs[i]);
+                int[] id = new int[pts.Count];
+                Dictionary<long, List<int>> grid = new Dictionary<long, List<int>>();
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    long k = ((long)Mathf.FloorToInt(pts[i].x / cell) << 32) ^ (uint)Mathf.FloorToInt(pts[i].z / cell);
+                    List<int> l; if (!grid.TryGetValue(k, out l)) { l = new List<int>(); grid[k] = l; }
+                    l.Add(i); id[i] = -1;
+                }
+                int nc = 0;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    if (id[i] >= 0) continue;
+                    Vector4 bb = new Vector4(pts[i].x, pts[i].x, pts[i].z, pts[i].z);
+                    Stack<int> st = new Stack<int>(); st.Push(i); id[i] = nc;
+                    while (st.Count > 0)
+                    {
+                        int a = st.Pop(); Vector3 p = pts[a];
+                        bb.x = Mathf.Min(bb.x, p.x); bb.y = Mathf.Max(bb.y, p.x); bb.z = Mathf.Min(bb.z, p.z); bb.w = Mathf.Max(bb.w, p.z);
+                        int cx = Mathf.FloorToInt(p.x / cell), cz = Mathf.FloorToInt(p.z / cell);
+                        for (int dx = -1; dx <= 1; dx++)
+                            for (int dz = -1; dz <= 1; dz++)
+                            {
+                                List<int> l;
+                                if (!grid.TryGetValue(((long)(cx + dx) << 32) ^ (uint)(cz + dz), out l)) continue;
+                                foreach (int b in l) if (id[b] < 0) { id[b] = nc; st.Push(b); }
+                            }
+                    }
+                    feet.Add(bb); nc++;
+                }
+            }
+            float Hc = H * 0.55f, mg = 0.015f / Mathf.Max(0.01f, sc);
+            float[] drop = new float[feet.Count];
+            for (int f = 0; f < feet.Count; f++)
+            {
+                Vector4 bb = feet[f];
+                float cx = (bb.x + bb.y) * 0.5f * sc, cz = pz + (bb.z + bb.w) * 0.5f * sc;
+                float t = float.NegativeInfinity;
+                for (float ox = -0.02f; ox <= 0.021f; ox += 0.02f)
+                    for (float oz = -0.02f; oz <= 0.021f; oz += 0.02f) t = Mathf.Max(t, g.Top(cx + ox, cz + oz));
+                drop[f] = float.IsNegativeInfinity(t) ? 0f : Mathf.Clamp(bottom - t + 0.006f, 0f, 0.3f);
+            }
+            for (int i = 0; i < vs.Length; i++)
+            {
+                Vector3 v = vs[i];
+                float h = v.y - pb.min.y;
+                if (lip)
+                {
+                    float t = g.Top(v.x * sc, pz + v.z * sc);
+                    if (float.IsNegativeInfinity(t)) continue;
+                    float d = Mathf.Clamp(bottom - t, 0f, 0.15f);
+                    vs[i].y -= d / sc;
+                    continue;
+                }
+                if (h >= Hc) continue;
+                for (int f = 0; f < feet.Count; f++)
+                {
+                    Vector4 bb = feet[f];
+                    if (v.x < bb.x - mg || v.x > bb.y + mg || v.z < bb.z - mg || v.z > bb.w + mg) continue;
+                    vs[i].y -= drop[f] * (1f - h / Hc) / sc;
+                    break;
+                }
+            }
+            m.vertices = vs;
+            m.RecalculateBounds();
+            fittedCache[ck] = m;
+            return m;
+        }
 
         /// <summary>
         /// Spoyleri govdeye oturtur: arka kenardan one dogru 2 cm adimlarla dener; her konumda spoyler hic bir yerde
@@ -478,7 +572,7 @@ namespace Kirvana
                     }
                     if (sp > span) span = sp;
                 }
-                float width = Mathf.Clamp(Mathf.Min(span * 2f * (lip ? 0.9f : 0.94f), g.width * 0.9f), 0.8f, 2.1f);
+                float width = Mathf.Clamp(Mathf.Min(span * 2f * (lip ? 0.9f : 0.94f), g.width * (lip ? 0.8f : 0.86f)), 0.8f, 2.1f);
                 float sc = width / Mathf.Max(0.1f, pb.size.x);
                 float zc = zr - pb.min.z * sc;            // spoylerin en arka noktasi zr'de
                 // govdeye girmeyen en alcak taban
@@ -508,11 +602,11 @@ namespace Kirvana
                 if (ts / gn < g.minY + (g.maxY - g.minY) * 0.55f) continue;
                 float ga = gs / gn;
                 float airF = air / (float)(gn + air);
-                float score = ga * 10f + gm * 4f + airF * 3f + (zr - zStart) * 1.5f;
+                float score = ga * 5f + gm * 2f + airF * 3f + (zr - zStart) * 1.5f;
                 Fit cand = new Fit { ok = true, sc = sc, baseY = baseY, zc = zc, zr = zr, gapAvg = ga, gapMax = gm, width = width, note = "hava=" + airF.ToString("0.00") };
                 if (score < bestScore) { bestScore = score; best = cand; }
                 // ayaklar havada kalmasin: en buyuk bosluk 5 cm'den azsa oncelik bunlarda
-                if (gm <= 0.05f && airF < 0.05f && score < bestScoreOk) { bestScoreOk = score; bestOk = cand; }
+                if (gm <= 0.14f && airF < 0.05f && score < bestScoreOk) { bestScoreOk = score; bestOk = cand; }
             }
             return bestOk.ok ? bestOk : best;
         }
@@ -1040,6 +1134,11 @@ namespace Kirvana
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = Vector3.one * sc;
             go.transform.localPosition = new Vector3(0f, py, pz);
+            if (fit.ok)
+            {
+                MeshFilter gmf = go.GetComponent<MeshFilter>();
+                if (gmf != null) gmf.sharedMesh = CarMods.Fitted(g, mesh, key, v.def.model, sc, py, pz);
+            }
             MeshRenderer r = go.GetComponent<MeshRenderer>();
             if (r != null)
             {
