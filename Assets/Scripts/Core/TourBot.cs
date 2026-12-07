@@ -17,6 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
+        bool spoilerOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -51,6 +52,7 @@ namespace Kirvana
             }
             if (System.Array.IndexOf(a, "-bot") >= 0) t.bot = true;
             if (System.Array.IndexOf(a, "-host") >= 0) t.botHost = true;
+            if (System.Array.IndexOf(a, "-spoyler") >= 0) t.spoilerOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -400,6 +402,78 @@ namespace Kirvana
             while (t < s) { t += Time.unscaledDeltaTime; yield return null; }
         }
 
+        /// <summary>Her araba icin her spoyler: yandan (arka yari) ve arkadan-ustten fotograf + olcum satiri.</summary>
+        IEnumerator SpoilerTest()
+        {
+            Game g = Game.I;
+            yield return W(4f);
+            if (Story.I != null) Story.I.FinishAll();
+            Vector3 basePos = g.PlayerPos + Vector3.up * 70f;
+            float fov0 = g.cam.fieldOfView;
+            List<CarDef> all = new List<CarDef>(CarLib.Heroes);
+            all.AddRange(CarLib.Civil);
+            L("spoyler testi: " + all.Count + " araba x " + (CarMods.SpoilerKeys.Length - 1) + " spoyler");
+            for (int i = 0; i < all.Count; i++)
+            {
+                CarDef d = all[i];
+                Vehicle v = CarLib.Spawn(d, basePos, 0f);
+                v.rb.isKinematic = true;
+                v.transform.position = basePos;
+                v.transform.rotation = Quaternion.identity;
+                Population.I.Release(v);
+                yield return W(0.3f);
+                CarMods.Geo geo = CarMods.Measure(v);
+                L("araba " + d.model + ": uzunluk=" + geo.length.ToString("0.00") + " gen=" + geo.width.ToString("0.00") + " guverte z=" + geo.deckZ.ToString("0.00") + " gen=" + geo.deckW.ToString("0.00") + " bagaj y=" + geo.trunkY.ToString("0.00") + " minZ=" + geo.minZ.ToString("0.00") + " maxY=" + geo.maxY.ToString("0.00"));
+                for (int k = 0; k <= CarMods.SpoilerKeys.Length - 1; k++)
+                {
+                    CarMods.Apply(v, new ModData { paint = 3, spoiler = k, spoilerMat = 2 });
+                    yield return W(0.15f);
+                    Transform vt = v.transform;
+                    Vector3 rear = vt.TransformPoint(new Vector3(0f, geo.trunkY, geo.minZ + geo.length * 0.18f));
+                    g.cam.fieldOfView = 24f;
+                    Cam(rear + vt.right * 9.5f + Vector3.up * 0.25f, rear);
+                    yield return W(0.12f);
+                    yield return Shot("sp_" + d.model + "_" + k + "_yan");
+                    g.cam.fieldOfView = 30f;
+                    Cam(rear - vt.forward * 7.5f + vt.right * 2.2f + Vector3.up * 3.2f, rear + Vector3.up * 0.1f);
+                    yield return W(0.12f);
+                    yield return Shot("sp_" + d.model + "_" + k + "_arka");
+                    if (k > 0) SpoilerReport(v, geo, d.model, k);
+                }
+                g.cam.fieldOfView = fov0;
+                Destroy(v.gameObject);
+                yield return null;
+            }
+            L("spoyler testi bitti");
+        }
+
+        void SpoilerReport(Vehicle v, CarMods.Geo geo, string model, int k)
+        {
+            Transform sp = v.transform.Find("spoyler");
+            if (sp == null) { foreach (Transform t in v.GetComponentsInChildren<Transform>(true)) if (t.name == "spoyler") { sp = t; break; } }
+            if (sp == null) { L("  sp " + model + " " + k + ": YOK"); return; }
+            Bounds b = new Bounds(); bool first = true;
+            foreach (MeshRenderer r in sp.GetComponentsInChildren<MeshRenderer>())
+            {
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                Bounds mb = mf.sharedMesh.bounds;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 cp = mb.center + Vector3.Scale(mb.extents, new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1));
+                    Vector3 lp = v.transform.InverseTransformPoint(r.transform.TransformPoint(cp));
+                    if (first) { b = new Bounds(lp, Vector3.zero); first = false; } else b.Encapsulate(lp);
+                }
+            }
+            // govdenin spoyler kutusu icine giren noktalari (alt 4 cm haric): gomulme olcusu
+            int inside = 0;
+            if (geo.rear != null)
+                foreach (Vector3 p in geo.rear)
+                    if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.min.y + 0.04f && p.y < b.max.y) inside++;
+            L("  sp " + model + " " + CarMods.SpoilerKeys[k] + ": x=" + b.min.x.ToString("0.00") + ".." + b.max.x.ToString("0.00") + " y=" + b.min.y.ToString("0.00") + ".." + b.max.y.ToString("0.00") + " z=" + b.min.z.ToString("0.00") + ".." + b.max.z.ToString("0.00")
+              + " | arkataşma=" + (geo.minZ - b.min.z).ToString("0.00") + " yanTasma=" + (b.max.x - geo.width * 0.5f).ToString("0.00") + " tavanUstu=" + (b.max.y - geo.maxY).ToString("0.00") + " gomulen=" + inside);
+        }
+
         void Cam(Vector3 pos, Vector3 look)
         {
             Game g = Game.I;
@@ -444,6 +518,7 @@ namespace Kirvana
         {
             Game g = Game.I;
             while (!g.Loaded) yield return null;
+            if (spoilerOnly) { yield return SpoilerTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
             L("insan prefab sayisi: " + Resources.LoadAll<GameObject>("People").Length + "  araba prefab: " + Resources.LoadAll<GameObject>("Cars").Length);

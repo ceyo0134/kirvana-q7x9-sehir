@@ -2,6 +2,11 @@ name: Test Goruntuleri
 
 on:
   workflow_dispatch:
+    inputs:
+      mod:
+        description: 'bos = tam tur, spoyler = sadece spoyler testi'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -102,6 +107,11 @@ jobs:
           chmod +x "$EXE"
           mkdir -p shots
           export LIBGL_ALWAYS_SOFTWARE=1
+          if [ "${{ inputs.mod }}" = "spoyler" ]; then
+            timeout 2400 xvfb-run -a -s "-screen 0 800x450x24" "$EXE" -tour -spoyler -shotdir "$PWD/shots" -screen-width 800 -screen-height 450 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
+            ls shots | wc -l
+            exit 0
+          fi
           # ikinci oyuncu (online testi): birinci kopyanin kurdugu odaya kodla girer
           ( sleep 8; timeout 1000 xvfb-run -a -s "-screen 0 960x540x24" "$EXE" -tour2 -profil ikinci -shotdir "$PWD/shots" -screen-width 960 -screen-height 540 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player2.log" > /dev/null 2>&1 || true ) &
           timeout 1000 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" -tour -shotdir "$PWD/shots" -screen-width 1280 -screen-height 720 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
