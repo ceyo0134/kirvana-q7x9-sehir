@@ -21,7 +21,7 @@ namespace Kirvana
         public int id;
         public string name = "", pid = "";
         public bool founder;
-        public bool inCar;
+        public bool inCar, riding;
         public string model = "", mods = "";
         public Vector3 pos, vel;
         public Quaternion rot = Quaternion.identity;
@@ -71,7 +71,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14;
 
         void Awake() { I = this; }
 
@@ -114,7 +114,22 @@ namespace Kirvana
             try
             {
                 QueryResponse r = await LobbyService.Instance.QueryLobbiesAsync(new QueryLobbiesOptions { Count = 25 });
-                rooms = r != null && r.Results != null ? r.Results : new List<Lobby>();
+                List<Lobby> all = r != null && r.Results != null ? r.Results : new List<Lobby>();
+                List<Lobby> live = new List<Lobby>();
+                string me = MyPid;
+                foreach (Lobby l in all)
+                {
+                    // eskiden kurup kapatamadigimiz kendi odamiz: sil, listede gosterme
+                    if (!string.IsNullOrEmpty(me) && l.HostId == me && (lobby == null || lobby.Id != l.Id))
+                    {
+                        try { await LobbyService.Instance.DeleteLobbyAsync(l.Id); } catch (Exception e) { Debug.LogWarning("eski oda silinemedi: " + e.Message); }
+                        continue;
+                    }
+                    // oda sahibi 90 sn'dir sinyal vermiyorsa oda olu (oyun kapanmis)
+                    if (l.LastUpdated.Year > 2000 && (DateTime.UtcNow - l.LastUpdated.ToUniversalTime()).TotalSeconds > 90) continue;
+                    live.Add(l);
+                }
+                rooms = live;
                 status = rooms.Count == 0 ? "Şu an açık oda yok. İlk odayı sen kur!" : rooms.Count + " oda bulundu.";
             }
             catch (Exception e) { status = "Oda listesi alınamadı: " + Short(e); Debug.LogWarning("lobi listesi: " + e); }
@@ -169,6 +184,9 @@ namespace Kirvana
             string q = await OnlineQuota.Check();
             if (q != null) { status = q; return; }
             state = 1; status = "Odaya giriliyor...";
+            if (pendingLeave != null && !pendingLeave.IsCompleted) { try { await pendingLeave; } catch { } }
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
             try
             {
                 if (!string.IsNullOrEmpty(code))
@@ -192,19 +210,32 @@ namespace Kirvana
                 StartDriver(ref rd);
                 server = driver.Connect(rd.Endpoint);
                 roomName = lobby.Name; roomCode = lobby.LobbyCode; maxPlayers = lobby.MaxPlayers;
-                helloDone = false; meetHost = true; connectT = 15f;
+                helloDone = false; meetHost = false; connectT = 15f;
                 state = 3; quotaT = 60f;
                 status = "Bağlanılıyor...";
                 OnEnterRoom();
+                return;
             }
             catch (Exception e)
             {
                 string m = Short(e);
+                string ml = (e.ToString() ?? "").ToLowerInvariant();
+                // onceki cikista lobiden silinmemis olabiliriz: kendimizi cikarip bir kez daha dene
+                if (attempt == 0 && (ml.Contains("already") || ml.Contains("member") || ml.Contains("conflict")))
+                {
+                    string lid = !string.IsNullOrEmpty(lobbyId) ? lobbyId : (!string.IsNullOrEmpty(code) && code.Trim().ToUpperInvariant() == lastLobbyCode ? lastLobbyId : "");
+                    if (!string.IsNullOrEmpty(lid)) { try { await LobbyService.Instance.RemovePlayerAsync(lid, MyPid); } catch { } }
+                    lobby = null;
+                    await Task.Delay(600);
+                    continue;
+                }
                 if (m.ToLowerInvariant().Contains("password")) m = "Şifre yanlış.";
                 else if (m.ToLowerInvariant().Contains("full")) m = "Oda dolu.";
                 status = "Odaya girilemedi: " + m;
                 Debug.LogWarning("oda gir: " + e);
                 Cleanup();
+                return;
+            }
             }
         }
 
@@ -236,16 +267,34 @@ namespace Kirvana
             Cleanup();
             status = why ?? "Odadan çıktın.";
             if (!string.IsNullOrEmpty(why) && Game.I != null) Game.I.Message(why, 3.5f);
-            try
+            if (l != null) { lastLobbyId = l.Id; lastLobbyCode = l.LobbyCode; }
+            pendingLeave = LeaveLobby(l, host, pid);
+            await pendingLeave;
+            await OnlineQuota.Flush();
+        }
+
+        Task pendingLeave;
+        string lastLobbyId = "", lastLobbyCode = "";
+
+        static async Task LeaveLobby(Lobby l, bool host, string pid)
+        {
+            if (l == null) return;
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                if (l != null)
+                try
                 {
                     if (host) await LobbyService.Instance.DeleteLobbyAsync(l.Id);
                     else await LobbyService.Instance.RemovePlayerAsync(l.Id, pid);
+                    return;
+                }
+                catch (Exception e)
+                {
+                    string m = e.Message.ToLowerInvariant();
+                    Debug.LogWarning("lobi cikis: " + e.Message);
+                    if (m.Contains("not found") || m.Contains("404")) return;
+                    await Task.Delay(800);
                 }
             }
-            catch (Exception e) { Debug.LogWarning("lobi cikis: " + e.Message); }
-            await OnlineQuota.Flush();
         }
 
         void Cleanup()
@@ -259,6 +308,8 @@ namespace Kirvana
             conns.Clear(); idConn.Clear();
             foreach (RemotePlayer r in remotes.Values) DestroyRemote(r);
             remotes.Clear();
+            ClearGhosts();
+            if (Game.I != null && Game.I.Riding) Game.I.StopRide(null);
             lobby = null;
             state = 0;
             roomName = roomCode = "";
@@ -307,7 +358,14 @@ namespace Kirvana
         }
 
         void OnDestroy() { if (driverOn) { try { driver.Dispose(); } catch { } driverOn = false; } }
-        void OnApplicationQuit() { if (InRoom) Leave(); }
+        void OnApplicationQuit()
+        {
+            if (!InRoom) return;
+            // uygulama kapanirken beklenemez: silme istegini hemen gonder
+            Lobby l = lobby; bool host = IsHost; string pid = MyPid;
+            if (host) { try { Broadcast(M_CLOSE, (ref DataStreamWriter w) => { }, true, -1); driver.ScheduleUpdate().Complete(); } catch { } }
+            if (l != null) { try { if (host) LobbyService.Instance.DeleteLobbyAsync(l.Id); else LobbyService.Instance.RemovePlayerAsync(l.Id, pid); } catch { } }
+        }
 
         // ---------------------------------------------------------------- mesaj yardimcilari
         static void WStr(ref DataStreamWriter w, string s)
@@ -401,6 +459,7 @@ namespace Kirvana
             if (sendT <= 0f) { sendT = 1f / 12f; SendState(); }
             modsT -= dt;
             if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); }
+            TrafficTick(dt);
             if (IsHost && lobby != null)
             {
                 heartbeatT -= dt;
@@ -415,6 +474,13 @@ namespace Kirvana
         {
             try { if (lobby != null) await LobbyService.Instance.SendHeartbeatPingAsync(lobby.Id); }
             catch (Exception e) { Debug.LogWarning("lobi heartbeat: " + e.Message); }
+            // odanin "canli" oldugu listede gorulsun (LastUpdated tazelenir)
+            try
+            {
+                if (lobby != null && IsHost)
+                    lobby = await LobbyService.Instance.UpdateLobbyAsync(lobby.Id, new UpdateLobbyOptions { Data = new Dictionary<string, DataObject> { { "t", new DataObject(DataObject.VisibilityOptions.Public, DateTime.UtcNow.Ticks.ToString()) } } });
+            }
+            catch (Exception e) { Debug.LogWarning("lobi tazele: " + e.Message); }
         }
 
         async void QuotaTick()
@@ -431,7 +497,14 @@ namespace Kirvana
             if (id < 0) return;
             idConn.Remove(id);
             RemotePlayer r;
-            if (remotes.TryGetValue(id, out r)) { AddChat(r.name + " ayrıldı."); DestroyRemote(r); remotes.Remove(id); }
+            if (remotes.TryGetValue(id, out r))
+            {
+                AddChat(r.name + " ayrıldı.");
+                if (lobby != null && !string.IsNullOrEmpty(r.pid)) RemoveFromLobby(r.pid);   // lobide yer bosalsin, tekrar girebilsin
+                foreach (KeyValuePair<long, Ghost> kv in new List<KeyValuePair<long, Ghost>>(ghosts))
+                    if ((kv.Key >> 32) == id) { if (kv.Value.v != null) Destroy(kv.Value.v.gameObject); ghosts.Remove(kv.Key); }
+                DestroyRemote(r); remotes.Remove(id);
+            }
             int lid = id;
             Broadcast(M_LEAVE, (ref DataStreamWriter w) => w.WriteInt(lid), true, -1);
         }
@@ -441,16 +514,17 @@ namespace Kirvana
             Game g = Game.I;
             if (g == null || g.player == null) return;
             bool car = g.inCar && g.car != null;
+            byte flag = (byte)(car ? 1 : (g.Riding ? 2 : 0));
             Transform t = car ? g.car.transform : g.player.transform;
             Vector3 p = t.position;
             Quaternion q = t.rotation;
             Vector3 v = car && g.car.rb != null ? g.car.rb.velocity : Vector3.zero;
-            float spd = car ? 0f : (g.player.body != null ? g.player.body.speed : 0f);
+            float spd = car || g.Riding ? 0f : (g.player.body != null ? g.player.body.speed : 0f);
             int id = myId;
             Writer f = (ref DataStreamWriter w) =>
             {
                 w.WriteInt(id);
-                w.WriteByte((byte)(car ? 1 : 0));
+                w.WriteByte(flag);
                 w.WriteFloat(p.x); w.WriteFloat(p.y); w.WriteFloat(p.z);
                 w.WriteFloat(q.x); w.WriteFloat(q.y); w.WriteFloat(q.z); w.WriteFloat(q.w);
                 w.WriteFloat(v.x); w.WriteFloat(v.y); w.WriteFloat(v.z);
@@ -534,7 +608,8 @@ namespace Kirvana
                 case M_STATE:
                     {
                         int id = rd.ReadInt();
-                        bool car = rd.ReadByte() == 1;
+                        byte flag = rd.ReadByte();
+                        bool car = flag == 1;
                         Vector3 p = new Vector3(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
                         Quaternion q = new Quaternion(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
                         Vector3 v = new Vector3(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
@@ -542,13 +617,13 @@ namespace Kirvana
                         if (IsHost) { id = IdOf(con); if (id < 0) return; }
                         if (id == myId) return;
                         RemotePlayer r = Get(id);
-                        r.inCar = car; r.pos = p; r.rot = q; r.vel = v; r.speed = spd; r.lastT = Time.unscaledTime;
+                        r.inCar = car; r.riding = flag == 2; r.pos = p; r.rot = q; r.vel = v; r.speed = spd; r.lastT = Time.unscaledTime;
                         if (IsHost)
                         {
                             int rid = id;
                             Broadcast(M_STATE, (ref DataStreamWriter w) =>
                             {
-                                w.WriteInt(rid); w.WriteByte((byte)(car ? 1 : 0));
+                                w.WriteInt(rid); w.WriteByte(flag);
                                 w.WriteFloat(p.x); w.WriteFloat(p.y); w.WriteFloat(p.z);
                                 w.WriteFloat(q.x); w.WriteFloat(q.y); w.WriteFloat(q.z); w.WriteFloat(q.w);
                                 w.WriteFloat(v.x); w.WriteFloat(v.y); w.WriteFloat(v.z); w.WriteFloat(spd);
@@ -566,6 +641,9 @@ namespace Kirvana
                         if (IsHost) { int rid = id; Broadcast(M_MODS, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, model); WStr(ref w, mods); }, true, id); }
                         break;
                     }
+                case M_TRAF:
+                    ReadTraffic(ref rd, con);
+                    break;
                 case M_RACE:
                     {
                         if (IsHost) return;
@@ -767,11 +845,6 @@ namespace Kirvana
         {
             if (!InRoom) return;
             float dt = Time.deltaTime;
-            if (meetHost && helloDone)
-            {
-                RemotePlayer h;
-                if (remotes.TryGetValue(0, out h) && h.lastT > 0f) { meetHost = false; GoTo(h); }
-            }
             foreach (RemotePlayer r in remotes.Values)
             {
                 if (r.lastT <= 0f) continue;
@@ -795,6 +868,12 @@ namespace Kirvana
                     }
                     if (r.avatar != null) r.avatar.SetActive(false);
                 }
+                else if (r.riding)
+                {
+                    // baskasinin arabasinda yolcu: govde gizli, isim etiketi koltukta
+                    if (r.car != null) { Destroy(r.car.gameObject); r.car = null; r.carModel = ""; }
+                    if (r.avatar != null) r.avatar.SetActive(false);
+                }
                 else
                 {
                     if (r.car != null) { Destroy(r.car.gameObject); r.car = null; r.carModel = ""; }
@@ -804,6 +883,171 @@ namespace Kirvana
                     if (r.body != null) r.body.speed = r.speed;
                 }
             }
+            GhostsLate(dt);
+            if (Game.I != null && Game.I.Riding) Game.I.FollowRide();
+        }
+
+        // ---------------------------------------------------------------- ortak trafik
+        // Yakindaki (320 m) oyunculardan id'si en kucuk olan trafigin sahibidir; digerleri kendi trafigini kapatip
+        // onun arabalarini (konum + model) gorur. Uzaktaki oyuncular kendi trafiklerini surer.
+        class Ghost { public Vehicle v; public int def; public Vector3 pos, vel, drawPos; public Quaternion rot, drawRot; public float lastT; public bool placed; }
+        readonly Dictionary<long, Ghost> ghosts = new Dictionary<long, Ghost>();
+        static List<CarDef> netDefs;
+        float trafT;
+        bool trafFollower;
+        int savedTraffic = -1;
+        public bool TrafficFollower { get { return trafFollower; } }
+        public int GhostCount { get { int n = 0; foreach (Ghost gh in ghosts.Values) if (gh.v != null) n++; return n; } }
+
+        static List<CarDef> NetDefs()
+        {
+            if (netDefs != null) return netDefs;
+            netDefs = new List<CarDef>(CarLib.Heroes);
+            netDefs.AddRange(CarLib.Civil);
+            netDefs.AddRange(CarLib.PoliceCars);
+            netDefs.Add(CarLib.Taxi);
+            netDefs.Add(CarLib.Bus);
+            return netDefs;
+        }
+
+        void TrafficTick(float dt)
+        {
+            Game g = Game.I;
+            Population pop = Population.I;
+            if (g == null || pop == null || !Connected) return;
+            Vector3 me = g.PlayerPos;
+            bool f = false;
+            foreach (RemotePlayer r in remotes.Values)
+                if (r.lastT > 0f && r.id < myId && Time.unscaledTime - r.lastT < 5f && Util.FlatDist(r.pos, me) < 320f) { f = true; break; }
+            if (f)
+            {
+                if (pop.trafficTarget > 0) { savedTraffic = pop.trafficTarget; pop.trafficTarget = 0; }
+                if (!trafFollower) pop.ClearTraffic();
+            }
+            else if (trafFollower && savedTraffic > 0) pop.trafficTarget = savedTraffic;
+            trafFollower = f;
+            trafT -= dt;
+            if (f || trafT > 0f) return;
+            trafT = 0.2f;
+            List<CarDef> defs = NetDefs();
+            List<TrafficAI> send = new List<TrafficAI>();
+            foreach (TrafficAI a in TrafficAI.All)
+            {
+                if (a == null || a.v == null || a.v.isPlayer || a.v.exploded || a.v.def == null) continue;
+                if (Util.FlatDist(a.transform.position, me) > 170f) continue;
+                if (defs.IndexOf(a.v.def) < 0) continue;
+                send.Add(a);
+                if (send.Count >= 24) break;
+            }
+            int id = myId;
+            ToHostOrAll(M_TRAF, (ref DataStreamWriter w) => WriteTraffic(ref w, id, send, defs), false);
+        }
+
+        static void WriteTraffic(ref DataStreamWriter w, int id, List<TrafficAI> send, List<CarDef> defs)
+        {
+            w.WriteInt(id);
+            w.WriteByte((byte)send.Count);
+            foreach (TrafficAI a in send)
+            {
+                Transform t = a.v.transform;
+                w.WriteInt(a.GetInstanceID());
+                w.WriteByte((byte)defs.IndexOf(a.v.def));
+                w.WriteFloat(t.position.x); w.WriteFloat(t.position.y); w.WriteFloat(t.position.z);
+                w.WriteFloat(t.eulerAngles.y);
+                w.WriteFloat(a.v.ForwardSpeed);
+            }
+        }
+
+        struct TCar { public int key, def; public Vector3 pos; public float yaw, spd; }
+
+        void ReadTraffic(ref DataStreamReader rd, NetworkConnection con)
+        {
+            int id = rd.ReadInt();
+            int n = rd.ReadByte();
+            TCar[] cars = new TCar[n];
+            for (int i = 0; i < n; i++)
+            {
+                cars[i].key = rd.ReadInt(); cars[i].def = rd.ReadByte();
+                cars[i].pos = new Vector3(rd.ReadFloat(), rd.ReadFloat(), rd.ReadFloat());
+                cars[i].yaw = rd.ReadFloat(); cars[i].spd = rd.ReadFloat();
+            }
+            if (IsHost)
+            {
+                id = IdOf(con); if (id < 0) return;
+                int rid = id;
+                // diger oyunculara aktar
+                Broadcast(M_TRAF, (ref DataStreamWriter w) =>
+                {
+                    w.WriteInt(rid); w.WriteByte((byte)cars.Length);
+                    foreach (TCar c in cars) { w.WriteInt(c.key); w.WriteByte((byte)c.def); w.WriteFloat(c.pos.x); w.WriteFloat(c.pos.y); w.WriteFloat(c.pos.z); w.WriteFloat(c.yaw); w.WriteFloat(c.spd); }
+                }, false, id);
+            }
+            if (id == myId) return;
+            Game g = Game.I;
+            RemotePlayer owner;
+            bool near = g != null && remotes.TryGetValue(id, out owner) && Util.FlatDist(owner.pos, g.PlayerPos) < 340f;
+            HashSet<long> seen = new HashSet<long>();
+            if (near)
+            {
+                List<CarDef> defs = NetDefs();
+                foreach (TCar c in cars)
+                {
+                    if (c.def < 0 || c.def >= defs.Count) continue;
+                    long key = ((long)id << 32) | (uint)c.key;
+                    seen.Add(key);
+                    Ghost gh;
+                    if (!ghosts.TryGetValue(key, out gh)) { gh = new Ghost { def = c.def }; ghosts[key] = gh; }
+                    gh.pos = c.pos;
+                    gh.rot = Quaternion.Euler(0f, c.yaw, 0f);
+                    gh.vel = gh.rot * Vector3.forward * c.spd;
+                    gh.lastT = Time.unscaledTime;
+                }
+            }
+            // bu oyuncunun listede olmayan arabalari gitti
+            List<long> drop = new List<long>();
+            foreach (KeyValuePair<long, Ghost> kv in ghosts) if ((kv.Key >> 32) == id && !seen.Contains(kv.Key)) drop.Add(kv.Key);
+            foreach (long k in drop) { if (ghosts[k].v != null) Destroy(ghosts[k].v.gameObject); ghosts.Remove(k); }
+        }
+
+        void GhostsLate(float dt)
+        {
+            if (ghosts.Count == 0) return;
+            List<CarDef> defs = NetDefs();
+            List<long> drop = null;
+            float k = 1f - Mathf.Exp(-dt * 10f);
+            foreach (KeyValuePair<long, Ghost> kv in ghosts)
+            {
+                Ghost gh = kv.Value;
+                if (Time.unscaledTime - gh.lastT > 1.5f) { (drop ?? (drop = new List<long>())).Add(kv.Key); continue; }
+                float age = Mathf.Min(Time.unscaledTime - gh.lastT, 0.4f);
+                Vector3 target = gh.pos + gh.vel * age;
+                if (!gh.placed || (gh.drawPos - target).sqrMagnitude > 100f) { gh.drawPos = target; gh.drawRot = gh.rot; gh.placed = true; }
+                gh.drawPos = Vector3.Lerp(gh.drawPos, target, k);
+                gh.drawRot = Quaternion.Slerp(gh.drawRot, gh.rot, k);
+                if (gh.v == null)
+                {
+                    try
+                    {
+                        Vehicle v = CarLib.Spawn(defs[gh.def], gh.drawPos, gh.drawRot.eulerAngles.y);
+                        v.name = "ortak_trafik";
+                        v.remote = true;
+                        v.rb.isKinematic = true;
+                        v.rb.interpolation = RigidbodyInterpolation.None;
+                        gh.v = v;
+                    }
+                    catch (Exception e) { Debug.LogWarning("ortak trafik: " + e.Message); gh.lastT = -9f; continue; }
+                }
+                gh.v.transform.SetPositionAndRotation(gh.drawPos, gh.drawRot);
+            }
+            if (drop != null) foreach (long d in drop) { if (ghosts[d].v != null) Destroy(ghosts[d].v.gameObject); ghosts.Remove(d); }
+        }
+
+        void ClearGhosts()
+        {
+            foreach (Ghost gh in ghosts.Values) if (gh.v != null) Destroy(gh.v.gameObject);
+            ghosts.Clear();
+            if (trafFollower && savedTraffic > 0 && Population.I != null) Population.I.trafficTarget = savedTraffic;
+            trafFollower = false;
         }
 
         void MakeCar(RemotePlayer r)
@@ -814,6 +1058,7 @@ namespace Kirvana
             if (d == null) return;
             Vehicle v = CarLib.Spawn(d, r.drawPos, r.drawRot.eulerAngles.y);
             v.name = "online_" + r.name;
+            v.remote = true;
             v.rb.isKinematic = true;
             v.rb.interpolation = RigidbodyInterpolation.None;
             v.lodPinned = true;

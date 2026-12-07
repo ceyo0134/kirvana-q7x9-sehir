@@ -16,6 +16,8 @@ namespace Kirvana
         public CameraRig rig;
         public PlayerOnFoot player;
         public Vehicle car, nearCar;
+        public Vehicle rideCar, nearRemote;    // online: arkadasin arabasinda yolcu koltugu
+        public bool Riding { get { return rideCar != null; } }
         public bool inCar;
         public GameState state = GameState.Playing;
         public int money, peopleHit, missionsDone;
@@ -486,8 +488,8 @@ namespace Kirvana
             if (!inCar && nearScan <= 0f)
             {
                 nearScan = 0.15f;
-                nearCar = null;
-                float best = 999f;
+                nearCar = null; nearRemote = null;
+                float best = 999f, bestR = 999f;
                 Collider[] cs = Physics.OverlapSphere(player.transform.position + Vector3.up, 4.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 foreach (Collider c in cs)
                 {
@@ -496,14 +498,18 @@ namespace Kirvana
                     Vehicle v = r.GetComponent<Vehicle>();
                     if (v == null) continue;
                     float d = Vector3.Distance(v.transform.position, player.transform.position);
+                    if (v.remote) { if (v.name.StartsWith("online_") && d < bestR) { bestR = d; nearRemote = v; } continue; }
                     if (d < best) { best = d; nearCar = v; }
                 }
             }
-            if (inCar) nearCar = null;
+            if (inCar || Riding) { nearCar = null; nearRemote = null; }
+            if (Riding && (rideCar == null || !rideCar.gameObject.activeInHierarchy)) StopRide("Sürücü arabadan indi.");
             if (Hud.enterTap)
             {
                 if (inCar) ExitCar();
+                else if (Riding) StopRide(null);
                 else if (nearCar != null) EnterCar(nearCar);
+                else if (nearRemote != null) StartRide(nearRemote);
             }
             if (inCar && car != null)
             {
@@ -573,6 +579,47 @@ namespace Kirvana
             player.body.gameObject.SetActive(false);
             rig.SnapBehind();
             Message(v.def.name, 1.6f);
+        }
+
+        // ---------------------------------------------------------------- online yolcu koltugu
+        Vector3 rideLast;
+        public void StartRide(Vehicle v)
+        {
+            if (v == null || inCar) return;
+            rideCar = v;
+            player.cc.enabled = false;
+            player.body.gameObject.SetActive(false);
+            FollowRide();
+            rig.SnapBehind();
+            Message("Arkadaşının arabasına yolcu olarak bindin. İnmek için İN.", 2.5f);
+            if (Online.I != null && Online.InRoom) Online.I.Say("Yanına bindim! 🚗");
+        }
+
+        public void FollowRide()
+        {
+            if (rideCar == null) return;
+            Transform t = rideCar.transform;
+            rideLast = t.TransformPoint(new Vector3(rideCar.width * 0.22f, 0.35f, rideCar.body.center.z * 0.3f));
+            player.transform.SetPositionAndRotation(rideLast, Quaternion.Euler(0f, t.eulerAngles.y, 0f));
+        }
+
+        public void StopRide(string why)
+        {
+            Vehicle v = rideCar;
+            rideCar = null;
+            Vector3 side = rideLast;
+            float yaw = player.transform.eulerAngles.y;
+            if (v != null)
+            {
+                side = v.transform.TransformPoint(new Vector3(v.width * 0.5f + 0.9f, 0.25f, 0.2f));
+                if (Blocked(side)) side = v.transform.TransformPoint(new Vector3(-(v.width * 0.5f + 0.9f), 0.25f, 0.2f));
+                yaw = v.transform.eulerAngles.y;
+            }
+            side.y = Mathf.Max(side.y, City.GroundHeight(side.x, side.z) + 0.3f);
+            player.body.gameObject.SetActive(true);
+            player.Teleport(side, yaw);
+            rig.SnapBehind();
+            if (!string.IsNullOrEmpty(why)) Message(why, 2f);
         }
 
         public void ExitCar(bool force = false)

@@ -564,6 +564,13 @@ namespace Kirvana
 
         void Controls(Game g, bool car)
         {
+            if (g.Riding)
+            {
+                Circle(bEnter, new Color(0.95f, 0.85f, 0.2f), "İN", false);
+                Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
+                Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
+                return;
+            }
             if (car)
             {
                 Circle(bLeft, new Color(0.25f, 0.25f, 0.3f), "", steer < -0.5f, 270f);
@@ -600,6 +607,8 @@ namespace Kirvana
             }
             if (car || g.nearCar != null)
                 Circle(bEnter, new Color(0.95f, 0.85f, 0.2f), car ? "İN" : "BİN", false);
+            else if (g.nearRemote != null)
+                Circle(bEnter, new Color(0.3f, 0.8f, 1f), "YOLCU\nBİN", false);
             Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
             Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
         }

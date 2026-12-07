@@ -106,6 +106,7 @@ namespace Kirvana
             foreach (CarDef d in Civil) if (d.model == model) return d;
             foreach (CarDef d in PoliceCars) if (d.model == model) return d;
             if (Taxi.model == model) return Taxi;
+            if (Bus.model == model) return Bus;
             return null;
         }
 

@@ -96,7 +96,7 @@ namespace Kirvana
             }
             L("ikinci hesap: " + ac.signedIn + " " + ac.username + " / " + ac.status);
             Online o = Online.I;
-            o.Join(null, code, "");
+            o.Join(null, code, "7215");
             t = 0f; yield return null;
             while (t < 40f && (!Online.InRoom || !AnyPlaced(o))) { t += Time.unscaledDeltaTime; yield return null; }
             L("ikinci online: odada=" + Online.InRoom + " uzak=" + o.remotes.Count + " / " + o.status);
@@ -124,8 +124,41 @@ namespace Kirvana
                 yield return W(1.5f);
                 yield return Shot("43_ikinci_oyuncu_gorus");
                 g.rig.manual = false;
-                yield return W(25f);
+                yield return W(6f);
+                L("ikinci ortak trafik: takipci=" + o.TrafficFollower + " hayalet araba=" + o.GhostCount + " kendi trafik=" + TrafficAI.All.Count);
                 yield return Shot("43_ikinci_oyuncu_son");
+                // yolcu koltugu
+                t = 0f;
+                while (t < 30f && !File.Exists(Path.Combine(dir, "ev_sahibi_arabada.txt"))) { t += Time.unscaledDeltaTime; yield return null; }
+                yield return W(2f);
+                RemotePlayer hr = null;
+                foreach (RemotePlayer r in o.remotes.Values) if (r.id == 0) hr = r;
+                if (hr != null && hr.car != null)
+                {
+                    g.ExitCar(true);
+                    yield return W(0.5f);
+                    Transform ht = hr.car.transform;
+                    g.player.Teleport(ht.TransformPoint(new Vector3(hr.car.width * 0.5f + 1.2f, 0.3f, 0f)), 0f);
+                    yield return W(0.6f);
+                    L("yolcu: yakindaki arkadas arabasi=" + (g.nearRemote != null) + " normal araba=" + (g.nearCar != null ? g.nearCar.name : "yok"));
+                    if (g.nearRemote != null) g.StartRide(g.nearRemote); else g.StartRide(hr.car);
+                    yield return W(3f);
+                    L("yolcu: biniyor=" + g.Riding + " koltuk-araba mesafe=" + Vector3.Distance(g.player.transform.position, hr.car.transform.position).ToString("0.0"));
+                    yield return Shot("43b_yolcu_koltugu");
+                    g.StopRide(null);
+                    yield return W(1f);
+                    L("yolcu: indi, biniyor=" + g.Riding);
+                }
+                else L("yolcu: ev sahibinin arabasi yok");
+                // cikip ayni sifreyle tekrar gir
+                o.Leave();
+                yield return W(2f);
+                o.Join(null, code, "7215");
+                t = 0f; yield return null;
+                while (t < 35f && !(Online.InRoom && o.Connected)) { t += Time.unscaledDeltaTime; yield return null; }
+                L("tekrar giris (sifreli): odada=" + Online.InRoom + " bagli=" + o.Connected + " / " + o.status);
+                yield return W(2f);
+                File.WriteAllText(Path.Combine(dir, "ikinci_bitti.txt"), "1");
                 o.Leave();
                 yield return W(3f);
             }
@@ -1282,7 +1315,7 @@ namespace Kirvana
             if (Story.I != null && Story.I.active) Story.I.Fail("test");
             if (Missions.I != null && Missions.I.Busy) Missions.I.OnPlayerDown();
             yield return W(0.5f);
-            o.Create("Test Odası", "", 4, 0);
+            o.Create("Test Odası", "7215", 4, 0);
             float t = 0f; yield return null;
             while (o.state == 1 && t < 40f) { t += Time.unscaledDeltaTime; yield return null; }
             L("online: durum=" + o.state + " kod=" + o.roomCode + " / " + o.status);
@@ -1321,6 +1354,16 @@ namespace Kirvana
             yield return W(0.5f);
             yield return Shot("42_online_oyuncular");
             g.SetState(GameState.Playing);
+            // ikinci oyuncu yolcu koltugu + tekrar giris denerken arabada bekle
+            if (!g.inCar)
+            {
+                Vehicle hv = CarLib.Spawn(CarLib.Starter, g.PlayerPos + Vector3.right * 3f, 0f);
+                g.EnterCar(hv);
+            }
+            File.WriteAllText(Path.Combine(dir, "ev_sahibi_arabada.txt"), "1");
+            t = 0f;
+            while (t < 90f && !File.Exists(Path.Combine(dir, "ikinci_bitti.txt"))) { t += Time.unscaledDeltaTime; yield return null; }
+            L("online ev sahibi: ortak trafik takipci=" + o.TrafficFollower + " kendi trafik=" + TrafficAI.All.Count + " uzak=" + o.remotes.Count);
             o.Leave();
             yield return W(2f);
             L("online: cikis / " + o.status);

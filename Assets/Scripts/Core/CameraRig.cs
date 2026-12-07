@@ -20,9 +20,10 @@ namespace Kirvana
 
         public void SnapBehind()
         {
-            Transform t = Game.I.inCar && Game.I.car != null ? Game.I.car.transform : Game.I.player.transform;
+            Vehicle cv = Game.I.inCar && Game.I.car != null ? Game.I.car : Game.I.rideCar;
+            Transform t = cv != null ? cv.transform : Game.I.player.transform;
             yaw = t.eulerAngles.y;
-            pitch = Game.I.inCar ? 12f : 14f;
+            pitch = cv != null ? 12f : 14f;
             init = false;
         }
 
@@ -31,7 +32,8 @@ namespace Kirvana
             Game g = Game.I;
             if (g == null || cam == null || manual) return;
             float dt = Time.deltaTime;
-            bool car = g.inCar && g.car != null;
+            Vehicle cv = g.inCar && g.car != null ? g.car : g.rideCar;
+            bool car = cv != null;
             Vector2 look = Hud.look;
             if (look.sqrMagnitude > 0.0001f)
             {
@@ -45,7 +47,7 @@ namespace Kirvana
             float wantDist, height;
             if (car)
             {
-                Vehicle v = g.car;
+                Vehicle v = cv;
                 pivot = v.transform.position + Vector3.up * (v.roofY * 0.75f + 0.5f + Ayarlar.camHeight);
                 float sp = v.Speed;
                 wantDist = (v.length * 0.75f + 3.2f) * Ayarlar.camDist + Mathf.Clamp(sp * 0.06f, 0f, 2.5f);

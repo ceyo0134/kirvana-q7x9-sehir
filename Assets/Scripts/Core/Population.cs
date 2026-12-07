@@ -22,6 +22,19 @@ namespace Kirvana
             I = this;
         }
 
+        /// <summary>Online: bu oyuncu baskasinin trafigini gorecek; kendi trafigini sil.</summary>
+        public void ClearTraffic()
+        {
+            Game g = Game.I;
+            for (int i = TrafficAI.All.Count - 1; i >= 0; i--)
+            {
+                TrafficAI a = TrafficAI.All[i];
+                if (a == null || a.v == null || a.v.isPlayer || (g != null && a.v == g.car)) continue;
+                if (Story.I != null && Story.I.Protected(a.v)) continue;
+                Destroy(a.gameObject);
+            }
+        }
+
         public void Release(Vehicle v)
         {
             // oyuncunun biraktigi arac: park listelerinden cikar, serbest listeye ekle

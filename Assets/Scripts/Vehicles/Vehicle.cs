@@ -27,6 +27,7 @@ namespace Kirvana
         public float sirenOn;
         public float nitro = 1f;
         public bool nitroIn, exploded;
+        [System.NonSerialized] public bool remote;   // online: baska oyuncunun arabasi / ortak trafik (binilmez, hasar almaz)
         public float airT, driftScore, driftIdle;
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
@@ -617,7 +618,7 @@ namespace Kirvana
 
         public void Damage(float dmg, Vector3 at, bool byPlayer)
         {
-            if (exploded) return;
+            if (exploded || remote) return;
             if (bornT < 0f) bornT = Time.time;
             if (Time.time - bornT < 2.5f && !byPlayer) return;
             health -= dmg;
@@ -708,7 +709,7 @@ namespace Kirvana
             if (col.rigidbody != null && col.rigidbody.mass < 200f) dmg *= 0.2f;           // hafif nesneler
             if (Time.time - lastHitTime < 0.25f) dmg *= 0.3f;                               // ayni carpismanin tekrarlari
             if (imp > 3f) Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 14f));
-            if (dmg > 0f && (bornT < 0f || Time.time - bornT > 2.5f))
+            if (dmg > 0f && !remote && (bornT < 0f || Time.time - bornT > 2.5f))
             {
                 health -= dmg;
                 lastHitTime = Time.time;

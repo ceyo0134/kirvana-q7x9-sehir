@@ -27,7 +27,7 @@ namespace Kirvana
         void Update()
         {
             Game g = Game.I;
-            if (g == null || g.inCar || g.state != GameState.Playing) { if (body != null) body.speed = 0; return; }
+            if (g == null || g.inCar || g.Riding || g.state != GameState.Playing) { if (body != null) body.speed = 0; return; }
             float dt = Time.deltaTime;
             if (knockT > 0f)
             {
@@ -174,7 +174,7 @@ namespace Kirvana
 
         public void HitByCar(Vector3 vel, Vehicle by)
         {
-            if (knockT > 0f || Game.I.inCar) return;
+            if (knockT > 0f || Game.I.inCar || Game.I.Riding) return;
             float s = vel.magnitude;
             Game.I.HurtPlayer(s * 3.5f);
             knockT = 1.4f;
