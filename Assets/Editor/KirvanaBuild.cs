@@ -430,6 +430,9 @@ public static class KirvanaBuild
         }
         int paintIdx = PickPaint(mats, alphaMode, cw, wheelA, cen, lum, ymin, ymax - ymin);
         if (key == "bavaro_m") paintIdx = 0;
+        // kitli modellerde otomatik secim tutmayanlar: boya malzemesi adiyla
+        string forcePaint = key == "g_entity_kit" ? "MI_Engine_Grid_A.001_12" : null;
+        if (forcePaint != null) for (int i = 0; i < n; i++) if (mats[i].name == forcePaint) paintIdx = i;
         TuneCarMats(mats, area, paintIdx);
         FixBavaro(key, mats);
         FixCivil(key, mats);
