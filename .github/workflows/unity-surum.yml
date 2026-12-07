@@ -31,6 +31,14 @@ jobs:
           TOK=$(echo "$J" | jq -r '.access_token // empty' 2>/dev/null)
           if [ -z "$TOK" ]; then echo "GIRIS OLMADI"; exit 1; fi
           echo "::add-mask::$TOK"
+          # Editorun yaptigi gibi Genesis anahtarini servis anahtarina cevir
+          for X in https://services.unity.com/api/auth/v1/genesis-token-exchange/unity https://services.api.unity.com/auth/v1/genesis-token-exchange/unity; do
+            R=$(curl -s -w '\n%{http_code}' -H 'Content-Type: application/json' -d "{\"token\":\"$TOK\"}" "$X")
+            CODE=$(echo "$R" | tail -1); J=$(echo "$R" | sed '$d')
+            echo "degisim kodu: $CODE ($X)"; echo "$J" | jq -c 'del(.token)' 2>/dev/null | cut -c1-300
+            T2=$(echo "$J" | jq -r '.token // empty' 2>/dev/null)
+            if [ -n "$T2" ]; then echo "::add-mask::$T2"; TOK=$T2; break; fi
+          done
           A="Authorization: Bearer $TOK"
           R=$(curl -s -w '\n%{http_code}' -H "$A" "https://services.api.unity.com/unity/v1/projects/$P/environments")
           CODE=$(echo "$R" | tail -1); J=$(echo "$R" | sed '$d')
