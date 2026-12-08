@@ -176,8 +176,8 @@ deform = {
 }
 RAD = {}
 for s in ('L', 'R'):
-    deform['Shoulder.' + s] = (0.055, 'arm'); deform['UpperArm.' + s] = (0.052, 'arm'); deform['LowerArm.' + s] = (0.045, 'arm'); deform['Wrist.' + s] = (0.06, 'arm')
-    deform['UpperLeg.' + s] = (0.085, 'leg'); deform['LowerLeg.' + s] = (0.075, 'leg'); deform['Foot.' + s] = (0.16, 'leg')
+    deform['Shoulder.' + s] = (0.055, 'arm'); deform['UpperArm.' + s] = (0.052, 'arm'); deform['LowerArm.' + s] = (0.045, 'arm'); deform['Wrist.' + s] = (0.05, 'arm')
+    deform['UpperLeg.' + s] = (0.095, 'leg'); deform['LowerLeg.' + s] = (0.12, 'leg'); deform['Foot.' + s] = (0.16, 'leg')
 names = list(deform.keys())
 D = np.zeros((len(V), len(names)))
 for i, n in enumerate(names):
@@ -195,8 +195,13 @@ for i, n in enumerate(names):
     if n == 'Head': D[V[:, 2] < 0.845, i] = 1e3       # bas: boyun ustu
     if n == 'Neck': D[(V[:, 2] < 0.78) | (V[:, 2] > 0.90), i] = 1e3
     if kind == 'torso' and n != 'Neck': D[V[:, 2] > 0.86, i] = 1e3
-    if n.startswith('Foot'): D[V[:, 2] > J['ankle'] + 0.07, i] = 1e3
-    if n.startswith('LowerLeg'): D[V[:, 2] < J['ankle'] - 0.02, i] = 1e3
+    if n.startswith('Foot'): D[V[:, 2] > J['ankle'] + 0.01, i] = 1e3          # ayak: sadece taban/burun
+    if n.startswith('LowerLeg'): D[V[:, 2] < J['ankle'] - 0.03, i] = 1e3      # bot konci (genis agiz dahil) bacakta
+    if n.startswith('UpperLeg'): D[V[:, 2] < J['knee'] - 0.06, i] = 1e3
+    if kind == 'leg':   # bacagin arkasindaki uzun sac bacaga baglanmasin
+        D[(V[:, 1] - (a[1] + t * ab[1])) > 0.075, i] = 1e3
+    if n.startswith('Wrist'):   # el govdeye/cantaya dogru (ic taraf) uzanmasin
+        D[np.abs(V[:, 0]) < np.abs(a[0]) - 0.035, i] = 1e3
 # uzun sac (govde disi, bel alti): kalca
 nearest = D.min(axis=1)
 W = np.exp(-(D - nearest[:, None]) / 0.012)
@@ -226,6 +231,22 @@ for f in bm.faces:
 print('KESILEN YUZ', len(kill))
 bmesh.ops.delete(bm, geom=kill, context='FACES_ONLY')
 bm.to_mesh(me); bm.free(); me.update()
+# agirliklari yuzey uzerinde yumusat (komsu koseler arasinda keskin gecis = yirtilma)
+W = W / np.maximum(W.sum(axis=1, keepdims=True), 1e-9)
+W[W.sum(axis=1) == 0, names.index('Hips')] = 1.0
+ei = []
+for poly in me.polygons:
+    vs = list(poly.vertices)
+    for k2 in range(len(vs)): ei.append((vs[k2], vs[(k2 + 1) % len(vs)]))
+ei = np.array(ei)
+deg = np.bincount(ei[:, 0], minlength=len(V)) + np.bincount(ei[:, 1], minlength=len(V))
+for it in range(4):
+    acc = np.zeros_like(W)
+    np.add.at(acc, ei[:, 0], W[ei[:, 1]]); np.add.at(acc, ei[:, 1], W[ei[:, 0]])
+    nb = acc / np.maximum(deg, 1)[:, None]
+    has = deg > 0
+    W[has] = 0.5 * W[has] + 0.5 * nb[has]
+top = np.argsort(-W, axis=1)[:, :3]
 for n in names: M.vertex_groups.new(name=n)
 vg = [M.vertex_groups[n] for n in names]
 for vi in range(len(V)):
@@ -260,6 +281,19 @@ for nm in CLIPS:
     na = B.animation_data.action; na.name = nm; na.use_fake_user = True
     baked.append(na)
 print('BAKE', [a.name for a in baked])
+# kalin botlar: bacaklari biraz disa ac (ayaklar birbirine girmesin)
+for s2, sg in (('L', 1), ('R', -1)):
+    bone = B.data.bones['UpperLeg.' + s2]
+    ax = (bone.matrix_local.to_3x3().inverted() @ Vector((0, 1, 0))).normalized()
+    qo = Quaternion(ax, math.radians(-4.5 * sg))
+    for act in baked:
+        fcs = [act.fcurves.find('pose.bones["UpperLeg.%s"].rotation_quaternion' % s2, index=k) for k in range(4)]
+        if any(f is None for f in fcs): continue
+        for ki in range(len(fcs[0].keyframe_points)):
+            q = Quaternion([fcs[k].keyframe_points[ki].co[1] for k in range(4)]) @ qo
+            for k in range(4):
+                fcs[k].keyframe_points[ki].co[1] = q[k]; fcs[k].keyframe_points[ki].handle_left[1] = q[k]; fcs[k].keyframe_points[ki].handle_right[1] = q[k]
+        for f in fcs: f.update()
 for pb in B.pose.bones:
     for c in list(pb.constraints): pb.constraints.remove(c)
 bpy.ops.object.mode_set(mode='OBJECT')
