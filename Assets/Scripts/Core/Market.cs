@@ -49,7 +49,7 @@ namespace Kirvana
             if (o == null || !Online.InRoom || !o.Connected) return "Oto pazarı sadece online odada çalışır.";
             if (Account.I == null || !Account.I.signedIn || !Account.I.synced) return "Pazar için hesabın buluttan yüklenmiş olmalı (internet?).";
             if (v == null || v.def == null || !Shops.Owned(v.def.model)) return "Bu araba senin değil, satamazsın.";
-            if (v.def.model == CarLib.Starter.model) return "İlk araban satılamaz.";
+            if (Shops.OwnedCars().Count < 2) return "Tek araban var, satamazsın. Satmak için en az 2 araban olmalı.";
             if (stall < 0 || !City.InStall(stall, v.transform.position, 0f)) return "Arabayı bir park yerinin içine çek.";
             Listing at = AtStall(stall);
             if (at != null && at.seller != o.MyId) return "Bu park yeri dolu.";
@@ -124,7 +124,7 @@ namespace Kirvana
             Online o = Online.I;
             Game g = Game.I;
             Listing l = Find(o.MyId, lid);
-            if (selling || l == null || !Shops.Owned(l.model) || Account.I == null || !Account.I.synced) { o.MarketSend(5, buyer, l ?? new Listing { seller = o.MyId, lid = lid }); return; }
+            if (selling || l == null || !Shops.Owned(l.model) || Shops.OwnedCars().Count < 2 || Account.I == null || !Account.I.synced) { o.MarketSend(5, buyer, l ?? new Listing { seller = o.MyId, lid = lid }); return; }
             selling = true;
             list.Remove(l);
             string oldMods = PlayerPrefs.GetString("mod_" + l.model, "");
