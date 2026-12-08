@@ -1957,7 +1957,24 @@ namespace Kirvana
             Account ac = Account.I;
             GUIStyle info = St(sLeft, 18, -1, (int)FontStyle.Normal, 1);
             if (ac == null) return;
-            if (ac.signedIn)
+            if (ac.signedIn && ac.needName)
+            {
+                Shadow(new Rect(x, y, w, 60 * S), "E-postanla hesap açıldı. Oyunda görünecek kullanıcı adını ve şifreni seç (sonra bunlarla da girebilirsin).", info, new Color(1, 1, 1, 0.85f));
+                y += 66 * S;
+                GUIStyle tf2 = new GUIStyle(GUI.skin.textField) { fontSize = (int)(24 * S), alignment = TextAnchor.MiddleLeft };
+                Shadow(new Rect(x, y, w, 26 * S), "Kullanıcı adı", St(sLeft, 16), new Color(1, 1, 1, 0.7f)); y += 26 * S;
+                accUser = GUI.TextField(new Rect(x, y, w, 54 * S), accUser ?? "", 20, tf2).ToLowerInvariant();
+                y += 60 * S;
+                Shadow(new Rect(x, y, w, 26 * S), "Şifre", St(sLeft, 16), new Color(1, 1, 1, 0.7f)); y += 26 * S;
+                accPass = GUI.PasswordField(new Rect(x, y, w, 54 * S), accPass ?? "", '*', 30, tf2);
+                y += 64 * S;
+                GUI.enabled = !ac.busy;
+                if (Btn(new Rect(x, y, w * 0.6f, 62 * S), "TAMAM", sBtn)) ac.ChooseName(accUser, accPass);
+                if (Btn(new Rect(x + w * 0.64f, y, w * 0.36f, 62 * S), "VAZGEÇ", sBtn)) ac.SignOut();
+                GUI.enabled = true;
+                y += 72 * S;
+            }
+            else if (ac.signedIn)
             {
                 Shadow(new Rect(x, y, w, 36 * S), ac.username, St(sLeft, 28), Color.white);
                 y += 40 * S;
@@ -1966,6 +1983,8 @@ namespace Kirvana
                 y += 70 * S;
                 if (Btn(new Rect(x, y, w, 62 * S), "ŞİMDİ KAYDET", sBtn) && !ac.busy) ac.SaveNow();
                 y += 72 * S;
+                if (ac.emailLinked) { Shadow(new Rect(x, y, w, 40 * S), "✓ E-posta bağlı (e-postanla da girebilirsin)", St(sLeft, 19), new Color(0.5f, 1f, 0.6f)); y += 48 * S; }
+                else { if (Btn(new Rect(x, y, w, 62 * S), "E-POSTA BAĞLA", sBtn) && !ac.busy) ac.EmailStart(true); y += 72 * S; }
                 if (Btn(new Rect(x, y, w, 62 * S), "ÇIKIŞ YAP", sBtn)) { ac.SignOut(); if (Game.I != null && Game.I.state != GameState.Title && !TourBot.Active) { if (Online.InRoom) Online.I.Leave(); Game.I.ToTitle(); } }
                 y += 72 * S;
             }
@@ -1983,6 +2002,8 @@ namespace Kirvana
                 GUI.enabled = !ac.busy;
                 if (Btn(new Rect(x, y, w * 0.48f, 62 * S), "GİRİŞ YAP", sBtn)) ac.SignIn(accUser, accPass);
                 if (Btn(new Rect(x + w * 0.52f, y, w * 0.48f, 62 * S), "KAYIT OL", sBtn)) ac.SignUp(accUser, accPass);
+                y += 70 * S;
+                if (Btn(new Rect(x, y, w, 62 * S), "✉  E-POSTA İLE GİR / KAYIT OL", sBtn)) ac.EmailStart(false);
                 GUI.enabled = true;
                 y += 70 * S;
                 Shadow(new Rect(x, y, w, 50 * S), "Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.6f));
@@ -2400,7 +2421,7 @@ namespace Kirvana
                     Rect nr = new Rect(W * 0.52f, 60 * S, W * 0.44f, 260 * S);
                     Shadow(new Rect(nr.x, nr.y, nr.width, 110 * S), "CEYO CITY", St(sBig, 70, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));
                     Shadow(new Rect(nr.x, nr.y + 110 * S, nr.width, 150 * S), "Oynamak için hesap gerekli.\nParan, arabaların, modifiyelerin ve garajların hesabına (buluta) kaydedilir; telefon değişse de kaybolmaz.", St(sLeft, 21, -1, (int)FontStyle.Normal, 1), Color.white);
-                    if (acc0 != null && acc0.signedIn && !acc0.synced && !acc0.syncing)
+                    if (acc0 != null && acc0.signedIn && !acc0.synced && !acc0.syncing && !acc0.needName)
                     {
                         Shadow(new Rect(nr.x, nr.y + 270 * S, nr.width, 40 * S), "Hesabın yüklenemedi. İnternetini kontrol et.", St(sLeft, 20), new Color(1f, 0.6f, 0.4f));
                         if (Btn(new Rect(nr.x, nr.y + 316 * S, 360 * S, 62 * S), "TEKRAR DENE", sBtn)) acc0.RetrySync();

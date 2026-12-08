@@ -282,11 +282,87 @@ namespace Kirvana
             finally { busy = false; }
         }
 
+        // ---------------------------------------------------------------- e-posta (Unity Player Accounts)
+        public bool emailLinked, needName;
+        bool paHooked, paLink;
+
+        /// <summary>E-postayla gir (link=false) ya da girili hesaba e-posta bagla (link=true). Unity'nin giris sayfasi acilir.</summary>
+        public async void EmailStart(bool link)
+        {
+            if (busy) return;
+            if (link && !signedIn) { status = "Önce hesabına gir."; return; }
+            busy = true; paLink = link;
+            status = "E-posta giriş sayfası açılıyor...";
+            try
+            {
+                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (!paHooked)
+                {
+                    paHooked = true;
+                    Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.SignedIn += OnEmailSignedIn;
+                    Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.SignInFailed += e => { busy = false; status = "E-posta girişi olmadı: " + Short(e); };
+                }
+                if (Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.IsSignedIn) { busy = false; OnEmailSignedIn(); return; }
+                await Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.StartSignInAsync();
+                status = "Tarayıcıda e-postanla gir, sonra oyuna dön.";
+            }
+            catch (Exception e) { busy = false; status = "E-posta girişi açılamadı: " + Short(e); Debug.LogWarning("e-posta: " + e); }
+        }
+
+        async void OnEmailSignedIn()
+        {
+            string tok = Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.AccessToken;
+            busy = true;
+            try
+            {
+                if (paLink && signedIn && AuthenticationService.Instance.IsSignedIn)
+                {
+                    await AuthenticationService.Instance.LinkWithUnityAsync(tok);
+                    emailLinked = true;
+                    status = "E-posta hesabına bağlandı! Artık e-postanla da girebilirsin.";
+                }
+                else
+                {
+                    status = "E-postayla giriliyor...";
+                    if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true);
+                    username = "";
+                    await AuthenticationService.Instance.SignInWithUnityAsync(tok);
+                    await AfterSignIn();
+                    if (!needName) status = "Giriş yapıldı: " + username;
+                }
+            }
+            catch (AuthenticationException e) when (e.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
+            {
+                status = "Bu e-posta başka bir hesaba bağlı. O hesaba e-postayla girebilirsin.";
+            }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("e-posta giris: " + e); MarkDown(e); }
+            finally { busy = false; try { Unity.Services.Authentication.PlayerAccounts.PlayerAccountService.Instance.SignOut(); } catch { } }
+        }
+
+        /// <summary>E-postayla yeni acilan hesap: oyunda gorunecek kullanici adi + sifre (sonra onlarla da girilir).</summary>
+        public async void ChooseName(string user, string pass)
+        {
+            if (busy || !needName) return;
+            user = (user ?? "").Trim().ToLowerInvariant();
+            string bad = CheckUser(user) ?? CheckPass(pass);
+            if (bad != null) { status = bad; return; }
+            busy = true; status = "Kullanıcı adı kaydediliyor...";
+            try
+            {
+                await AuthenticationService.Instance.AddUsernamePasswordAsync(user, pass);
+                username = user; needName = false;
+                await AfterSignIn();
+                status = "Hesap açıldı! Hoş geldin " + username;
+            }
+            catch (Exception e) { status = Err(e); Debug.LogWarning("isim: " + e); }
+            finally { busy = false; }
+        }
+
         public void SignOut()
         {
             if (busy) return;
             try { if (ready && AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true); } catch { }
-            signedIn = false; synced = false; cloudLock = null; username = ""; playerId = "";
+            signedIn = false; synced = false; cloudLock = null; username = ""; playerId = ""; needName = false; emailLinked = false;
             status = "Çıkış yapıldı. İlerlemen bu telefonda duruyor.";
         }
 
@@ -294,12 +370,27 @@ namespace Kirvana
         {
             signedIn = true;
             playerId = AuthenticationService.Instance.PlayerId;
+            bool infoOk = false;
             try
             {
                 PlayerInfo info = await AuthenticationService.Instance.GetPlayerInfoAsync();
-                if (info != null && !string.IsNullOrEmpty(info.Username)) username = info.Username;
+                if (info != null)
+                {
+                    infoOk = true;
+                    if (!string.IsNullOrEmpty(info.Username)) username = info.Username;
+                    emailLinked = false;
+                    if (info.Identities != null) foreach (Identity idn in info.Identities) if (idn != null && idn.TypeId == "unity") emailLinked = true;
+                }
             }
             catch (Exception e) { Debug.LogWarning("oyuncu bilgisi: " + e.Message); }
+            if (infoOk && string.IsNullOrEmpty(username))
+            {
+                // e-postayla yeni acilmis hesap: once kullanici adi secilmeli (bulut kaydi o zaman acilir)
+                needName = true; synced = false;
+                status = "E-postanla hesap açıldı. Oyunda görünecek kullanıcı adını ve şifreni seç.";
+                return;
+            }
+            needName = false;
             if (string.IsNullOrEmpty(username)) username = PlayerPrefs.GetString("hesap_adi", "");
             PlayerPrefs.SetString("hesap_adi", username);
             PlayerPrefs.Save();

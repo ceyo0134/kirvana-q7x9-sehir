@@ -50,9 +50,33 @@ public static class KirvanaBuild
         People();
         MakeScene();
         Settings();
+        PlayerAccountsSettings();
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         Log("Hazirlik bitti");
+    }
+
+    // E-posta girisi (Unity Player Accounts): istemci kimligi projede acildi (sahibin hesabiyla, Unity API).
+    const string PlayerAccountsClientId = "3020ea85-a06b-475b-97c3-b36c64775c99";
+
+    static void PlayerAccountsSettings()
+    {
+        Type t = null;
+        foreach (System.Reflection.Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            t = asm.GetType("Unity.Services.Authentication.PlayerAccounts.UnityPlayerAccountSettings");
+            if (t != null) break;
+        }
+        if (t == null) { Log("UYARI: UnityPlayerAccountSettings bulunamadi, e-posta girisi calismaz"); return; }
+        const string path = "Assets/Resources/UnityPlayerAccountSettings.asset";
+        ScriptableObject so = AssetDatabase.LoadAssetAtPath(path, t) as ScriptableObject;
+        bool yeni = so == null;
+        if (yeni) so = ScriptableObject.CreateInstance(t);
+        System.Reflection.FieldInfo f = t.GetField("clientId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+        if (f == null) { Log("UYARI: clientId alani yok"); return; }
+        f.SetValue(so, PlayerAccountsClientId);
+        if (yeni) AssetDatabase.CreateAsset(so, path); else EditorUtility.SetDirty(so);
+        Log("E-posta girisi ayari yazildi: " + path);
     }
 
     [MenuItem("Kirvana/Android APK")]
