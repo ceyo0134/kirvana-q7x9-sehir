@@ -24,6 +24,7 @@ namespace Kirvana
         public List<string> garajIc = new List<string>();    // her garajdaki arabalar ("model,model")
         public float pistRekor;
         public string kod = "";        // kaydin geldigi telefonun 8 haneli kodu
+        public string anaAraba = "";   // en son binilen kendi araba (oyun acilinca o gelir)
     }
 
     /// <summary>
@@ -331,6 +332,7 @@ namespace Kirvana
             }
             d.pistRekor = PlayerPrefs.GetFloat("pist_rekor", 0f);
             d.kod = PlayerPrefs.GetString("save_kod", "");
+            d.anaAraba = PlayerPrefs.GetString("ana_araba", "");
             return d;
         }
 
@@ -349,6 +351,7 @@ namespace Kirvana
             PlayerPrefs.SetInt("mermi", d.ammo);
             PlayerPrefs.SetFloat("zirh", d.armor);
             PlayerPrefs.SetInt("hikaye", d.story);
+            PlayerPrefs.SetString("ana_araba", d.anaAraba ?? "");
             foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);
@@ -406,6 +409,7 @@ namespace Kirvana
                 PlayerPrefs.SetString("kayit_hesap", playerId);
                 PlayerPrefs.Save();
                 lastJson = JsonUtility.ToJson(Export());
+                if (Game.I != null) Game.I.AfterLogin();   // oyun kapanmadan yenilenir
             }
             catch (Exception e) { Debug.LogWarning("bulut yukleme: " + e); status = "Bulut kaydı okunamadı: " + Short(e); MarkDown(e); }
         }

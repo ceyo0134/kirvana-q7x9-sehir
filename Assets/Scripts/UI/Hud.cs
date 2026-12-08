@@ -402,7 +402,7 @@ namespace Kirvana
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
             {
-                case GameState.Title: TitleMenu(g); return;
+                case GameState.Title: TitleMenu(g); RefreshOverlay(g); return;
                 case GameState.Photo: return;
                 case GameState.Paused: Menu(g); return;
                 case GameState.Map: BigMap(g); return;
@@ -2343,6 +2343,18 @@ namespace Kirvana
         // ana menudeki Discord dugmesi (bos ise dugme gorunmez)
         public const string DiscordUrl = "https://discord.gg/u8y9trJrpX";
         bool foreignPopup;
+        int seenRefresh;
+
+        /// <summary>Hesap yuklenince oyun yenilenirken kisa kararma + yazi.</summary>
+        void RefreshOverlay(Game g)
+        {
+            if (g.refreshT <= 0f) return;
+            if (Event.current.type == EventType.Repaint) g.refreshT -= Time.unscaledDeltaTime * 0.5f;
+            float a = Mathf.Clamp01(g.refreshT < 0.4f ? g.refreshT / 0.4f : 1f);
+            Box(new Rect(0, 0, W, H), new Color(0.02f, 0.02f, 0.04f, a));
+            Shadow(new Rect(0, H * 0.5f - 40 * S, W, 50 * S), "HESAP YÜKLENİYOR...", St(sBig, 40, (int)TextAnchor.MiddleCenter), new Color(1f, 0.8f, 0.18f, a));
+            Shadow(new Rect(0, H * 0.5f + 14 * S, W, 34 * S), "Paran, arabaların ve modifiyelerin buluttan geliyor", St(sLeft, 20, (int)TextAnchor.MiddleCenter, (int)FontStyle.Normal), new Color(1f, 1f, 1f, a * 0.85f));
+        }
         void ForeignSavePopup(Game g)
         {
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.8f));
@@ -2376,6 +2388,7 @@ namespace Kirvana
                 Shadow(new Rect(W * 0.5f + 20 * S, 44 * S, W * 0.5f - 40 * S, 104 * S), od ? Account.OutdatedText : Account.DownText, St(sLeft, 17, -1, (int)FontStyle.Normal, 1), Color.white);
             }
             if (needLogin && menuPage != 1 && menuPage != 2) menuPage = 3;     // hesap zorunlu
+            if (g.refreshCount != seenRefresh) { seenRefresh = g.refreshCount; if (menuPage == 3 && !needLogin) { menuPage = 0; scrollP = Vector2.zero; } }   // giris bitti: ana menu
             if (Online.InRoom && !needLogin) { menuPage = 0; g.StartPlay(); return; }     // ana menuden odaya girildi: oyuna gec
             if (menuPage == 1) { SettingsPage(g); return; }
             if (menuPage == 2) { CreditsPage(); return; }

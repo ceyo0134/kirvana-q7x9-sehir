@@ -125,16 +125,9 @@ namespace Kirvana
             yield return null;
             bool tour = TourBot.TryStart(gameObject);
 
-            Vehicle first = CarLib.Spawn(CarLib.Starter, new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 22.5f), 180f);
-            first.isParked = true;
-            first.handbrake = 1f;
-            first.brake = 1f;
-            first.health = 1000f;
-            Population.I.Release(first);
-            if (Shops.I != null) Shops.I.Track(first);
-            CarMods.ApplySaved(first);
-
             SaveGuard.Check();
+            startCar = SpawnMainCar();
+
             money = PlayerPrefs.GetInt("para2", 500);
             hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
             ammo = PlayerPrefs.GetInt("mermi", 0);
@@ -156,6 +149,81 @@ namespace Kirvana
                 rig.manual = true;
                 titleYaw = 200f;
             }
+        }
+
+        public Vehicle startCar;
+        public float refreshT;          // hesap yuklenince kisa "yenileniyor" ekrani
+        public int refreshCount;
+
+        static bool InAnyGarage(string model)
+        {
+            for (int i = 0; i < Garages.Names.Length; i++) if (Garages.Stored(i).Contains(model)) return true;
+            return false;
+        }
+
+        /// <summary>Ana arabayi (en son bindigin kendi araban; yoksa ilk/en iyi araban) baslangic yerine, modifiyeleriyle koyar.</summary>
+        Vehicle SpawnMainCar()
+        {
+            CarDef d = null;
+            string m = PlayerPrefs.GetString("ana_araba", "");
+            if (!string.IsNullOrEmpty(m) && Shops.Owned(m) && !InAnyGarage(m)) d = CarLib.Find(m);
+            if (d == null && Shops.Owned(CarLib.Starter.model) && !InAnyGarage(CarLib.Starter.model)) d = CarLib.Starter;
+            if (d == null) foreach (CarDef c in Shops.OwnedCars()) if (!InAnyGarage(c.model)) { d = c; break; }
+            bool own = d != null;
+            if (d == null) d = CarLib.Starter;   // hic araban yoksa (veya hepsi garajda) sokakta sahipsiz bir araba durur
+            Vehicle v = CarLib.Spawn(d, new Vector3(City.BC(3) + 4f, City.CURB + 0.35f, City.BC(3) - 22.5f), 180f);
+            v.isParked = true;
+            v.handbrake = 1f;
+            v.brake = 1f;
+            v.health = 1000f;
+            Population.I.Release(v);
+            if (own)
+            {
+                if (Shops.I != null) Shops.I.Track(v);
+                CarMods.ApplySaved(v);
+            }
+            else v.owned = false;
+            return v;
+        }
+
+        /// <summary>Hesap buluttan yuklendi: oyunu kapatmadan yenile (para, arabalar, modifiyeler, ana araba).</summary>
+        public void AfterLogin()
+        {
+            refreshCount++;
+            if (TourBot.Active) return;
+            if (!loaded || state != GameState.Title) { RefreshOwnedCars(); return; }   // oyun icindeyken isinlama yok
+            StopCoroutine("RefreshRoutine");
+            StartCoroutine("RefreshRoutine");
+        }
+
+        void RefreshOwnedCars()
+        {
+            foreach (Vehicle v in FindObjectsOfType<Vehicle>())
+            {
+                if (v == null || v.remote || v.def == null || !v.owned) continue;
+                if (Shops.Owned(v.def.model)) CarMods.ApplySaved(v);
+                else { CarMods.Apply(v, new ModData()); v.owned = false; }
+            }
+        }
+
+        System.Collections.IEnumerator RefreshRoutine()
+        {
+            refreshT = 1.4f;
+            yield return new WaitForSecondsRealtime(0.35f);   // ekran karardi
+            if (inCar) ExitCar(true);
+            if (startCar != null && startCar != car) Destroy(startCar.gameObject);
+            if (lastCar == startCar) lastCar = null;
+            yield return null;
+            RefreshOwnedCars();
+            startCar = SpawnMainCar();
+            lastCar = startCar;
+            money = PlayerPrefs.GetInt("para2", 500);
+            hasGun = PlayerPrefs.GetInt("silah", 0) == 1;
+            ammo = PlayerPrefs.GetInt("mermi", 0);
+            armor = PlayerPrefs.GetFloat("zirh", 0f);
+            if (Story.I != null && !Story.I.active) Story.I.progress = PlayerPrefs.GetInt("hikaye", Story.I.progress);
+            player.Teleport(new Vector3(City.BC(3) - 3f, City.CURB + 0.1f, City.BC(3) - 30.5f), 90f);
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         /// <summary>Acilis menusunden oyuna gec.</summary>
@@ -663,6 +731,7 @@ namespace Kirvana
             Vehicle v = car;
             v.SetPlayer(false);
             lastCar = v;
+            if (v.owned && !v.remote && v.def != null && Shops.Owned(v.def.model)) PlayerPrefs.SetString("ana_araba", v.def.model);   // ana araba
             car = null;
             inCar = false;
             player.body.gameObject.SetActive(true);
