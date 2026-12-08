@@ -1221,12 +1221,113 @@ namespace Kirvana
             if (rig != null) rig.DecalsApply(ModShop.pending); else ModShop.Preview();
         }
 
-        static Texture2D hueTex;
+        static Texture2D hueTex, svTex;
+        int stShapePage;
+
+        /// <summary>Tam ekran dokunmatik cikartma studyosu.</summary>
+        void DecalStudioUI(Game g)
+        {
+            System.Collections.Generic.List<Rect> ui = DecalStudio.ui;
+            ui.Clear();
+            System.Collections.Generic.List<Decal> dl = DecalStudio.list;
+            bool has = DecalStudio.sel >= 0 && DecalStudio.sel < dl.Count;
+            Decal d = has ? dl[DecalStudio.sel] : null;
+            // ust cubuk
+            Rect top = new Rect(0, 0, W, 78 * S); ui.Add(top);
+            Box(top, new Color(0.04f, 0.045f, 0.065f, 0.82f));
+            if (Btn(new Rect(12 * S, 10 * S, 170 * S, 58 * S), "◀ TAMAM", sBtn)) { DecalStudio.Close(); decalWork = null; return; }
+            Shadow(new Rect(200 * S, 6 * S, W * 0.5f, 36 * S), "ÇIKARTMA STÜDYOSU", St(sLeft, 26), new Color(0.95f, 0.5f, 1f));
+            Shadow(new Rect(200 * S, 40 * S, W * 0.6f, 30 * S), dl.Count + " çıkartma  •  tanesi " + Util.Money(Decals.Price) + "  •  sepet: " + Util.Money(ModShop.Total()), St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1f, 0.9f, 0.5f));
+            Shadow(new Rect(W * 0.52f, 8 * S, W * 0.46f, 64 * S), has ? "Sürükle: taşı  •  iki parmak: büyüt / döndür  •  boşa dokun: bırak" : "Arabaya dokun: ekle  •  çıkartmaya dokun: seç  •  boşlukta kaydır: arabayı çevir  •  iki parmak: yakınlaş",
+                St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.8f));
+            // secili cikartma isaretcisi
+            Vector2 sp;
+            if (DecalStudio.SelScreen(out sp))
+            {
+                float rr = 26 * S;
+                GUI.color = new Color(1f, 0.4f, 1f, 0.9f);
+                GUI.DrawTexture(new Rect(sp.x - rr, sp.y - rr, rr * 2f, rr * 2f), Decals.Shape(6));
+                GUI.color = Color.white;
+            }
+            // sag: secili cikartma islemleri
+            if (has)
+            {
+                float bx = W - 180 * S, by = 92 * S, bw = 168 * S, bh = 56 * S;
+                Rect side = new Rect(bx - 8 * S, by - 8 * S, bw + 16 * S, 5 * (bh + 8 * S) + 70 * S); ui.Add(side);
+                Box(side, new Color(0.04f, 0.045f, 0.065f, 0.7f));
+                if (Btn(new Rect(bx, by, bw, bh), "SİL", St(sBtn, 18))) { DecalStudio.Delete(); return; }
+                by += bh + 8 * S;
+                if (Btn(new Rect(bx, by, bw, bh), "KOPYALA", St(sBtn, 18))) DecalStudio.Duplicate();
+                by += bh + 8 * S;
+                if (Btn(new Rect(bx, by, bw, bh), "AYNALA ↔", St(sBtn, 18))) DecalStudio.MirrorSide();
+                by += bh + 8 * S;
+                if (Btn(new Rect(bx, by, bw, bh), d.mirror ? "TERS: AÇIK" : "TERS: KAPALI", St(sBtn, 16))) { d.mirror = !d.mirror; DecalStudio.Apply(true); }
+                by += bh + 8 * S;
+                if (Btn(new Rect(bx, by, bw, bh), "DÜZ YAP", St(sBtn, 16))) { d.rot = 0f; DecalStudio.Apply(true); }
+                by += bh + 10 * S;
+                Shadow(new Rect(bx, by, bw, 24 * S), "GENİŞLİK x" + d.aspect.ToString("0.0"), St(sLeft, 15), Color.white);
+                float na = Slider(new Rect(bx + 6 * S, by + 28 * S, bw - 12 * S, 26 * S), 300, d.aspect, 0.2f, 6f);
+                if (na != d.aspect) { d.aspect = na; DecalStudio.Apply(false); }
+            }
+            // alt panel: sekiller + renk
+            float ph = 196 * S;
+            Rect bot = new Rect(0, H - ph, W, ph); ui.Add(bot);
+            Box(bot, new Color(0.04f, 0.045f, 0.065f, 0.86f));
+            int ns = Decals.ShapeNames.Length;
+            float shW = W * 0.55f;
+            int cols = Mathf.CeilToInt(ns / 2f);
+            float cs = Mathf.Min((shW - 20 * S) / cols - 6 * S, (ph - 34 * S) / 2f - 6 * S);
+            Shadow(new Rect(12 * S, bot.y + 2 * S, shW, 26 * S), has ? "ŞEKİL (seçili çıkartma)" : "ŞEKİL (yeni çıkartma)", St(sLeft, 15), new Color(1, 1, 1, 0.75f));
+            int curShape = has ? d.shape : DecalStudio.shape;
+            Color curCol = has ? d.color : DecalStudio.color;
+            for (int i = 0; i < ns; i++)
+            {
+                Rect c = new Rect(12 * S + (i % cols) * (cs + 6 * S), bot.y + 30 * S + (i / cols) * (cs + 6 * S), cs, cs);
+                Box(c, i == curShape ? new Color(0.85f, 0.3f, 1f, 0.7f) : new Color(1, 1, 1, 0.08f));
+                GUI.color = i == curShape ? curCol : Color.white;
+                GUI.DrawTexture(new Rect(c.x + 5 * S, c.y + 5 * S, cs - 10 * S, cs - 10 * S), Decals.Shape(i));
+                GUI.color = Color.white;
+                if (GUI.Button(c, "", GUIStyle.none)) DecalStudio.SetShape(i);
+            }
+            // renk: ton + parlaklik/doygunluk surguleri + hazir renkler (sinirsiz renk)
+            float cx = shW + 10 * S, cw = W - cx - 16 * S;
+            Shadow(new Rect(cx, bot.y + 2 * S, cw - 70 * S, 26 * S), "RENK", St(sLeft, 15), new Color(1, 1, 1, 0.75f));
+            Box(new Rect(cx + cw - 64 * S, bot.y + 4 * S, 64 * S, 24 * S), curCol);
+            if (hueTex == null)
+            {
+                hueTex = new Texture2D(64, 1, TextureFormat.RGB24, false);
+                for (int i = 0; i < 64; i++) hueTex.SetPixel(i, 0, Color.HSVToRGB(i / 63f, 1f, 1f));
+                hueTex.wrapMode = TextureWrapMode.Clamp; hueTex.Apply();
+            }
+            float h, sat, vv;
+            Color.RGBToHSV(curCol, out h, out sat, out vv);
+            float nh = Slider(new Rect(cx + 8 * S, bot.y + 36 * S, cw - 16 * S, 28 * S), 301, h, 0f, 1f, hueTex);
+            // tek surgu: soldan beyaza, ortada saf renk, saga siyaha
+            float tone = sat < 0.999f ? (1f - sat) * -1f : (1f - vv);
+            float nt = Slider(new Rect(cx + 8 * S, bot.y + 80 * S, cw - 16 * S, 28 * S), 302, tone, -1f, 1f);
+            if (nh != h || nt != tone)
+            {
+                float s2 = nt < 0f ? 1f + nt : 1f, v2 = nt > 0f ? 1f - nt : 1f;
+                DecalStudio.SetColor(Color.HSVToRGB(nh, s2, v2));
+            }
+            Shadow(new Rect(cx + 8 * S, bot.y + 108 * S, cw, 18 * S), "beyaz  ◀  açık  •  koyu  ▶  siyah", St(sLeft, 12, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            int pc = Mathf.Min(CarMods.Colors.Length, 12);
+            float pw = (cw - (pc - 1) * 5 * S) / pc;
+            for (int i = 0; i < pc; i++)
+            {
+                Rect c = new Rect(cx + i * (pw + 5 * S), bot.y + 130 * S, pw, 52 * S);
+                Box(c, CarMods.Colors[i]);
+                if (GUI.Button(c, "", GUIStyle.none)) DecalStudio.SetColor(CarMods.Colors[i]);
+            }
+            if (Event.current.type == EventType.Repaint && sliderId < 0) DecalStudio.Commit(false);
+        }
         void DecalPanel(ref float y, float ow, ModData p, ModData sv)
         {
             if (decalWork == null || decalWorkSrc != p.decals) { decalWork = Decals.Parse(p.decals); decalWorkSrc = p.decals; }
             System.Collections.Generic.List<Decal> dl = decalWork;
             float rh = 52 * S, gp = 6 * S;
+            if (Btn(new Rect(0, y, ow, 70 * S), "✋  ÇIKARTMA STÜDYOSU (dokunmatik)", St(sBtn, 20))) { DecalStudio.Open(); return; }
+            y += 80 * S;
             GUIStyle sub = St(sLeft, 19, -1, (int)FontStyle.Bold);
             GUIStyle small = St(sLeft, 16, -1, (int)FontStyle.Normal, 1);
             Shadow(new Rect(0, y, ow, 44 * S), "Tanesi " + Util.Money(Decals.Price) + " • sınırsız çıkartma • sınırsız renk • istediğin boyut  (şu an " + dl.Count + ")", small, new Color(1f, 0.9f, 0.5f)); y += 48 * S;
@@ -1398,6 +1499,7 @@ namespace Kirvana
         {
             Shops sh = Shops.I;
             Event ev = Event.current;
+            if (DecalStudio.open) { DecalStudioUI(g); return; }
             Rect panel = new Rect(W - 620 * S, 14 * S, 606 * S, H - 28 * S);
             // arac goruntusunde parmakla kaydirinca kamera doner
             if (ev.type == EventType.MouseDrag && ev.mousePosition.x < panel.x)
@@ -1432,7 +1534,7 @@ namespace Kirvana
                 bool sel = ModShop.cat == i;
                 Box(r, sel ? new Color(0.85f, 0.3f, 1f, 0.55f) : new Color(1, 1, 1, 0.07f));
                 Shadow(new Rect(r.x + 10 * S, r.y, r.width - 12 * S, r.height), ModShop.Cats[i], St(sLeft, 18, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), Color.white);
-                if (GUI.Button(r, "", GUIStyle.none) && !sel) { ModShop.cat = i; ModShop.userYaw = 0f; ModShop.userPitch = 0f; modOptScroll = Vector2.zero; }
+                if (GUI.Button(r, "", GUIStyle.none) && !sel) { ModShop.cat = i; ModShop.userYaw = 0f; ModShop.userPitch = 0f; modOptScroll = Vector2.zero; if (ModShop.Cats[i] == "ÇIKARTMA") DecalStudio.Open(); }
             }
             GUI.EndScrollView();
 
@@ -1480,6 +1582,13 @@ namespace Kirvana
             {
                 Shadow(new Rect(0, y, ow, 60 * S), "Spoyler sadece spor arabalara takılabilir.", sub, new Color(1f, 0.85f, 0.4f));
                 y += 64 * S;
+            }
+            else if (c == "SPOYLER" && ModShop.car != null && p.kit == 4 && CarMods.HasSpecialKit(ModShop.car.def.model))
+            {
+                Shadow(new Rect(0, y, ow, 90 * S), "Bu arabada ÖZEL KİT takılı. Özel kitin kendi kanadı var, o yüzden spoyler değişmez.\nSpoyler takmak için özel kiti çıkar:", sub, new Color(1f, 0.85f, 0.4f));
+                y += 96 * S;
+                if (Btn(new Rect(0, y, ow, 60 * S), "ÖZEL KİTİ ÇIKAR, SPOYLER SEÇ", St(sBtn, 18))) ModSet(m => { m.kit = 0; if (m.spoiler == 0) m.spoiler = 3; });
+                y += 70 * S;
             }
             else if (c == "SPOYLER")
             {

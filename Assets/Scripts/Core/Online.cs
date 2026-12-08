@@ -144,21 +144,32 @@ namespace Kirvana
         public static bool Maintenance { get { return Time.realtimeSinceStartup < maintenanceUntil; } }
         public const string MaintenanceText = "Online şu an bakımda. Oyunun ve kayıtların normal devam ediyor; biraz sonra tekrar dene.";
 
+        /// <summary>Gercek kota/fatura dolmasi: sadece hata MESAJINA bakilir (yigin izindeki satir numaralari "503" sanilmasin).</summary>
         static bool IsCapacityError(Exception e)
         {
-            string m = (e != null ? e.ToString() : "").ToLowerInvariant();
+            string m = (e != null ? (e.Message ?? "") : "").ToLowerInvariant();
             if (m.Contains("password")) return false;
-            return m.Contains("429") || m.Contains("too many") || m.Contains("quota") || m.Contains("limit exceeded") || m.Contains("rate limit")
-                || m.Contains("billing") || m.Contains("payment") || m.Contains("exceed") || m.Contains("capacity") || m.Contains("503") || m.Contains("service unavailable");
+            return m.Contains("quota") || m.Contains("limit exceeded") || m.Contains("billing") || m.Contains("payment required") || m.Contains("over capacity") || m.Contains("exceeded the");
+        }
+
+        /// <summary>Cok hizli istek (429) / gecici yogunluk: bakim degil, birkac saniye sonra tekrar denenir.</summary>
+        static bool IsRateLimit(Exception e)
+        {
+            Unity.Services.Core.RequestFailedException rf = e as Unity.Services.Core.RequestFailedException;
+            if (rf != null && rf.ErrorCode == Unity.Services.Core.CommonErrorCodes.TooManyRequests) return true;
+            string m = (e != null ? (e.Message ?? "") : "").ToLowerInvariant();
+            return m.Contains("too many requests") || m.Contains("rate limit") || m.Contains("429");
         }
 
         bool CheckCapacity(Exception e)
         {
+            if (IsRateLimit(e)) { busyUntil = Time.realtimeSinceStartup + 4f; status = "Sunucu yoğun, birkaç saniye sonra tekrar dene."; return true; }
             if (!IsCapacityError(e)) return false;
-            maintenanceUntil = Time.realtimeSinceStartup + 600f;
+            maintenanceUntil = Time.realtimeSinceStartup + 180f;
             status = MaintenanceText;
             return true;
         }
+        float busyUntil, lastRefresh = -9f;
 
         static string Short(Exception e)
         {
@@ -194,6 +205,8 @@ namespace Kirvana
             if (Maintenance) { status = MaintenanceText; return; }
             if (listing) return;
             if (Account.I == null || !Account.I.signedIn) { status = "Online için önce Hesap'tan giriş yap."; return; }
+            if (Time.realtimeSinceStartup < busyUntil || Time.realtimeSinceStartup - lastRefresh < 1.5f) return;   // Lobby: en fazla ~1 sorgu/sn
+            lastRefresh = Time.realtimeSinceStartup;
             listing = true;
             try
             {
@@ -482,7 +495,7 @@ namespace Kirvana
                 {
                     string m = e.ToString().ToLowerInvariant();
                     Debug.LogWarning("tekrar baglan: " + e.Message);
-                    if (CheckCapacity(e)) break;
+                    if (IsCapacityError(e)) { CheckCapacity(e); break; }   // yogunlukta (429) birakma, tekrar dene
                     if (m.Contains("not found") || m.Contains("404")) break;
                     await Task.Delay(2000);
                 }

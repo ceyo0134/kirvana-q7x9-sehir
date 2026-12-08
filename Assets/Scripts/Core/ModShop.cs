@@ -43,6 +43,7 @@ namespace Kirvana
 
         public static void End()
         {
+            if (DecalStudio.open) DecalStudio.Close();
             if (car != null && saved != null) CarMods.Apply(car, saved);
             active = false;
             car = null;
@@ -120,8 +121,18 @@ namespace Kirvana
                 else if (side == 3) { yaw = carYaw + 180f; pitch = 8f; dist = car.length * 0.6f + 2.4f; }
                 else { yaw = carYaw; pitch = 8f; dist = car.length * 0.6f + 2.4f; }
             }
-            yaw += userYaw;
-            pitch = Mathf.Clamp(pitch + userPitch, -2f, 60f);
+            if (DecalStudio.open)
+            {
+                // cikartma studyosu: parmakla cevrilen tam ekran araba
+                yaw = carYaw + DecalStudio.yaw; pitch = DecalStudio.pitch;
+                dist = (car.length * 0.75f + 2.2f) * DecalStudio.zoom;
+                tgt = ct.TransformPoint(new Vector3(car.body.center.x, Mathf.Max(0.5f, car.roofY * 0.42f), car.body.center.z));
+            }
+            else
+            {
+                yaw += userYaw;
+                pitch = Mathf.Clamp(pitch + userPitch, -2f, 60f);
+            }
             if (!camInit) { camYaw = yaw; camPitch = pitch; camDist = dist; camTarget = tgt; camInit = true; }
             float k = 1f - Mathf.Exp(-dt * 5f);
             camYaw = Mathf.LerpAngle(camYaw, yaw, k);
@@ -130,7 +141,7 @@ namespace Kirvana
             camTarget = Vector3.Lerp(camTarget, tgt, k);
             Vector3 back = Quaternion.Euler(camPitch, camYaw, 0f) * Vector3.back;
             float allowed = camDist;
-            RaycastHit[] hits = Physics.SphereCastAll(camTarget, 0.25f, back, camDist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = Physics.SphereCastAll(camTarget, 0.25f, back, camDist, Physics.DefaultRaycastLayers & ~(1 << DecalStudio.HitLayer), QueryTriggerInteraction.Ignore);
             foreach (RaycastHit h in hits)
             {
                 if (h.rigidbody != null) continue;

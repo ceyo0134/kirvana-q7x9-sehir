@@ -58,7 +58,7 @@ namespace Kirvana
     {
         public const int Max = 100000;   // sinir yok (pratikte)
         public const int Price = 20;
-        public static readonly string[] ShapeNames = { "Yıldız", "Alev", "Şerit", "Çift şerit", "Şimşek", "Daire", "Halka", "Kalp", "Damalı", "Ok", "Üçgen", "Elmas", "Kanat", "Pençe", "Dalga", "Kare" };
+        public static readonly string[] ShapeNames = { "Yıldız", "Alev", "Şerit", "Çift şerit", "Şimşek", "Daire", "Halka", "Kalp", "Damalı", "Ok", "Üçgen", "Elmas", "Kanat", "Pençe", "Dalga", "Kare", "Hilal", "Hilal ve Yıldız", "Bayrak (oyuk)" };
         public static readonly string[] SideNames = { "SOL YAN", "SAĞ YAN", "ÜST", "ÖN", "ARKA" };
 
         public static List<Decal> Parse(string s)
@@ -148,10 +148,39 @@ namespace Kirvana
         static readonly float[] arrow = { -0.95f, -0.25f, 0.25f, -0.25f, 0.25f, -0.6f, 0.95f, 0f, 0.25f, 0.6f, 0.25f, 0.25f, -0.95f, 0.25f };
         static readonly float[] wing = { -0.95f, -0.2f, 0.95f, 0.75f, 0.7f, 0.35f, 0.85f, 0.3f, 0.5f, -0.05f, 0.65f, -0.1f, 0.3f, -0.4f, 0.4f, -0.45f, -0.1f, -0.6f };
 
+        static float[] tStar;
+        // Turk bayragi olculeri: ic daire = dis dairenin 0.8'i, merkezler arasi = dis yaricapin 1/4'u; yildiz ucu hilale bakar
+        static bool Crescent(float x, float y, float cx, float R)
+        {
+            float dx = x - cx, ix = x - (cx + R * 0.25f);
+            return dx * dx + y * y < R * R && ix * ix + y * y > (R * 0.8f) * (R * 0.8f);
+        }
+        static bool TStar(float x, float y, float cx, float r)
+        {
+            if (tStar == null)
+            {
+                tStar = new float[20];
+                for (int i = 0; i < 10; i++)
+                {
+                    float a = Mathf.PI + i * Mathf.PI / 5f, rr = i % 2 == 0 ? 1f : 0.382f;
+                    tStar[i * 2] = Mathf.Cos(a) * rr; tStar[i * 2 + 1] = Mathf.Sin(a) * rr;
+                }
+            }
+            return Poly((x - cx) / r, y / r, tStar);
+        }
+        static bool CrescentStar(float x, float y)
+        {
+            // hilal + yildiz birlikte kareye sigar
+            return Crescent(x, y, -0.32f, 0.62f) || TStar(x, y, 0.52f, 0.31f);
+        }
+
         static bool Inside(int s, float x, float y)
         {
             switch (s)
             {
+                case 16: return Crescent(x, y, 0f, 0.92f);
+                case 17: return CrescentStar(x, y);
+                case 18: return Mathf.Abs(x) < 0.97f && Mathf.Abs(y) < 0.65f && !CrescentStar(x * 1.45f + 0.36f, y * 1.45f);   // 3:2 bayrak
                 case 0:
                     if (star == null)
                     {

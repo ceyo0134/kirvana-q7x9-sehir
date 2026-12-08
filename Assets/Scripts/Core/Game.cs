@@ -585,6 +585,8 @@ namespace Kirvana
                     if (v.remote) { if (v.name.StartsWith("online_") && d < bestR) { bestR = d; nearRemote = v; } continue; }
                     if (d < best) { best = d; nearCar = v; }
                 }
+                // arkadasin arabasi daha yakinsa yolcu binilir (kendi arabasi yanda dursa bile)
+                if (nearRemote != null && nearCar != null) { if (bestR <= best + 0.6f) nearCar = null; else nearRemote = null; }
             }
             if (inCar || Riding) { nearCar = null; nearRemote = null; }
             if (Riding && (Online.I == null || !Online.InRoom)) StopRide(null);

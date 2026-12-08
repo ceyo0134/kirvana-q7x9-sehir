@@ -101,7 +101,7 @@ namespace Kirvana
 
         void LateUpdate()
         {
-            if (ModShop.active) ModShop.CamTick(Time.unscaledDeltaTime);
+            if (ModShop.active) { DecalStudio.Tick(); ModShop.CamTick(Time.unscaledDeltaTime); }
             if (galCar != null && open >= 0) GalleryCam(Time.unscaledDeltaTime);
         }
 

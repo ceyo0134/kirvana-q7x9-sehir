@@ -537,6 +537,29 @@ namespace Kirvana
             ModShop.decalSel = 0;
             yield return W(1.2f);
             yield return Shot("yeni_04_cikartma_editoru");
+            // dokunmatik studyo: dokunarak ekle, surukle, bayrak
+            DecalStudio.Open();
+            yield return W(1.4f);
+            DecalStudio.shape = 17; DecalStudio.color = new Color(0.9f, 0.04f, 0.09f);
+            bool a1 = DecalStudio.AddAt(new Vector2(Screen.width * 0.5f, Screen.height * 0.47f));
+            L("studyo ekle (hilal+yildiz): " + a1 + " " + DecalStudio.lastHit + " adet=" + DecalStudio.list.Count);
+            yield return W(0.5f);
+            float u0 = a1 ? DecalStudio.list[DecalStudio.sel].u : 0f;
+            bool a2 = DecalStudio.DragTo(new Vector2(Screen.width * 0.40f, Screen.height * 0.50f));
+            L("studyo surukle: " + a2 + " u " + u0.ToString("0.00") + " -> " + (DecalStudio.sel >= 0 ? DecalStudio.list[DecalStudio.sel].u.ToString("0.00") : "-") + " " + DecalStudio.lastHit);
+            DecalStudio.shape = 18;
+            bool a3 = DecalStudio.AddAt(new Vector2(Screen.width * 0.60f, Screen.height * 0.50f));
+            DecalStudio.shape = 16; DecalStudio.color = Color.white;
+            bool a4 = DecalStudio.AddAt(new Vector2(Screen.width * 0.47f, Screen.height * 0.40f));
+            DecalStudio.Commit(true);
+            L("studyo bayrak=" + a3 + " hilal=" + a4 + " toplam=" + DecalStudio.list.Count + " sepet=" + ModShop.Total());
+            yield return W(1f);
+            yield return Shot("yeni_06_studyo");
+            DecalStudio.sel = -1; DecalStudio.yaw = 150f; DecalStudio.pitch = 30f;
+            yield return W(1.4f);
+            yield return Shot("yeni_07_studyo_aci");
+            DecalStudio.Close();
+            yield return W(0.3f);
             Shops.I.Close();
             yield return W(0.5f);
             // oto pazari alani (havadan + yerden)
