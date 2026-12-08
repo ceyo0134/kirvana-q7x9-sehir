@@ -1,0 +1,38 @@
+name: Unity arastir
+
+# E-posta girisi (Unity Player Accounts) icin: paket kaynagindan uc noktalari bul, kimlik saglayicilarini listele
+on:
+  workflow_dispatch:
+    inputs:
+      komut:
+        description: "ek komut (bos = sadece arastir)"
+        required: false
+        default: ""
+
+jobs:
+  ara:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arastir
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          KOMUT: ${{ github.event.inputs.komut }}
+        run: |
+          set +e
+          source .github/scripts/unity-token.sh
+          mkdir -p /tmp/pk && cd /tmp/pk
+          URL=$(curl -s https://packages.unity.com/com.unity.services.authentication | jq -r '.versions["3.9.1"].dist.tarball')
+          echo "paket: $URL"; curl -sL "$URL" | tar -xz
+          echo "=== URL'ler"; grep -rhoE '"https://[^"]+"' package | sort -u | head -60
+          echo "=== saglayici"; grep -rnE 'id-providers|idproviders|IdProviders|player-accounts|PlayerAccountSettings|unitydl|clientId' package --include=*.cs | grep -v "///" | head -60
+          echo "=== manifest"; find package -name "*.xml" -o -name "*.androidlib" | head; grep -rln "intent-filter\|unitydl" package | head
+          cd -
+          A="Authorization: Bearer $UTOK"
+          for U in "https://services.api.unity.com/player-identity/v1/organizations/$ORG/projects/$P/environments/$ENV/id-providers" \
+                   "https://services.api.unity.com/player-identity/v1/projects/$P/environments/$ENV/id-providers" \
+                   "https://services.api.unity.com/player-identity/v1/organizations/$ORG/projects/$P/id-providers" ; do
+            echo "--- $U"; curl -s -w ' [HTTP %{http_code}]' -H "$A" "$U" | cut -c1-600; echo
+          done
+          if [ -n "$KOMUT" ]; then echo "=== komut"; eval "$KOMUT" 2>&1 | cut -c1-3000; fi
