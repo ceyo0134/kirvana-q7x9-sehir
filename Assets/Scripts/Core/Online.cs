@@ -1388,7 +1388,8 @@ namespace Kirvana
             go.transform.position = r.drawPos;
             CapsuleCollider cc = go.AddComponent<CapsuleCollider>();
             cc.center = new Vector3(0f, 0.9f, 0f); cc.height = 1.8f; cc.radius = 0.3f;
-            r.body = Person.Create(go.transform, new System.Random(r.id * 31 + 7), "player");
+            bool kurucu = string.Equals(r.name, Account.FounderName, StringComparison.OrdinalIgnoreCase);
+            r.body = Person.Create(go.transform, new System.Random(r.id * 31 + 7), kurucu ? "ozel" : "player");
             r.avatar = go;
         }
 

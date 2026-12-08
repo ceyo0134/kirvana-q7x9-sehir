@@ -1263,6 +1263,7 @@ public static class KirvanaBuild
         }
         if (w != null)
             for (int i = 0; i < women.Length; i++) if (MakePerson(w, women[i], "kadin_" + i, false, 1.68f)) n++;
+        MakeOzel();
         Color[] pc = new Color[256];
         for (int i = 0; i < 256; i++) pc[i] = i < palColors.Count ? palColors[i] : Color.gray;
         palTex.SetPixels(pc);
@@ -1590,6 +1591,87 @@ public static class KirvanaBuild
         PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/People/" + name + ".prefab");
         UnityEngine.Object.DestroyImmediate(root);
         return true;
+    }
+
+    // ---------------------------------------------------------------- kurucuya ozel karakter (sadece ceyo0134)
+    static void MakeOzel()
+    {
+        const string fbx = "Assets/People/ozel_kiz.fbx";
+        if (!File.Exists(fbx)) { Log("Ozel karakter yok"); return; }
+        foreach (string tp in new[] { "Assets/People/Ozel/ozel_renk.png", "Assets/People/Ozel/ozel_yuz.png", "Assets/People/Ozel/ozel_normal.png" })
+        {
+            TextureImporter ti = AssetImporter.GetAtPath(tp) as TextureImporter;
+            if (ti == null) continue;
+            ti.textureType = tp.EndsWith("normal.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            ti.maxTextureSize = 2048;
+            ti.mipmapEnabled = true;
+            ti.textureCompression = TextureImporterCompression.Compressed;
+            ti.SaveAndReimport();
+        }
+        GameObject model = ImportPeople(fbx);
+        if (model == null) return;
+        GameObject inst = (GameObject)UnityEngine.Object.Instantiate(model);
+        inst.name = "model";
+        GameObject root = new GameObject("ozel_kiz");
+        inst.transform.SetParent(root.transform, false);
+        Transform sl = Deep(inst.transform, "Shoulder.L"), sr = Deep(inst.transform, "Shoulder.R");
+        if (sl != null && sr != null)
+        {
+            Vector3 fwd = Vector3.Cross(sr.position - sl.position, Vector3.up); fwd.y = 0f;
+            float ang = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            inst.transform.localRotation = Quaternion.Euler(0f, -ang, 0f) * inst.transform.localRotation;
+            Log("ozel_kiz yon duzeltmesi: " + ang.ToString("0.0"));
+        }
+        Bounds b = BindBounds(inst);
+        Log("ozel_kiz dinlenme boyu: " + b.size.y.ToString("0.000"));
+        if (b.size.y > 0.0001f) inst.transform.localScale = inst.transform.localScale * (1.70f / b.size.y);
+        b = BindBounds(inst);
+        inst.transform.localPosition -= new Vector3(b.center.x, b.min.y, b.center.z);
+        Animation a = inst.GetComponent<Animation>() ?? inst.GetComponentInChildren<Animation>();
+        if (a != null)
+        {
+            a.playAutomatically = true;
+            AnimationClip[] cc;
+            if (cleanClips.TryGetValue(fbx, out cc) && cc.Length > 0) AnimationUtility.SetAnimationClips(a, cc);
+            AnimationClip idle = a.GetClip("Idle");
+            if (idle != null) a.clip = idle;
+            a.cullingType = AnimationCullingType.BasedOnRenderers;
+            Log("ozel_kiz animasyon: " + (cc != null ? cc.Length : 0));
+        }
+        Material body = NewStd("ozel_govde"); SetMode(body, 0);
+        body.color = Color.white;
+        body.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/People/Ozel/ozel_renk.png");
+        Texture2D nrm = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/People/Ozel/ozel_normal.png");
+        if (nrm != null) { body.SetTexture("_BumpMap", nrm); body.EnableKeyword("_NORMALMAP"); body.SetFloat("_BumpScale", 0.8f); }
+        body.SetFloat("_Glossiness", 0.28f); body.SetFloat("_Metallic", 0f);
+        Save(body, GenMat + "/ozel_govde.mat");
+        Material face = NewStd("ozel_yuz"); SetMode(face, 0);
+        face.color = Color.white;
+        face.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/People/Ozel/ozel_yuz.png");
+        face.SetFloat("_Glossiness", 0.3f); face.SetFloat("_Metallic", 0f);
+        Save(face, GenMat + "/ozel_yuz.mat");
+        Bounds wb = BindBounds(inst); wb.Expand(new Vector3(0.6f, 0.3f, 0.6f));
+        foreach (SkinnedMeshRenderer r in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            Material[] ms = r.sharedMaterials;
+            for (int i = 0; i < ms.Length; i++) ms[i] = (ms[i] != null && ms[i].name.ToLower().Contains("face")) ? face : body;
+            r.sharedMaterials = ms;
+            r.quality = SkinQuality.Bone4;
+            r.updateWhenOffscreen = false;
+            r.shadowCastingMode = ShadowCastingMode.On;
+            Transform rb = r.rootBone != null ? r.rootBone : r.transform;
+            bool f2 = true; Bounds lb = new Bounds();
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = new Vector3((i & 1) == 0 ? wb.min.x : wb.max.x, (i & 2) == 0 ? wb.min.y : wb.max.y, (i & 4) == 0 ? wb.min.z : wb.max.z);
+                Vector3 l = rb.InverseTransformPoint(c);
+                if (f2) { lb = new Bounds(l, Vector3.zero); f2 = false; } else lb.Encapsulate(l);
+            }
+            r.localBounds = lb;
+            Log("ozel_kiz govde: kose=" + (r.sharedMesh != null ? r.sharedMesh.vertexCount : 0) + " malzeme=" + ms.Length + " kemik=" + r.bones.Length);
+        }
+        PrefabUtility.SaveAsPrefabAsset(root, "Assets/Resources/People/ozel_kiz.prefab");
+        UnityEngine.Object.DestroyImmediate(root);
     }
 
     // ---------------------------------------------------------------- sahne

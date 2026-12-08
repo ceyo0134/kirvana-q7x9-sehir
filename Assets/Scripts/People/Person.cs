@@ -17,7 +17,8 @@ namespace Kirvana
 
         static bool loaded;
         static readonly List<GameObject> peds = new List<GameObject>();
-        static GameObject playerPrefab, copPrefab;
+        static GameObject playerPrefab, copPrefab, ozelPrefab;
+        public static bool HasOzel { get { Load(); return ozelPrefab != null; } }
 
         static void Load()
         {
@@ -26,6 +27,7 @@ namespace Kirvana
             foreach (GameObject g in Resources.LoadAll<GameObject>("People"))
             {
                 if (g.name == "oyuncu") playerPrefab = g;
+                else if (g.name == "ozel_kiz") ozelPrefab = g;   // sadece kurucu (ceyo0134)
                 else if (g.name == "polis") copPrefab = g;
                 else peds.Add(g);
             }
@@ -35,7 +37,8 @@ namespace Kirvana
         {
             Load();
             GameObject prefab = null;
-            if (kind == "player") prefab = playerPrefab;
+            if (kind == "ozel") { prefab = ozelPrefab != null ? ozelPrefab : playerPrefab; kind = "player"; }
+            else if (kind == "player") prefab = playerPrefab;
             else if (kind == "cop") prefab = copPrefab;
             else if (peds.Count > 0) prefab = peds[r.Next(peds.Count)];
             if (prefab == null && peds.Count > 0) prefab = peds[0];

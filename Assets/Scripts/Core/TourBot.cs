@@ -584,6 +584,46 @@ namespace Kirvana
                 yield return Shot("yeni_21_garajdan_cikis");
             }
             else L("garaj: g_alpha icerde bulunamadi");
+            yield return OzelTest();
+        }
+
+        /// <summary>Kurucuya ozel karakter (ceyo0134): model yuklendi mi, animasyonlar oynuyor mu.</summary>
+        IEnumerator OzelTest()
+        {
+            Game g = Game.I;
+            if (g.inCar) g.ExitCar(true);
+            if (Garages.I != null && Garages.I.inside >= 0) { g.player.transform.position = new Vector3(-189.8f, 0.1f, -140f); }
+            yield return W(0.8f);
+            Account.testFounder = true;
+            yield return W(0.6f);
+            Person pb = g.player.body;
+            int verts = 0, clips = 0; float hgt = 0f;
+            foreach (SkinnedMeshRenderer r in pb.GetComponentsInChildren<SkinnedMeshRenderer>()) { verts += r.sharedMesh != null ? r.sharedMesh.vertexCount : 0; hgt = Mathf.Max(hgt, r.bounds.max.y - pb.transform.position.y); }
+            if (pb.anim != null) foreach (AnimationState st in pb.anim) clips++;
+            L("ozel karakter: var=" + Person.HasOzel + " kose=" + verts + " animasyon=" + clips + " boy~" + hgt.ToString("0.00"));
+            g.player.enabled = false;
+            Vector3 p = g.player.transform.position;
+            Vector3 f = g.player.transform.forward; f.y = 0f; f.Normalize();
+            Vector3 rt = Vector3.Cross(Vector3.up, f);
+            Hud.hideAll = true;
+            string[] poz = { "dur", "yuru", "kos", "silah" };
+            float[] hiz = { 0f, 1.4f, 5f, 0f };
+            for (int i = 0; i < poz.Length; i++)
+            {
+                pb.armed = poz[i] == "silah";
+                pb.speed = hiz[i];
+                Vector3 cp = i % 2 == 0 ? p + f * 3.3f + Vector3.up * 1.15f : p + (f + rt).normalized * 3.3f + Vector3.up * 1.15f;
+                Cam(cp, p + Vector3.up * 0.9f);
+                yield return W(i == 0 ? 1.2f : 0.55f);
+                yield return Shot("ozel_" + (i + 1) + "_" + poz[i]);
+            }
+            pb.armed = false; pb.speed = 0f;
+            g.player.enabled = true;
+            g.rig.manual = false;
+            Hud.hideAll = false;
+            Account.testFounder = false;
+            yield return W(0.6f);
+            L("ozel karakter (test bitti): normal oyuncuya dondu=" + (g.player.body != pb));
         }
 
         IEnumerator WorldTest()

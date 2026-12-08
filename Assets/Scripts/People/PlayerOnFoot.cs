@@ -24,8 +24,22 @@ namespace Kirvana
             body = Person.Create(transform, new System.Random(42), "player");
         }
 
+        bool ozelBody;
+        /// <summary>Kurucu (ceyo0134) girince oyuncu karakteri ozel karaktere doner; cikinca geri.</summary>
+        void CheckBody()
+        {
+            bool want = Account.I != null && Account.I.IsFounder && Person.HasOzel;
+            if (want == ozelBody && body != null) return;
+            ozelBody = want;
+            bool vis = body == null || body.gameObject.activeSelf;
+            if (body != null) Destroy(body.gameObject);
+            body = Person.Create(transform, new System.Random(42), want ? "ozel" : "player");
+            body.gameObject.SetActive(vis);
+        }
+
         void Update()
         {
+            CheckBody();
             Game g = Game.I;
             if (g == null || g.inCar || g.Riding || g.state != GameState.Playing) { if (body != null) body.speed = 0; return; }
             float dt = Time.deltaTime;
