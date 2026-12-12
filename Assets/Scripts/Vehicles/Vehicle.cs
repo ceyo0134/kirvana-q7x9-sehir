@@ -33,6 +33,12 @@ namespace Kirvana
         public float SlipAmount { get { float m = 0f; for (int i = 0; i < 4; i++) if (grounded[i] && !front[i]) m = Mathf.Max(m, skidK[i]); return m; } }
         public float airT, driftScore, driftIdle;
         float rearK = 1f;   // arka tutus carpani (drift: el freni / gaz ile kayma)
+        // NFS Heat tarzi arcade drift: araba hizini koruyarak yana kayar (kayma acisi direksiyonla), kendi etrafinda donmez
+        bool drifting;
+        int dDir, lastG;
+        float dExit, dSwitch, dHold, driftAng;
+        public bool Drifting { get { return drifting; } }
+        public float DriftAngle { get { return drifting ? driftAng : 0f; } }
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
         [System.NonSerialized] public float camber;   // derece: tekerin ustu ice yatar (modifiye)
@@ -361,6 +367,8 @@ namespace Kirvana
                 float w = Mathf.SmoothStep(0f, 1f, (ab - 6f) / 20f) * 0.65f;
                 steerTarget = Mathf.Lerp(steerTarget, Mathf.Clamp(beta, -maxSteer, maxSteer), w);
             }
+            if (isPlayer && !isParked) DriftEnter(dt, fwd, beta); else drifting = false;
+            if (drifting) steerTarget = -dDir * Mathf.Min(driftAng * 0.7f, 32f);          // on tekerler kayma yonune (ters direksiyon gorunumu)
             steerAngle = Mathf.MoveTowards(steerAngle, steerTarget, 150f * dt);
             if (isPlayer && !isParked)
             {
@@ -430,6 +438,7 @@ namespace Kirvana
                         fLong -= Mathf.Sign(vLong) * Mathf.Min(bf, Mathf.Abs(vLong) * def.mass * 0.25f / dt);
                     }
                     fLong -= vLong * def.mass * 0.012f;
+                    if (drifting) { fLat *= 0.1f; fLong = 0f; }     // drift: hizi ve yonu DriftTick yonetir
                     // kayma acisi buyudukce yanal tutus zirveden duser (gercek kayma hissi)
                     float alpha = Mathf.Atan2(Mathf.Abs(vLat), Mathf.Max(Mathf.Abs(vLong), 3f)) * Mathf.Rad2Deg;
                     float fall = Mathf.Lerp(1f, front[i] ? 0.9f : 0.78f, Mathf.SmoothStep(0f, 1f, (alpha - 10f) / 18f));
@@ -439,6 +448,7 @@ namespace Kirvana
                     if (!front[i] && hbIn > 0.5f && Mathf.Abs(vLong) > 3f) sk = Mathf.Max(sk, 0.75f);
                     if (brk > 0.9f && Mathf.Abs(vLong) > 9f) sk = Mathf.Max(sk, 0.45f);
                     if (isPlayer && driven[i] && throttle > 0.9f && engineOn && vLong > -1f && vLong < 5f && def.accel > 6f) sk = Mathf.Max(sk, 0.6f);
+                    if (drifting) sk = Mathf.Max(sk, front[i] ? 0.3f : 0.85f);
                     skidK[i] = sk;
                     skidP[i] = hit.point;
                     skidN[i] = hit.normal;
@@ -454,7 +464,9 @@ namespace Kirvana
                     springLen[i] = Mathf.MoveTowards(springLen[i], REST + 0.12f, dt * 2f);
                 }
             }
-            if (g >= 2 && isPlayer && ab > 35f)
+            if (drifting) DriftTick(dt, g);
+            lastG = g;
+            if (g >= 2 && isPlayer && ab > 35f && !drifting)
             {
                 // fazla donmeyi (spin) sonumle
                 float yaw = Vector3.Dot(rb.angularVelocity, up);
@@ -775,9 +787,76 @@ namespace Kirvana
             rb.angularVelocity = Vector3.zero;
         }
 
+        // ---------------------------------------------------------------- arcade drift
+        void DriftEnter(float dt, float fwd, float beta)
+        {
+            if (drifting) return;
+            float st = Mathf.Clamp(steer, -1f, 1f);
+            bool hard = Mathf.Abs(st) > 0.55f;
+            dHold = hard && throttle > 0.4f ? dHold + dt : 0f;
+            if (fwd < 13f || lastG < 3 || Mathf.Abs(st) < 0.3f || !engineOn) return;
+            bool enter = false;
+            if (handbrake > 0.5f) enter = true;                             // el freni + direksiyon
+            else if (brake > 0.4f && hard && fwd > 16f) enter = true;       // frene dokun + direksiyon (NFS "fren-drift")
+            else if (fwd > 20f && dHold > 0.22f) enter = true;              // 70+ km/s'de gaz + tam direksiyon
+            if (!enter) return;
+            drifting = true;
+            dDir = st > 0f ? 1 : -1;
+            dExit = 0f; dSwitch = 0f;
+            driftAng = Mathf.Clamp(Mathf.Abs(beta), 8f, 25f);
+        }
+
+        void EndDrift()
+        {
+            if (!drifting) return;
+            drifting = false;
+            rearK = 0.85f;
+            dHold = 0f;
+        }
+
+        void DriftTick(float dt, int g)
+        {
+            Vector3 v = rb.velocity;
+            Vector3 vf = new Vector3(v.x, 0f, v.z);
+            float s = vf.magnitude;
+            if (s < 8.5f || airT > 0.6f || !engineOn) { EndDrift(); return; }
+            if (g < 2) return;                                              // havada: kontrol yok
+            float st = Mathf.Clamp(steer, -1f, 1f);
+            Vector3 vd = vf / s;
+            float same = st * dDir;
+            // ters yone tam direksiyon: araba diger tarafa savrulur (yon degistiren drift)
+            if (same < -0.5f) { dSwitch += dt; if (dSwitch > 0.18f) { dDir = -dDir; dSwitch = 0f; same = -same; } }
+            else dSwitch = 0f;
+            float tgt;
+            if (Mathf.Abs(st) < 0.15f) { dExit += dt; tgt = 10f; }
+            else { dExit = 0f; tgt = Mathf.Lerp(28f, 50f, Mathf.Clamp01(same)); }
+            if (brake > 0.4f) tgt = Mathf.Min(tgt + 8f, 56f);
+            driftAng = Mathf.MoveTowards(driftAng, tgt, dt * 75f);
+            // gidis yonu viraji takip eder (yay cizerek doner)
+            float turn = (Mathf.Abs(st) < 0.15f ? 0.15f : 0.35f + 0.6f * Mathf.Clamp01(same)) * Mathf.Clamp(s / 25f, 0.55f, 1.15f);
+            vd = Quaternion.AngleAxis(dDir * turn * Mathf.Rad2Deg * dt, Vector3.up) * vd;
+            // hiz: gazla korunur, kayma acisi biraz yer, fren yavaslatir
+            float acc = throttle > 0.1f ? def.accel * 0.5f * throttle * Mathf.Max(0f, 1f - s / Mathf.Max(10f, def.maxSpeed)) : -1.5f;
+            if (nitroIn && nitro > 0f) acc += def.accel * 0.45f;
+            acc -= s * 0.03f * (driftAng / 50f);
+            if (brake > 0.4f) acc -= 6f;
+            s = Mathf.Max(0f, s + acc * dt);
+            rb.velocity = vd * s + Vector3.up * v.y;
+            // govde: burun virajin icine, kayma acisi kadar
+            Vector3 want = Quaternion.AngleAxis(dDir * driftAng, Vector3.up) * vd;
+            Vector3 ff = transform.forward; ff.y = 0f;
+            if (ff.sqrMagnitude < 0.01f) { EndDrift(); return; }
+            ff.Normalize();
+            float err = Vector3.SignedAngle(ff, want, Vector3.up);
+            float yawRate = dDir * turn + Mathf.Clamp(err * 0.12f, -3f, 3f);
+            Vector3 av = rb.angularVelocity; av.y = yawRate; rb.angularVelocity = av;
+            if (dExit > 0.55f && Mathf.Abs(err) < 7f && driftAng < 13f) EndDrift();
+        }
+
         void OnCollisionEnter(Collision col)
         {
             float imp = col.impulse.magnitude / Mathf.Max(1f, rb.mass);
+            if (drifting && imp > 2.5f && Mathf.Abs(col.contactCount > 0 ? col.GetContact(0).normal.y : 1f) < 0.65f) EndDrift();   // duvara/arabaya carpinca drift biter
             Vector3 p = col.contactCount > 0 ? col.GetContact(0).point : transform.position;
             Vector3 nrm = col.contactCount > 0 ? col.GetContact(0).normal : Vector3.up;
             // hasar: kucuk surtunmeler ve inisler motoru bozmaz; sadece ciddi carpismalar

@@ -488,6 +488,57 @@ namespace Kirvana
             Stats(name);
         }
 
+        // ---------------------------------------------------------------- NFS tarzi arcade drift
+        string DriftLog(Vehicle v, float t)
+        {
+            Vector3 fv = Util.Flat(v.rb.velocity);
+            float slip = fv.magnitude > 1f ? Vector3.SignedAngle(Util.Flat(v.transform.forward), fv, Vector3.up) : 0f;
+            return "t=" + t.ToString("0.0") + " hiz=" + Mathf.RoundToInt(fv.magnitude * 3.6f) + "km/s kayma=" + slip.ToString("0") + " drift=" + v.Drifting + " aci=" + v.DriftAngle.ToString("0") + " yon=" + Mathf.RoundToInt(Mathf.Atan2(fv.x, fv.z) * Mathf.Rad2Deg);
+        }
+
+        IEnumerator DriftTest(Vehicle v)
+        {
+            Game g = Game.I;
+            if (!g.inCar || g.car != v) { g.EnterCar(v); yield return W(0.5f); }
+            v.health = 1000f; v.engineOn = true;
+            // 1) 100 km/s'de gaz + tam sag direksiyon (otobanin yaninda duz cimen)
+            Vector3 start = new Vector3(0f, 0f, 700f);
+            PutCar(v, start, Vector3.right);
+            yield return W(0.6f);
+            v.rb.velocity = v.transform.forward * 28f;
+            float t = 0f, next = 0f; bool shot = false;
+            while (t < 3.4f)
+            {
+                v.throttle = 1f; v.brake = 0f; v.handbrake = 0f; v.steer = 1f;
+                if (t >= next) { L("drift gaz: " + DriftLog(v, t)); next += 0.4f; }
+                if (!shot && t > 1.5f) { shot = true; yield return Shot("drift_01_nfs_kayma"); }
+                t += Time.deltaTime; yield return null;
+            }
+            // 2) direksiyonu birak: duzelip cikmali (360 atmadan)
+            t = 0f; next = 0f;
+            while (t < 1.6f)
+            {
+                v.throttle = 1f; v.brake = 0f; v.handbrake = 0f; v.steer = 0f;
+                if (t >= next) { L("drift birak: " + DriftLog(v, t)); next += 0.4f; }
+                t += Time.deltaTime; yield return null;
+            }
+            // 3) el freni ile giris 60 km/s, sonra ters yone gecis
+            PutCar(v, start + Vector3.forward * 60f, Vector3.right);
+            yield return W(0.6f);
+            v.rb.velocity = v.transform.forward * 17f;
+            t = 0f; next = 0f; shot = false;
+            while (t < 3.2f)
+            {
+                v.throttle = 1f; v.brake = 0f; v.handbrake = t < 0.3f ? 1f : 0f; v.steer = t < 1.6f ? -1f : 1f;
+                if (t >= next) { L("drift el freni+gecis: " + DriftLog(v, t)); next += 0.4f; }
+                if (!shot && t > 2.4f) { shot = true; yield return Shot("drift_02_yon_degistirme"); }
+                t += Time.deltaTime; yield return null;
+            }
+            v.throttle = 0f; v.steer = 0f; v.brake = 1f;
+            yield return W(1.5f);
+            v.brake = 0f;
+        }
+
         // ---------------------------------------------------------------- kayit (replay) ve sinematik kamera
         IEnumerator KayitTest(Vehicle v)
         {
@@ -940,6 +991,8 @@ namespace Kirvana
             yield return DagTest(v);
             if (g.inCar && g.car != null) v = g.car;
             yield return KayitTest(v);
+            if (g.inCar && g.car != null) v = g.car;
+            yield return DriftTest(v);
             yield return YeniTest(v);
             L("dunya testi bitti");
         }
