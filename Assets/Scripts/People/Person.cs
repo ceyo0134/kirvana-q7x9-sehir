@@ -37,12 +37,16 @@ namespace Kirvana
         {
             Load();
             GameObject prefab = null;
+            bool ozel = kind == "ozel" && ozelPrefab != null;
             if (kind == "ozel") { prefab = ozelPrefab != null ? ozelPrefab : playerPrefab; kind = "player"; }
             else if (kind == "player") prefab = playerPrefab;
             else if (kind == "cop") prefab = copPrefab;
             else if (peds.Count > 0) prefab = peds[r.Next(peds.Count)];
             if (prefab == null && peds.Count > 0) prefab = peds[0];
-            return Make(prefab, parent, r, kind);
+            Person made = Make(prefab, parent, r, kind);
+            if (ozel && made != null)
+                foreach (SkinnedMeshRenderer smr in made.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { smr.quality = SkinQuality.Bone4; smr.updateWhenOffscreen = false; }
+            return made;
         }
 
         /// <summary>Belirli bir modelle (ornegin hikaye karakterleri) insan olusturur.</summary>

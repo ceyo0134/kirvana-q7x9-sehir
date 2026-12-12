@@ -56,6 +56,8 @@ namespace Kirvana
 
         void Awake()
         {
+            // kemik basina 1 agirlik (OneBone) ozel karakterin el/ayak eklemlerini parcaliyordu: 4 kemik
+            QualitySettings.skinWeights = SkinWeights.FourBones;
             I = this;
             Ayarlar.Load();
             gameObject.AddComponent<Loader>();
