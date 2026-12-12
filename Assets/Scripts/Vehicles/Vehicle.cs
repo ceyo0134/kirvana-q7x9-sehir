@@ -36,7 +36,7 @@ namespace Kirvana
         // NFS Heat tarzi arcade drift: araba hizini koruyarak yana kayar (kayma acisi direksiyonla), kendi etrafinda donmez
         bool drifting;
         int dDir, lastG;
-        float dExit, dSwitch, dHold, driftAng;
+        float dExit, dSwitch, dHold, driftAng, dIn, steerIn;
         public bool Drifting { get { return drifting; } }
         public float DriftAngle { get { return drifting ? driftAng : 0f; } }
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
@@ -351,7 +351,15 @@ namespace Kirvana
             Vector3 up = transform.up;
             float fwd = ForwardSpeed;
             float speedAbs = Mathf.Abs(fwd);
-            float maxSteer = Mathf.Lerp(def.steer, def.steer * 0.28f, Mathf.Clamp01(speedAbs / 45f));
+            float maxSteer = Mathf.Lerp(def.steer, def.steer * 0.22f, Mathf.Clamp01(speedAbs / 40f));
+            // oyuncu: dokunmatik oklar direksiyonu birden 0->1 yapar; hizlandikca daha yavas kirilsin (serit degistirirken savrulmasin)
+            if (isPlayer && !isParked)
+            {
+                float rate = Mathf.Lerp(5f, 2.2f, Mathf.Clamp01(speedAbs / 30f));
+                float want = Mathf.Clamp(steer, -1f, 1f);
+                steerIn = Mathf.MoveTowards(steerIn, want, dt * (Mathf.Abs(want) < Mathf.Abs(steerIn) || want * steerIn < 0f ? 7f : rate));
+            }
+            else steerIn = Mathf.Clamp(steer, -1f, 1f);
             // --- drift: govde kayma acisi, ters direksiyon destegi, arka tutus ---
             float beta = 0f;
             if (fwd > 3f)
@@ -360,7 +368,7 @@ namespace Kirvana
                 if (fv0.sqrMagnitude > 9f) beta = Vector3.SignedAngle(transform.forward, fv0, up);
             }
             float ab = Mathf.Abs(beta);
-            float steerTarget = Mathf.Clamp(steer, -1, 1) * maxSteer;
+            float steerTarget = steerIn * maxSteer;
             if (isPlayer && !isParked && ab > 6f)
             {
                 // on tekerler gidis yonune doner (oyuncu ters direksiyon yapmasa da araba toparlanir)
@@ -373,10 +381,8 @@ namespace Kirvana
             if (isPlayer && !isParked)
             {
                 float rt = 1f;
-                if (handbrake > 0.5f && speedAbs > 6f) rt = 0.3f;                                                   // el freni: arka kayar
-                else if (speedAbs > 14f && throttle > 0.5f && Mathf.Abs(steer) > 0.55f) rt = 0.62f;                 // gaz + sert direksiyon: kontrollu kayma
-                else if (ab > 10f && throttle > 0.3f) rt = 0.8f;                                                    // kayarken gaz kaymayi surdurur
-                rearK = Mathf.MoveTowards(rearK, rt, dt * (rt < rearK ? 6f : 1.6f));                                // hizli kayar, yavas toparlar
+                if (handbrake > 0.5f && speedAbs > 6f) rt = 0.45f;                                                  // el freni: arka kayar
+                rearK = Mathf.MoveTowards(rearK, rt, dt * (rt < rearK ? 5f : 2.5f));
             }
             else rearK = 1f;
 
@@ -441,7 +447,7 @@ namespace Kirvana
                     if (drifting) { fLat *= 0.1f; fLong = 0f; }     // drift: hizi ve yonu DriftTick yonetir
                     // kayma acisi buyudukce yanal tutus zirveden duser (gercek kayma hissi)
                     float alpha = Mathf.Atan2(Mathf.Abs(vLat), Mathf.Max(Mathf.Abs(vLong), 3f)) * Mathf.Rad2Deg;
-                    float fall = Mathf.Lerp(1f, front[i] ? 0.9f : 0.78f, Mathf.SmoothStep(0f, 1f, (alpha - 10f) / 18f));
+                    float fall = Mathf.Lerp(1f, front[i] ? 0.93f : 0.9f, Mathf.SmoothStep(0f, 1f, (alpha - 12f) / 20f));
                     float maxF = load * grip * fall;
                     // kayma siddeti: yanal kayma, el freni, kilitli fren, patinaj
                     float sk = Mathf.Clamp01((Mathf.Abs(vLat) - 2.2f) / 5f);
@@ -465,6 +471,16 @@ namespace Kirvana
                 }
             }
             if (drifting) DriftTick(dt, g);
+            else if (isPlayer && !isParked && g >= 3 && handbrake < 0.5f && speedAbs > 8f && ab > 4f)
+            {
+                // denge kontrolu: araba istemeden yana kaymaya baslarsa savrulmayi sonumle (duz gidebilsin)
+                float yaw = Vector3.Dot(rb.angularVelocity, up);
+                float slipSign = Mathf.Sign(beta);
+                float k2 = Mathf.SmoothStep(0f, 1f, (ab - 4f) / 12f);
+                if (yaw * -slipSign > 0f) rb.AddTorque(-up * yaw * def.mass * 0.9f * k2);
+                Vector3 lat = Vector3.Project(Vector3.ProjectOnPlane(rb.velocity, up), transform.right);
+                rb.AddForce(-lat * def.mass * 1.2f * k2);
+            }
             lastG = g;
             if (g >= 2 && isPlayer && ab > 35f && !drifting)
             {
@@ -792,18 +808,13 @@ namespace Kirvana
         {
             if (drifting) return;
             float st = Mathf.Clamp(steer, -1f, 1f);
-            bool hard = Mathf.Abs(st) > 0.55f;
-            dHold = hard && throttle > 0.4f ? dHold + dt : 0f;
-            if (fwd < 13f || lastG < 3 || Mathf.Abs(st) < 0.3f || !engineOn) return;
-            bool enter = false;
-            if (handbrake > 0.5f) enter = true;                             // el freni + direksiyon
-            else if (brake > 0.4f && hard && fwd > 16f) enter = true;       // frene dokun + direksiyon (NFS "fren-drift")
-            else if (fwd > 20f && dHold > 0.22f) enter = true;              // 70+ km/s'de gaz + tam direksiyon
-            if (!enter) return;
+            // sadece EL FRENI + direksiyon (eskiden gaz+direksiyonla kendiliginden giriyordu: duz gidilemiyordu)
+            if (fwd < 13f || lastG < 3 || Mathf.Abs(st) < 0.3f || !engineOn || handbrake < 0.5f) return;
             drifting = true;
             dDir = st > 0f ? 1 : -1;
             dExit = 0f; dSwitch = 0f;
-            driftAng = Mathf.Clamp(Mathf.Abs(beta), 8f, 25f);
+            driftAng = Mathf.Clamp(Mathf.Abs(beta), 3f, 15f);
+            dIn = 0f;
         }
 
         void EndDrift()
@@ -819,7 +830,8 @@ namespace Kirvana
             Vector3 v = rb.velocity;
             Vector3 vf = new Vector3(v.x, 0f, v.z);
             float s = vf.magnitude;
-            if (s < 8.5f || airT > 0.6f || !engineOn) { EndDrift(); return; }
+            if (s < 10f || airT > 0.6f || !engineOn) { EndDrift(); return; }
+            dIn += dt;
             if (g < 2) return;                                              // havada: kontrol yok
             float st = Mathf.Clamp(steer, -1f, 1f);
             Vector3 vd = vf / s;
@@ -829,11 +841,12 @@ namespace Kirvana
             else dSwitch = 0f;
             float tgt;
             if (Mathf.Abs(st) < 0.15f) { dExit += dt; tgt = 10f; }
-            else { dExit = 0f; tgt = Mathf.Lerp(28f, 50f, Mathf.Clamp01(same)); }
-            if (brake > 0.4f) tgt = Mathf.Min(tgt + 8f, 56f);
-            driftAng = Mathf.MoveTowards(driftAng, tgt, dt * 75f);
+            else { dExit = 0f; tgt = Mathf.Lerp(25f, 45f, Mathf.Clamp01(same)); }
+            if (brake > 0.4f) tgt = Mathf.Min(tgt + 6f, 50f);
+            // girerken yumusak (bir anda yana firlamasin), sonra normal
+            driftAng = Mathf.MoveTowards(driftAng, tgt, dt * Mathf.Lerp(28f, 55f, Mathf.Clamp01(dIn / 0.8f)));
             // gidis yonu viraji takip eder (yay cizerek doner)
-            float turn = (Mathf.Abs(st) < 0.15f ? 0.15f : 0.35f + 0.6f * Mathf.Clamp01(same)) * Mathf.Clamp(s / 25f, 0.55f, 1.15f);
+            float turn = (Mathf.Abs(st) < 0.15f ? 0.12f : 0.3f + 0.45f * Mathf.Clamp01(same)) * Mathf.Clamp(s / 25f, 0.55f, 1.1f);
             vd = Quaternion.AngleAxis(dDir * turn * Mathf.Rad2Deg * dt, Vector3.up) * vd;
             // hiz: gazla korunur, kayma acisi biraz yer, fren yavaslatir
             float acc = throttle > 0.1f ? def.accel * 0.5f * throttle * Mathf.Max(0f, 1f - s / Mathf.Max(10f, def.maxSpeed)) : -1.5f;
@@ -848,9 +861,9 @@ namespace Kirvana
             if (ff.sqrMagnitude < 0.01f) { EndDrift(); return; }
             ff.Normalize();
             float err = Vector3.SignedAngle(ff, want, Vector3.up);
-            float yawRate = dDir * turn + Mathf.Clamp(err * 0.12f, -3f, 3f);
+            float yawRate = dDir * turn + Mathf.Clamp(err * 0.07f, -2f, 2f);
             Vector3 av = rb.angularVelocity; av.y = yawRate; rb.angularVelocity = av;
-            if (dExit > 0.55f && Mathf.Abs(err) < 7f && driftAng < 13f) EndDrift();
+            if (dExit > 0.45f && Mathf.Abs(err) < 8f && driftAng < 13f) EndDrift();
         }
 
         void OnCollisionEnter(Collision col)

@@ -501,16 +501,38 @@ namespace Kirvana
             Game g = Game.I;
             if (!g.inCar || g.car != v) { g.EnterCar(v); yield return W(0.5f); }
             v.health = 1000f; v.engineOn = true;
-            // 1) 100 km/s'de gaz + tam sag direksiyon (otobanin yaninda duz cimen)
+            // 0) 100 km/s'de serit degistirme: kisa sol, kisa sag (drift OLMAMALI, kayma kucuk kalmali)
             Vector3 start = new Vector3(0f, 0f, 700f);
             PutCar(v, start, Vector3.right);
             yield return W(0.6f);
             v.rb.velocity = v.transform.forward * 28f;
             float t = 0f, next = 0f; bool shot = false;
-            while (t < 3.4f)
+            while (t < 2.4f)
+            {
+                v.throttle = 1f; v.brake = 0f; v.handbrake = 0f; v.steer = t < 0.35f ? -1f : (t > 0.9f && t < 1.25f ? 1f : 0f);
+                if (t >= next) { L("serit degistir: " + DriftLog(v, t)); next += 0.3f; }
+                t += Time.deltaTime; yield return null;
+            }
+            // 0b) 100 km/s'de gaz + tam direksiyon, el freni YOK: normal viraj (drift olmamali)
+            PutCar(v, start, Vector3.right);
+            yield return W(0.6f);
+            v.rb.velocity = v.transform.forward * 28f;
+            t = 0f; next = 0f;
+            while (t < 2f)
             {
                 v.throttle = 1f; v.brake = 0f; v.handbrake = 0f; v.steer = 1f;
-                if (t >= next) { L("drift gaz: " + DriftLog(v, t)); next += 0.4f; }
+                if (t >= next) { L("normal viraj: " + DriftLog(v, t)); next += 0.4f; }
+                t += Time.deltaTime; yield return null;
+            }
+            // 1) 100 km/s'de el freni (0.3 sn) + tam sag direksiyon: drift
+            PutCar(v, start, Vector3.right);
+            yield return W(0.6f);
+            v.rb.velocity = v.transform.forward * 28f;
+            t = 0f; next = 0f;
+            while (t < 3.4f)
+            {
+                v.throttle = 1f; v.brake = 0f; v.handbrake = t < 0.3f ? 1f : 0f; v.steer = 1f;
+                if (t >= next) { L("drift el freni 100: " + DriftLog(v, t)); next += 0.3f; }
                 if (!shot && t > 1.5f) { shot = true; yield return Shot("drift_01_nfs_kayma"); }
                 t += Time.deltaTime; yield return null;
             }
