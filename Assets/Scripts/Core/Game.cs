@@ -566,6 +566,7 @@ namespace Kirvana
             if (Hud.mapTap) { SetState(GameState.Map); return; }
             if (hasWaypoint && Util.FlatDist(PlayerPos, waypoint) < 15f) { hasWaypoint = false; Message("Hedefe vardın.", 1.5f); }
             if (inCar && car == null) { inCar = false; player.body.gameObject.SetActive(true); player.cc.enabled = true; }
+            FallGuard(dt);
 
             // yakindaki araba
             nearScan -= dt;
@@ -852,6 +853,40 @@ namespace Kirvana
             if (inCar) ExitCar(true);
         }
 
+        float fallT;
+        /// <summary>Dunyadan dusme / arazinin altina gecme / harita disina cikma: en yakin yola geri getir.</summary>
+        void FallGuard(float dt)
+        {
+            if (Riding || city == null) return;
+            Vector3 p = PlayerPos;
+            float gh = City.GroundHeight(p.x, p.z);
+            bool outside = Mathf.Abs(p.x) > City.WORLD + 4f || Mathf.Abs(p.z) > City.WORLD + 4f;
+            bool under = p.y < gh - 4f || p.y < -6f;
+            if (outside || under) fallT += dt; else fallT = 0f;
+            if (fallT > 0.25f) { fallT = 0f; Rescue("Dünyadan düştün! Seni en yakın yola getirdim."); }
+        }
+
+        /// <summary>Oyuncuyu (arabasiyla birlikte) en yakin yola isinlar.</summary>
+        public void Rescue(string m)
+        {
+            Vector3 p = PlayerPos;
+            float lim = City.WORLD - 40f;
+            p.x = Mathf.Clamp(p.x, -lim, lim); p.z = Mathf.Clamp(p.z, -lim, lim);
+            Vector3 pos, dir; float hw;
+            if (!Roads.Nearest(p, 6000f, out pos, out dir, out hw, true)) { pos = city.hospitalSpawn; dir = Vector3.forward; hw = 0f; }
+            Vector3 right = new Vector3(dir.z, 0f, -dir.x);
+            pos += right * (hw * 0.5f);
+            pos.y = Roads.GroundAt(pos);
+            if (inCar && car != null)
+            {
+                car.Teleport(pos + Vector3.up * 0.7f, Quaternion.LookRotation(dir));
+                if (car.rb != null) { car.rb.velocity = Vector3.zero; car.rb.angularVelocity = Vector3.zero; }
+            }
+            else player.Teleport(pos + Vector3.up * 0.3f, Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+            if (rig != null) rig.SnapBehind();
+            if (!string.IsNullOrEmpty(m)) Message(m, 2.5f);
+        }
+
         public void Respawn(Vector3 at, string m)
         {
             if (inCar) ExitCar(true);
@@ -916,6 +951,7 @@ namespace Kirvana
             Message("DRİFT! +" + Util.Money(r), 1.6f);
             Sfx.UI(Sfx.cash, 0.5f);
             if (Story.I != null) Story.I.OnDrift(score);
+            if (Online.I != null) Online.I.OnDrift(score);
         }
 
         public void Message(string m, float t)

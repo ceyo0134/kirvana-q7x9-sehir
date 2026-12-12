@@ -19,30 +19,44 @@ namespace Kirvana
 
         public bool Active { get { return state == 1 || state == 2; } }
         public static bool NearStart(Vector3 p) { return City.track != null && Util.FlatDist(p, new Vector3(-150f, 0f, -800f)) < 70f; }
+        public static bool NearMtnStart(Vector3 p) { return City.mtnGrid.Count > 0 && Util.FlatDist(p, City.mtnGrid[0]) < 45f; }
         public static float Best { get { return PlayerPrefs.GetFloat("pist_rekor", 0f); } }
+        public static float MtnBest { get { return PlayerPrefs.GetFloat("dag_rekor", 0f); } }
+
+        /// <summary>0: Ceyo Ring (2 tur), 1: Dag Yarisi (tek gecis, zirveden asiri).</summary>
+        public int course;
+        public const int CourseRing = 0, CourseMountain = 1;
+        public List<Vector3> Cps { get { return course == CourseMountain ? City.mtnCps : City.trackCps; } }
+        List<Vector3> GridList { get { return course == CourseMountain ? City.mtnGrid : City.trackGrid; } }
+        public int LapCount { get { return course == CourseMountain ? 1 : Laps; } }
+        public string CourseName { get { return course == CourseMountain ? "Dağ Yarışı" : "Ceyo Ring"; } }
+        public static bool CourseReady(int c) { return c == CourseMountain ? City.mtnGrid.Count > 0 && City.mtnCps.Count > 0 : City.track != null && City.trackGrid.Count > 0; }
 
         void Awake() { I = this; }
 
         /// <summary>Yarisi baslat: arabayi izgaradaki yerine koy, 3 sn geri say.</summary>
-        public void Begin(bool isOnline, int gridSlot)
+        public void Begin(bool isOnline, int gridSlot, int courseId = CourseRing)
         {
             Game g = Game.I;
-            if (g == null || City.track == null || City.trackGrid.Count == 0) return;
+            course = courseId;
+            if (g == null || !CourseReady(course)) return;
+            List<Vector3> grid = GridList;
             if (g.state != GameState.Playing) g.SetState(GameState.Playing);
             if (Missions.I != null && Missions.I.Busy) Missions.I.Abort();
             online = isOnline;
-            slot = Mathf.Clamp(gridSlot, 0, City.trackGrid.Count - 1);
+            slot = Mathf.Clamp(gridSlot, 0, grid.Count - 1);
             // baska bir oyuncunun arabasi bu yerdeyse bos olan siradakine gec (ic ice dogmasin)
-            for (int k = 0; k < City.trackGrid.Count; k++)
+            for (int k = 0; k < grid.Count; k++)
             {
-                Vector3 c = City.trackGrid[(slot + k) % City.trackGrid.Count];
+                Vector3 c = grid[(slot + k) % grid.Count];
                 bool busy = false;
                 if (isOnline && Online.I != null)
                     foreach (RemotePlayer r in Online.I.remotes.Values)
                         if (r.car != null && Util.FlatDist(r.car.transform.position, c) < 4f) { busy = true; break; }
-                if (!busy) { slot = (slot + k) % City.trackGrid.Count; break; }
+                if (!busy) { slot = (slot + k) % grid.Count; break; }
             }
-            gridPos = City.trackGrid[slot];
+            gridPos = grid[slot];
+            gridDir = course == CourseMountain ? City.mtnGridDir[slot] : City.trackDir;
             if (!g.inCar || g.car == null || g.car.exploded)
             {
                 // yaya isen garajdaki arabanla basla
@@ -50,7 +64,7 @@ namespace Kirvana
                 CarDef d = null;
                 foreach (CarDef c in CarLib.Heroes) if (d == null && Shops.Owned(c.model)) d = c;
                 if (d == null) d = CarLib.Starter;
-                Vehicle v = CarLib.Spawn(d, gridPos, 90f);
+                Vehicle v = CarLib.Spawn(d, gridPos, Mathf.Atan2(gridDir.x, gridDir.z) * Mathf.Rad2Deg);
                 v.owned = Shops.Owned(d.model);
                 if (v.owned) CarMods.ApplySaved(v);
                 g.EnterCar(v);
@@ -65,12 +79,14 @@ namespace Kirvana
             state = 1;
             ShowMarker();
             if (Wanted.I != null) Wanted.I.Clear();
-            g.Big(online ? "ONLINE YARIŞ" : "PİST YARIŞI", new Color(1f, 0.85f, 0.2f), 1.6f);
+            g.Big(course == CourseMountain ? (online ? "ONLINE DAĞ YARIŞI" : "DAĞ YARIŞI") : (online ? "ONLINE YARIŞ" : "PİST YARIŞI"), new Color(1f, 0.85f, 0.2f), 1.6f);
         }
+
+        Vector3 gridDir = Vector3.right;
 
         void Place(Vehicle v)
         {
-            v.Teleport(new Vector3(gridPos.x, 0.45f, gridPos.z), Quaternion.LookRotation(City.trackDir));
+            v.Teleport(new Vector3(gridPos.x, gridPos.y - 0.15f, gridPos.z), Quaternion.LookRotation(gridDir));
         }
 
         public void Stop(string why)
@@ -100,9 +116,10 @@ namespace Kirvana
 
         void MoveMarker()
         {
-            if (marker == null || City.trackCps.Count == 0) return;
-            List<Vector3> tp = City.track.pts;
-            Vector3 c = City.trackCps[cp];
+            List<Vector3> cps = Cps;
+            if (marker == null || cps.Count == 0) return;
+            List<Vector3> tp = course == CourseMountain ? City.mountain.pts : City.track.pts;
+            Vector3 c = cps[Mathf.Clamp(cp, 0, cps.Count - 1)];
             // pist yonune dik
             int bi = 0; float bd = 1e9f;
             for (int i = 0; i < tp.Count; i++) { float d = (tp[i] - c).sqrMagnitude; if (d < bd) { bd = d; bi = i; } }
@@ -110,7 +127,7 @@ namespace Kirvana
             marker.transform.SetPositionAndRotation(c, Quaternion.LookRotation(new Vector3(f.z, 0f, -f.x)));
         }
 
-        public Vector3 NextCp { get { return City.trackCps.Count > 0 ? City.trackCps[Mathf.Clamp(cp, 0, City.trackCps.Count - 1)] : Vector3.zero; } }
+        public Vector3 NextCp { get { List<Vector3> c = Cps; return c.Count > 0 ? c[Mathf.Clamp(cp, 0, c.Count - 1)] : Vector3.zero; } }
 
         void Update()
         {
@@ -146,14 +163,15 @@ namespace Kirvana
             }
             raceT += dt;
             if (raceT > 600f) { Stop("Yarış çok uzun sürdü, iptal."); return; }
-            if (g.inCar && g.car != null && Util.FlatDist(g.car.transform.position, City.trackCps[cp]) < 20f)
+            List<Vector3> cpl = Cps;
+            if (g.inCar && g.car != null && Util.FlatDist(g.car.transform.position, cpl[cp]) < (course == CourseMountain ? 16f : 20f))
             {
                 cp++;
                 Sfx.UI(Sfx.pickup, 0.5f);
-                if (cp >= City.trackCps.Count)
+                if (cp >= cpl.Count)
                 {
                     cp = 0; lap++;
-                    if (lap >= Laps) { Finish(); return; }
+                    if (lap >= LapCount) { Finish(); return; }
                     g.Big("SON TUR!", new Color(1f, 0.85f, 0.2f), 1.2f);
                 }
                 MoveMarker();
@@ -167,12 +185,14 @@ namespace Kirvana
             state = 3;
             doneT = online ? 25f : 8f;
             if (marker != null) marker.SetActive(false);
-            bool rec = Best <= 0f || myTime < Best;
-            if (rec) PlayerPrefs.SetFloat("pist_rekor", myTime);
-            int prize = online ? 0 : (rec ? 5000 : 1500);
+            string key = course == CourseMountain ? "dag_rekor" : "pist_rekor";
+            float best = PlayerPrefs.GetFloat(key, 0f);
+            bool rec = best <= 0f || myTime < best;
+            if (rec) PlayerPrefs.SetFloat(key, myTime);
+            int prize = online ? 0 : (rec ? (course == CourseMountain ? 8000 : 5000) : (course == CourseMountain ? 2500 : 1500));
             if (prize > 0) g.AddMoney(prize);
             g.Big("BİTİŞ  " + Fmt(myTime), new Color(1f, 0.85f, 0.2f), 3f);
-            if (!online) g.Message((rec ? "YENİ REKOR! " : "Rekor: " + Fmt(Best) + "  ") + "+" + Util.Money(prize), 4f);
+            if (!online) g.Message((rec ? "YENİ REKOR! " : "Rekor: " + Fmt(best) + "  ") + "+" + Util.Money(prize), 4f);
             if (online && Online.I != null) Online.I.RaceFinished(myTime);
             else AddResult(Account.I != null ? Account.I.username : "Sen", myTime);
         }

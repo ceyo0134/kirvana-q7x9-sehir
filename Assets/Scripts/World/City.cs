@@ -601,8 +601,9 @@ namespace Kirvana
                 BoxCollider bc = w.AddComponent<BoxCollider>();
                 bool alongX = s < 2;
                 float sg = s % 2 == 0 ? 1 : -1;
-                bc.center = alongX ? new Vector3(0, 10, sg * e) : new Vector3(sg * e, 10, 0);
-                bc.size = alongX ? new Vector3(2 * e + 4, 40, 2) : new Vector3(2, 40, 2 * e + 4);
+                // dag arazisi kenarda 250 m'ye kadar yukseliyor: duvar onu da kapatmali (eskiden 30 m'de bitiyor, dagdan disari dusuluyordu)
+                bc.center = alongX ? new Vector3(0, 190, sg * e) : new Vector3(sg * e, 190, 0);
+                bc.size = alongX ? new Vector3(2 * e + 4, 420, 2) : new Vector3(2, 420, 2 * e + 4);
             }
         }
 

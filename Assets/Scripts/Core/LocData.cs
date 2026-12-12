@@ -6,6 +6,32 @@ namespace Kirvana
     {
         static partial void Fill(Dictionary<string, string> t)
         {
+            t["Yanında araba bırakacak boş yer yok, biraz açık alana çık ve tekrar dene."] = "No free space for the car here, move to an open area and try again.";
+            t["Dünyadan düştün! Seni en yakın yola getirdim."] = "You fell out of the world! Moved you to the nearest road.";
+            t["PİST YARIŞI"] = "TRACK RACE";
+            t["DAĞ YARIŞI"] = "MOUNTAIN RACE";
+            t["POLİS-KAÇAK"] = "COPS & ROBBER";
+            t["DRİFT KAPIŞMASI"] = "DRIFT BATTLE";
+            t["ETKİNLİĞİ DURDUR"] = "STOP EVENT";
+            t["DURDUR"] = "STOP";
+            t["Oda sahibi yarış, polis-kaçak ya da drift kapışması başlatabilir."] = "The host can start a race, cops & robber or a drift battle.";
+            t["Odada oda sahibi: pist/dağ yarışı, polis-kaçak ve drift kapışması başlatabilir."] = "In the room the host can start track/mountain races, cops & robber and drift battles.";
+            t["DAĞ YARIŞI BAŞLAT  (zirveden geçiş)"] = "START MOUNTAIN RACE  (over the summit)";
+            t["Oda sahibi yarışı başlatınca hepiniz başlangıçta dizileceksiniz."] = "When the host starts the race, everyone lines up at the start.";
+            t["Dağ yarışı başlangıcı"] = "Mountain race start";
+            t["Dağ Drift Parkı (rampalar)"] = "Mountain Drift Park (ramps)";
+            t["Kamp / Kulübe / Gölet / Seyir"] = "Camp / Cabin / Pond / Viewpoint";
+            t["KAÇAK SENSİN!"] = "YOU ARE THE ROBBER!";
+            t["POLİS SENSİN!"] = "YOU ARE A COP!";
+            t["YAKALANDIN!"] = "BUSTED!";
+            t["KAÇAK KAÇTI!"] = "THE ROBBER ESCAPED!";
+            t["Yakalanıyorsun! Uzaklaş!"] = "You're being caught! Get away!";
+            t["Yakalıyorsun, yanında kal!"] = "You're catching them, stay close!";
+            t["DRİFT KAPIŞMASI SONUÇLARI"] = "DRIFT BATTLE RESULTS";
+            t["Etkinlik iptal edildi."] = "Event cancelled.";
+            t["Polis-Kaçak için en az 2 kişi lazım."] = "Cops & robber needs at least 2 players.";
+            t["Önce şu anki etkinlik bitsin."] = "Wait for the current event to finish.";
+            t["Sadece oda sahibi başlatabilir."] = "Only the host can start it.";
             t["Silahın yok! Silahçıdan al."] = "You have no gun! Buy one at the gun shop.";
             t["Mermi bitti! Silahçıdan mermi al."] = "Out of ammo! Buy ammo at the gun shop.";
             t["arıyor...  (açmak için dokun)"] = "is calling...  (tap to answer)";

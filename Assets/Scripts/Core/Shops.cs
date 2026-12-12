@@ -225,6 +225,21 @@ namespace Kirvana
                     yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
                     return true;
                 }
+            // sehir disi (otoban, dag, kasaba...): en yakin yolun sag seridi
+            if (Roads.FreeLaneSpot(pp, 120f, f, out spot, out yaw)) return true;
+            // yol yok ya da dolu: oyuncunun hemen yanina (on/yan/arka) birak
+            float[] side = { 90f, -90f, 0f, 180f, 45f, -45f };
+            foreach (float dist in new[] { 5f, 8f, 12f })
+                foreach (float a in side)
+                {
+                    Vector3 c = pp + Quaternion.Euler(0, a, 0) * f * dist;
+                    c.y = Roads.GroundAt(c) + 0.5f;
+                    if (Mathf.Abs(c.y - 0.5f - pp.y) > 3f) continue;      // ucurum / duvar ustu degil
+                    if (!Util.Free(c, 2.6f)) continue;
+                    spot = c;
+                    yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+                    return true;
+                }
             spot = Vector3.zero; yaw = 0f;
             return false;
         }
@@ -236,7 +251,7 @@ namespace Kirvana
             if (!Owned(d.model)) return "Bu araba senin değil.";
             if (g.inCar && g.car != null && g.car.def.model == d.model) return "Zaten bu arabadasın.";
             Vector3 sp; float yaw;
-            if (!FindSpot(out sp, out yaw)) return "Yakında park yeri yok, biraz ilerleyip tekrar dene.";
+            if (!FindSpot(out sp, out yaw)) return "Yanında araba bırakacak boş yer yok, biraz açık alana çık ve tekrar dene.";
             Vehicle old;
             if (called.TryGetValue(d.model, out old) && old != null && old != g.car)
             {

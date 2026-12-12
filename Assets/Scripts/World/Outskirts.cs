@@ -379,6 +379,8 @@ namespace Kirvana
             for (int i = 0; i < n; i++) { p[i] = new Vector3(p[i].x, y[i], p[i].z); if (y[i] > y[top]) top = i; }
             summit = p[top];
             mountain = AddRoad("Dağ yolu", p, 5.5f, false);
+            // dag yerleri (drift parki, kamp, golet, kulube, seyir) icin duz alanlar: yol duzlestirmesinden once
+            PlanMountainSites(p);
 
             // araziyi yolun altinda duzlestir (izgara hucrelerine segment dagitarak hizli en yakin arama)
             const float flatR = 5.5f + 9f, blendR = 5.5f + 34f, cell = 40f;
@@ -464,7 +466,7 @@ namespace Kirvana
                 float wx = Rf(TER_X0 + 30f, TER_X1 - 30f), wz = Rf(760f, 1300f);
                 float h = GroundHeight(wx, wz);
                 if (h < 2f || h > 150f) continue;
-                if (NearPath(p, wx, wz, 16f)) continue;
+                if (NearPath(p, wx, wz, 16f) || InSite(wx, wz, 8f)) continue;
                 Pine(tb, new Vector3(wx, h - 0.2f, wz), Rf(0.9f, 1.5f));
             }
             tb.Attach(trees, BlockMats(), false);
@@ -480,6 +482,7 @@ namespace Kirvana
             BoxCollider zb = sg.AddComponent<BoxCollider>();
             zb.center = new Vector3(sp.x, sp.y - 0.85f, sp.z);
             zb.size = new Vector3(12f, 2.3f, 12f);
+            BuildMountainSites(p);
         }
 
         static bool NearPath(List<Vector3> p, float x, float z, float r)
@@ -573,6 +576,15 @@ namespace Kirvana
             MeshBuilder wb = new MeshBuilder(1);
             wb.Flat(0, sea, -WORLD, WORLD + 40f, WORLD, 0.1f, 1f / 20f);
             wb.Make("deniz", Static(), new[] { Mats.Color(new Color(0.12f, 0.36f, 0.55f), 0.1f, 0.85f) }, false);
+            // kasaba sokaklarinda park halindeki arabalar (eskiden sadece sehirde vardi)
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 3; j++)
+                {
+                    float t = Rf(16f, TOWN_PITCH - 16f);
+                    parkSpots.Add(new Vector3(TownR(i) + 4.4f, 0.07f, TownZ(j) + t)); parkYaw.Add(0f);
+                    t = Rf(16f, TOWN_PITCH - 16f);
+                    parkSpots.Add(new Vector3(TownR(j) + t, 0.07f, TownZ(i) + 4.4f)); parkYaw.Add(90f);
+                }
         }
 
         // ---------------------------------------------------------------- pist cevresi

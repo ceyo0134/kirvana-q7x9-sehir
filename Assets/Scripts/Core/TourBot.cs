@@ -488,6 +488,104 @@ namespace Kirvana
             Stats(name);
         }
 
+        // ---------------------------------------------------------------- dag yerleri, sehir disi trafik, dusme kurtarma, cekici, dag yarisi
+        IEnumerator DagTest(Vehicle v)
+        {
+            Game g = Game.I;
+            v.health = 1000f; v.engineOn = true;
+            L("dag yerleri: " + City.mtnSites.Count + "  dag yarisi izgara=" + City.mtnGrid.Count + " cp=" + City.mtnCps.Count + "  para noktasi=" + g.city.cashSpots.Count + "  park yeri=" + g.city.parkSpots.Count);
+            Hud.hideAll = true;
+            g.cam.farClipPlane = 3000f;
+            for (int k = 0; k < City.mtnSites.Count; k++)
+            {
+                City.MtnSite ms = City.mtnSites[k];
+                L("yer " + ms.name + ": merkez=" + ms.c.ToString("0") + " r=" + ms.r + " y=" + ms.y.ToString("0.0") + " zemin=" + City.GroundHeight(ms.c.x, ms.c.z).ToString("0.0"));
+                Cam(ms.c - ms.fwd * (ms.r + 30f) + Vector3.up * (ms.y + 30f), new Vector3(ms.c.x, ms.y, ms.c.z));
+                yield return W(0.6f);
+                yield return Shot("dag_yer_" + k + "_" + ms.kind);
+            }
+            Hud.hideAll = false;
+            g.rig.manual = false;
+            foreach (City.MtnSite ms in City.mtnSites)
+                if (ms.kind == City.SiteDrift) { yield return ChaseShot("dag_drift_parki", v, ms.c - ms.fwd * 20f, ms.fwd); break; }
+
+            // sehir disi trafik: otoban ve dag yolu
+            List<Vector3> hp = City.outRoads[0].pts;
+            PutCar(v, hp[hp.Count / 3], hp[hp.Count / 3 + 2] - hp[hp.Count / 3]);
+            yield return W(5f);
+            int far = 0; foreach (TrafficAI a in TrafficAI.All) if (a != null && Util.FlatDist(a.transform.position, Vector3.zero) > 420f) far++;
+            L("otoban trafik: toplam=" + TrafficAI.All.Count + " sehir disi=" + far);
+            yield return Shot("dag_otoban_trafik");
+            List<Vector3> mp = City.mountain.pts;
+            int mi = mp.Count / 3;
+            PutCar(v, mp[mi], mp[mi + 3] - mp[mi]);
+            yield return W(5f);
+            int onM = 0; foreach (TrafficAI a in TrafficAI.All) if (a != null && Util.FlatDist(a.transform.position, mp[mi]) < 150f) onM++;
+            L("dag yolu trafik: yakinda=" + onM + " toplam=" + TrafficAI.All.Count);
+            yield return Shot("dag_yolu_trafik");
+
+            // dusme kurtarma: arazinin altina ve harita disina
+            Vector3 under = mp[mi] + new Vector3(60f, 0f, 0f);
+            under.y = City.GroundHeight(under.x, under.z) - 25f;
+            v.Teleport(under, Quaternion.identity);
+            yield return W(1.5f);
+            Vector3 rp, rd; float rh;
+            Roads.Nearest(v.transform.position, 500f, out rp, out rd, out rh);
+            L("kurtarma (arazi alti): araba=" + v.transform.position.ToString("0.0") + " zemin=" + City.GroundHeight(v.transform.position.x, v.transform.position.z).ToString("0.0") + " yola uzaklik=" + Util.FlatDist(rp, v.transform.position).ToString("0.0"));
+            v.Teleport(new Vector3(1398f, 260f, 1200f), Quaternion.identity);
+            yield return W(1.5f);
+            L("kurtarma (harita disi): araba=" + v.transform.position.ToString("0.0"));
+            yield return Shot("dag_kurtarma");
+
+            // cekici: dag yolunda yaya iken kendi arabani cagir
+            PlayerPrefs.SetInt("own_" + CarLib.Starter.model, 1);
+            PutCar(v, mp[mp.Count / 2], mp[mp.Count / 2 + 3] - mp[mp.Count / 2]);
+            yield return W(0.8f);
+            g.ExitCar(true);
+            yield return W(0.5f);
+            v.Teleport(v.transform.position + Vector3.right * 400f + Vector3.up * 5f, Quaternion.identity);
+            yield return W(0.5f);
+            string cr = Shops.I.CallCar(CarLib.Starter);
+            yield return W(1f);
+            Vehicle called = null; float cd = 1e9f;
+            foreach (Vehicle cv in Vehicle.All) if (cv != null && cv.def == CarLib.Starter) { float dd = Util.FlatDist(cv.transform.position, g.PlayerPos); if (dd < cd) { cd = dd; called = cv; } }
+            L("cekici (dag): sonuc=" + (cr ?? "tamam") + " araba uzaklik=" + cd.ToString("0.0"));
+            yield return Shot("dag_cekici");
+            if (called != null) { g.EnterCar(called); v = called; }
+            yield return W(0.5f);
+
+            // dag yarisi
+            if (Race.CourseReady(Race.CourseMountain))
+            {
+                PutCar(v, City.mtnGrid[0], City.mtnGridDir[0]);
+                yield return W(0.5f);
+                Race.I.Begin(false, 0, Race.CourseMountain);
+                yield return W(1.5f);
+                yield return Shot("dag_yarisi_geri_sayim");
+                yield return W(3f);
+                int guard = 0;
+                while (Race.I.state == 2 && guard++ < 30)
+                {
+                    Vector3 c = Race.I.NextCp;
+                    int bi = 0; float bd = 1e9f;
+                    for (int i = 0; i < mp.Count; i++) { float d = (mp[i] - c).sqrMagnitude; if (d < bd) { bd = d; bi = i; } }
+                    Vector3 f = mp[Mathf.Min(mp.Count - 1, bi + 1)] - mp[Mathf.Max(0, bi - 1)];
+                    PutCar(v, mp[Mathf.Max(0, bi - 6)], f);
+                    yield return W(0.3f);
+                    if (guard == 4) yield return Shot("dag_yarisi_yolda");
+                    PutCar(v, c, f);
+                    yield return W(0.3f);
+                }
+                L("dag yarisi sonu: durum=" + Race.I.state + " sure=" + Race.I.myTime.ToString("0.0") + " cp=" + Race.I.cp);
+                yield return Shot("dag_yarisi_bitis");
+                Race.I.Stop(null);
+            }
+            g.SetState(GameState.Map);
+            yield return W(0.8f);
+            yield return Shot("dag_harita");
+            g.SetState(GameState.Playing);
+        }
+
         // ---------------------------------------------------------------- cikartma, galeri vitrini, garaj
         IEnumerator YeniTest(Vehicle v)
         {
@@ -784,6 +882,7 @@ namespace Kirvana
             L("telefon tamir: sonuc=" + (res ?? "tamam") + " para " + m0 + " -> " + g.money + " can=" + v.health + " motor=" + v.engineOn);
             yield return W(0.5f);
             yield return Shot("dunya_51_tamir_sonrasi");
+            yield return DagTest(v);
             yield return YeniTest(v);
             L("dunya testi bitti");
         }

@@ -433,6 +433,7 @@ namespace Kirvana
             MarketOverlay(g);
             OnlineOverlay(g);
             RaceOverlay(g);
+            PartyOverlay(g);
             if (g.state == GameState.Cutscene) { Dialogue(); return; }
             CallCard();
             if (g.state != GameState.Playing) return;
@@ -685,6 +686,12 @@ namespace Kirvana
             else if (g.hasWaypoint) MiniBlip(g.waypoint, pp, k, new Color(0.8f, 0.4f, 1f), 13, true);
             MiniBlip(City.LotCenter, pp, k, Shops.Colors[(int)ShopKind.Pazar], 13, false, "O");
             if (Race.I != null && Race.I.Active) MiniBlip(Race.I.NextCp, pp, k, new Color(1f, 0.85f, 0.15f), 18, true, (Race.I.cp + 1).ToString());
+            if (Online.InRoom && Online.I != null && Online.I.partyKind == Online.PartyChase && !Online.I.IAmKacak && Online.I.partyT > Online.HeadStart)
+            {
+                Vector3 kpos;
+                if (Online.I.KacakPos(out kpos)) MiniBlip(kpos, pp, k, Mathf.Repeat(Time.time * 3f, 1f) < 0.5f ? new Color(1f, 0.15f, 0.15f) : new Color(1f, 0.6f, 0.2f), 20, true, "K");
+            }
+            foreach (City.MtnSite ms in City.mtnSites) MiniBlip(ms.c, pp, k, MtnColor(ms.kind), 12, false, MtnLetter(ms.kind));
             if (Online.InRoom && Online.I != null)
                 foreach (RemotePlayer rp in Online.I.remotes.Values)
                     if (rp.placed) MiniBlip(rp.drawPos, pp, k, new Color(1f, 0.35f, 0.75f), 16, true, string.IsNullOrEmpty(rp.name) ? "?" : rp.name.Substring(0, 1).ToUpperInvariant());
@@ -793,6 +800,8 @@ namespace Kirvana
                 Blip(r, P(new Vector3(-120f, 0, -800f)), new Color(1f, 0.3f, 0.3f), 22, "R");
                 Blip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
                 Blip(r, P(City.LotCenter), Shops.Colors[(int)ShopKind.Pazar], 20, "O");
+                foreach (City.MtnSite ms in City.mtnSites) Blip(r, P(ms.c), MtnColor(ms.kind), 18, MtnLetter(ms.kind));
+                if (City.mtnGrid.Count > 0) Blip(r, P(City.mtnGrid[0]), new Color(1f, 0.85f, 0.15f), 18, "Y");
             }
             Shops sh = Shops.I;
             if (sh != null)
@@ -852,6 +861,9 @@ namespace Kirvana
                 LegendRow(lx, ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", ls0);
                 LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls0);
                 LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls0);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls0);
+                LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls0);
+                LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls0);
             }
             GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
             if (st != null && st.progress < Story.Count)
@@ -2170,10 +2182,25 @@ namespace Kirvana
                 Shadow(new Rect(x, y, w, 40 * S), "Oda kodu: " + o.roomCode, St(sLeft, 26), new Color(1f, 0.85f, 0.3f)); y += 40 * S;
                 Shadow(new Rect(x, y, w, 24 * S), o.mode + "   •   " + (o.IsHost ? "Oda sahibi sensin" : "Katılımcı"), info, new Color(1, 1, 1, 0.75f)); y += 26 * S;
                 Shadow(new Rect(x, y, w, 24 * S), QuotaLine(), info, new Color(0.6f, 1f, 0.7f)); y += 30 * S;
-                if (o.IsHost && Race.I != null && !Race.I.Active)
+                if (o.IsHost && o.PartyActive)
                 {
-                    if (Btn(new Rect(x, y, w, 50 * S), "PİSTTE YARIŞ BAŞLAT (herkes dizilir)", St(sBtn, 17))) { o.StartRace(); return; }
+                    if (Btn(new Rect(x, y, w, 50 * S), "ETKİNLİĞİ DURDUR", St(sBtn, 17))) { o.StopParty(); return; }
                     y += 56 * S;
+                }
+                else if (o.IsHost && Race.I != null && !Race.I.Active)
+                {
+                    float hw2 = (w - 8 * S) / 2f;
+                    if (Btn(new Rect(x, y, hw2, 48 * S), "PİST YARIŞI", St(sBtn, 16))) { o.StartRace(Race.CourseRing); Game.I.SetState(GameState.Playing); return; }
+                    if (Btn(new Rect(x + hw2 + 8 * S, y, hw2, 48 * S), "DAĞ YARIŞI", St(sBtn, 16))) { o.StartRace(Race.CourseMountain); Game.I.SetState(GameState.Playing); return; }
+                    y += 54 * S;
+                    if (Btn(new Rect(x, y, hw2, 48 * S), "POLİS-KAÇAK", St(sBtn, 16))) { string er = o.StartChase(); if (er != null) Msg(er); else Game.I.SetState(GameState.Playing); return; }
+                    if (Btn(new Rect(x + hw2 + 8 * S, y, hw2, 48 * S), "DRİFT KAPIŞMASI", St(sBtn, 16))) { string er = o.StartDriftBattle(); if (er != null) Msg(er); else Game.I.SetState(GameState.Playing); return; }
+                    y += 56 * S;
+                }
+                else if (!o.IsHost && !o.PartyActive && (Race.I == null || !Race.I.Active))
+                {
+                    Shadow(new Rect(x, y, w, 26 * S), "Oda sahibi yarış, polis-kaçak ya da drift kapışması başlatabilir.", info, new Color(1f, 0.85f, 0.3f));
+                    y += 30 * S;
                 }
                 float listH = Mathf.Max(80 * S, bottom - y - 204 * S);
                 Rect view = new Rect(x, y, w, listH);
@@ -2275,10 +2302,90 @@ namespace Kirvana
                 if (GUI.Button(r, "", GUIStyle.none)) newMode = i;
                 y += 56 * S;
             }
-            Shadow(new Rect(x, y, w, 44 * S), "Yarış, drift ve polis-hırsız modları sonraki güncellemede.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.55f)); y += 46 * S;
+            Shadow(new Rect(x, y, w, 44 * S), "Odada oda sahibi: pist/dağ yarışı, polis-kaçak ve drift kapışması başlatabilir.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.55f)); y += 46 * S;
             if (Btn(new Rect(x, y, w, 60 * S), "ODAYI KUR", sBtn)) { o.Create(newName, newPass, newMax, newMode); Go(6); }
             y += 66 * S;
             if (!string.IsNullOrEmpty(o.status)) Shadow(new Rect(x, y, w, 50 * S), o.status, St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
+        }
+
+        static Color MtnColor(int kind)
+        {
+            switch (kind)
+            {
+                case City.SiteDrift: return new Color(1f, 0.5f, 0.15f);
+                case City.SiteCamp: return new Color(0.35f, 0.8f, 0.35f);
+                case City.SiteLake: return new Color(0.3f, 0.6f, 1f);
+                case City.SiteCabin: return new Color(0.75f, 0.5f, 0.3f);
+                default: return new Color(0.85f, 0.85f, 0.95f);
+            }
+        }
+        static string MtnLetter(int kind)
+        {
+            switch (kind)
+            {
+                case City.SiteDrift: return "D";
+                case City.SiteCamp: return "K";
+                case City.SiteLake: return "G";
+                case City.SiteCabin: return "E";
+                default: return "S";
+            }
+        }
+
+        // ---------------------------------------------------------------- online etkinlik (polis-kacak, drift kapismasi)
+        void PartyOverlay(Game g)
+        {
+            Online o = Online.I;
+            if (o == null || !Online.InRoom) return;
+            float bw = 640 * S, bx = W * 0.5f - bw / 2f, by = 40 * S;
+            if (o.partyKind == Online.PartyChase)
+            {
+                float left = Mathf.Max(0f, o.partyDur - o.partyT);
+                string t;
+                Color c;
+                if (o.partyT < Online.HeadStart)
+                {
+                    int cd = Mathf.CeilToInt(Online.HeadStart - o.partyT);
+                    t = o.IAmKacak ? "KAÇ!  Polisler " + cd + " sn sonra çıkıyor" : "Bekle... " + cd + " sn sonra " + o.kacakName + " peşine düş";
+                    c = new Color(1f, 0.85f, 0.3f);
+                }
+                else if (o.IAmKacak) { t = "KAÇAK SENSİN  •  " + Race.Fmt(left); c = new Color(1f, 0.45f, 0.4f); }
+                else
+                {
+                    Vector3 kp; string dist = "";
+                    if (o.KacakPos(out kp)) dist = "  •  " + Mathf.RoundToInt(Util.FlatDist(kp, g.PlayerPos)) + " m";
+                    t = "YAKALA: " + o.kacakName + "  •  " + Race.Fmt(left) + dist;
+                    c = new Color(0.5f, 0.75f, 1f);
+                }
+                Box(new Rect(bx, by, bw, 50 * S), new Color(0, 0, 0, 0.55f));
+                Shadow(new Rect(bx, by, bw, 50 * S), t, St(sCenter, 22), c);
+                if (o.catchK > 0.01f)
+                {
+                    Rect cr = new Rect(bx + 40 * S, by + 54 * S, bw - 80 * S, 16 * S);
+                    Box(cr, new Color(0, 0, 0, 0.6f));
+                    Box(new Rect(cr.x, cr.y, cr.width * o.catchK, cr.height), new Color(1f, 0.25f, 0.2f, 0.9f));
+                    Shadow(new Rect(cr.x, cr.y + 16 * S, cr.width, 24 * S), o.IAmKacak ? "Yakalanıyorsun! Uzaklaş!" : "Yakalıyorsun, yanında kal!", St(sCenter, 15), Color.white);
+                }
+                if (o.IsHost && Btn(new Rect(W * 0.5f - 90 * S, by + 96 * S, 180 * S, 40 * S), "DURDUR", St(sBtn, 14))) o.StopParty();
+            }
+            else if (o.partyKind == Online.PartyDrift)
+            {
+                float left = Mathf.Max(0f, o.partyDur - o.partyT);
+                Box(new Rect(bx, by, bw, 50 * S), new Color(0, 0, 0, 0.55f));
+                Shadow(new Rect(bx, by, bw, 50 * S), "DRİFT KAPIŞMASI  •  " + Race.Fmt(left) + "  •  Puanın: " + Mathf.RoundToInt(o.myDrift), St(sCenter, 22), new Color(1f, 0.7f, 0.3f));
+                if (o.IsHost && Btn(new Rect(W * 0.5f - 90 * S, by + 56 * S, 180 * S, 40 * S), "DURDUR", St(sBtn, 14))) o.StopParty();
+            }
+            if (o.partyResultT > 0f && o.partyResults.Count > 0)
+            {
+                float w = 400 * S, x = W * 0.5f - w / 2f, y = 110 * S;
+                Box(new Rect(x - 8 * S, y - 6 * S, w + 16 * S, (o.partyResults.Count + 1) * 32 * S + 12 * S), new Color(0, 0, 0, 0.6f));
+                Shadow(new Rect(x, y, w, 30 * S), o.partyResultTitle, St(sLeft, 19), new Color(1f, 0.85f, 0.25f)); y += 32 * S;
+                for (int i = 0; i < o.partyResults.Count; i++)
+                {
+                    Shadow(new Rect(x, y, w, 30 * S), (i + 1) + ". " + o.partyResults[i].Key, St(sLeft, 18, -1, (int)FontStyle.Bold, 0), Color.white);
+                    Shadow(new Rect(x, y, w, 30 * S), Mathf.RoundToInt(o.partyResults[i].Value).ToString(), St(sLeft, 18, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal, 0), Color.white);
+                    y += 32 * S;
+                }
+            }
         }
 
         // ---------------------------------------------------------------- pist yarisi
@@ -2293,26 +2400,34 @@ namespace Kirvana
                 if (Btn(new Rect(W * 0.5f - 105 * S, 96 * S, 210 * S, 44 * S), "YARIŞTAN ÇIK", St(sBtn, 15))) rc.Stop("Yarıştan çıktın.");
                 return;
             }
-            if (rc.state == 3 || !g.inCar || g.car == null || !Race.NearStart(g.car.transform.position)) return;
+            if (rc.state == 3 || !g.inCar || g.car == null) return;
+            if (Online.InRoom && Online.I.PartyActive) return;
+            bool ring = Race.NearStart(g.car.transform.position), mtn = Race.NearMtnStart(g.car.transform.position);
+            if (!ring && !mtn) return;
+            int course = mtn ? Race.CourseMountain : Race.CourseRing;
             if (Online.InRoom)
             {
-                if (Online.I.IsHost && Btn(RaceBtnRect, "ONLINE YARIŞ BAŞLAT  (" + (Online.I.remotes.Count + 1) + " kişi)", St(sBtn, 19))) Online.I.StartRace();
+                if (Online.I.IsHost && Btn(RaceBtnRect, (mtn ? "ONLINE DAĞ YARIŞI  (" : "ONLINE YARIŞ BAŞLAT  (") + (Online.I.remotes.Count + 1) + " kişi)", St(sBtn, 19))) Online.I.StartRace(course);
             }
-            else if (Btn(RaceBtnRect, "PİST YARIŞI BAŞLAT  (" + Race.Laps + " tur)", St(sBtn, 20))) rc.Begin(false, 0);
+            else if (Btn(RaceBtnRect, mtn ? "DAĞ YARIŞI BAŞLAT  (zirveden geçiş)" : "PİST YARIŞI BAŞLAT  (" + Race.Laps + " tur)", St(sBtn, 20))) rc.Begin(false, 0, course);
         }
 
         void RaceOverlay(Game g)
         {
             Race rc = Race.I;
             if (rc == null) return;
-            if (rc.state == 0 && Online.InRoom && !Online.I.IsHost && g.inCar && g.car != null && Race.NearStart(g.car.transform.position))
-                Shadow(new Rect(0, 104 * S, W, 40 * S), "Oda sahibi yarışı başlatınca hepiniz pistte dizileceksiniz.", St(sCenter, 18), new Color(1f, 0.85f, 0.3f));
-            if (rc.state == 0 && !Online.InRoom && g.inCar && g.car != null && Race.NearStart(g.car.transform.position) && Race.Best > 0f)
-                Shadow(new Rect(0, 160 * S, W, 30 * S), "Rekorun: " + Race.Fmt(Race.Best), St(sCenter, 17), Color.white);
+            bool nearAny = g.inCar && g.car != null && (Race.NearStart(g.car.transform.position) || Race.NearMtnStart(g.car.transform.position));
+            if (rc.state == 0 && Online.InRoom && !Online.I.IsHost && nearAny)
+                Shadow(new Rect(0, 104 * S, W, 40 * S), "Oda sahibi yarışı başlatınca hepiniz başlangıçta dizileceksiniz.", St(sCenter, 18), new Color(1f, 0.85f, 0.3f));
+            if (rc.state == 0 && !Online.InRoom && g.inCar && g.car != null)
+            {
+                float bst = Race.NearMtnStart(g.car.transform.position) ? Race.MtnBest : (Race.NearStart(g.car.transform.position) ? Race.Best : 0f);
+                if (bst > 0f) Shadow(new Rect(0, 160 * S, W, 30 * S), "Rekorun: " + Race.Fmt(bst), St(sCenter, 17), Color.white);
+            }
             if (rc.state == 0) return;
             if (rc.Active)
             {
-                string l = "TUR " + Mathf.Min(rc.lap + 1, Race.Laps) + "/" + Race.Laps + "   •   NOKTA " + (rc.cp + 1) + "/" + City.trackCps.Count + "   •   " + Race.Fmt(rc.raceT);
+                string l = (rc.LapCount > 1 ? "TUR " + Mathf.Min(rc.lap + 1, rc.LapCount) + "/" + rc.LapCount + "   •   " : rc.CourseName.ToUpperInvariant() + "   •   ") + "NOKTA " + (rc.cp + 1) + "/" + rc.Cps.Count + "   •   " + Race.Fmt(rc.raceT);
                 Box(new Rect(W * 0.5f - 300 * S, 40 * S, 600 * S, 50 * S), new Color(0, 0, 0, 0.5f));
                 Shadow(new Rect(W * 0.5f - 300 * S, 40 * S, 600 * S, 50 * S), l, St(sCenter, 24), new Color(1f, 0.9f, 0.3f));
             }

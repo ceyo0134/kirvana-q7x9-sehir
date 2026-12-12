@@ -45,7 +45,7 @@ namespace Kirvana
     /// Online odalar: oda kuran telefon "sunucu" olur (Unity Relay ile internet uzerinden), oda listesi Unity Lobby'de.
     /// Oyuncular, arabalari ve modifiyeleri birbirini gorur; gorevler online'da kapali. Kendi kucuk protokolumuz (Unity Transport).
     /// </summary>
-    public class Online : MonoBehaviour
+    public partial class Online : MonoBehaviour
     {
         public static Online I;
         public static bool InRoom { get { return I != null && (I.state == 2 || I.state == 3); } }
@@ -77,7 +77,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16, M_EVT = 17;
 
         void Awake() { I = this; }
 
@@ -424,6 +424,7 @@ namespace Kirvana
             remotes.Clear();
             ClearGhosts();
             Market.Clear();
+            PartyReset();
             if (Game.I != null && Game.I.Riding) Game.I.StopRide(null);
             lobby = null;
             state = 0;
@@ -641,6 +642,7 @@ namespace Kirvana
             modsT -= dt;
             if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); SendParkIfChanged(); }
             TrafficTick(dt);
+            PartyTick(dt);
             Market.Tick(dt);
             if (IsHost && lobby != null)
             {
@@ -925,12 +927,13 @@ namespace Kirvana
                 case M_RACE:
                     {
                         if (IsHost) return;
+                        int course = rd.ReadByte();
                         int n = rd.ReadByte();
                         int idx = -1;
                         for (int i = 0; i < n; i++) { int pid = rd.ReadInt(); if (pid == myId) idx = i; }
                         if (idx < 0) idx = 1 + Mathf.Abs(myId) % 7;   // listede yoksa ev sahibinin yerine dogma
-                        if (Race.I != null) Race.I.Begin(true, idx);
-                        AddChat("Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+                        if (Race.I != null) Race.I.Begin(true, idx, course);
+                        AddChat(course == Race.CourseMountain ? "Dağ yarışı başlıyor! Zirveden geçip öbür uca ilk varan kazanır." : "Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
                         break;
                     }
                 case M_RFIN:
@@ -950,6 +953,9 @@ namespace Kirvana
                         }
                         break;
                     }
+                case M_EVT:
+                    HandleEvt(con, ref rd);
+                    break;
                 case M_CHAT:
                     {
                         int id = rd.ReadInt(); string text = RStr(ref rd);
@@ -1047,15 +1053,18 @@ namespace Kirvana
         // ---------------------------------------------------------------- oyuncu islemleri
         // ---------------------------------------------------------------- online yaris
         /// <summary>Oda sahibi: odadaki herkesi pistte izgaraya dizip yarisi baslatir.</summary>
-        public void StartRace()
+        public void StartRace(int course = Race.CourseRing)
         {
-            if (!IsHost || Race.I == null) return;
+            if (!IsHost || Race.I == null || !Race.CourseReady(course)) return;
+            if (PartyActive) StopParty();
+            int max = course == Race.CourseMountain ? City.mtnGrid.Count : City.trackGrid.Count;
             List<int> ids = new List<int> { 0 };
             foreach (int id in idConn.Keys) ids.Add(id);
-            if (ids.Count > City.trackGrid.Count) ids.RemoveRange(City.trackGrid.Count, ids.Count - City.trackGrid.Count);
-            Broadcast(M_RACE, (ref DataStreamWriter w) => { w.WriteByte((byte)ids.Count); foreach (int i in ids) w.WriteInt(i); }, true, -1);
-            AddChat("Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
-            Race.I.Begin(true, 0);
+            if (ids.Count > max) ids.RemoveRange(max, ids.Count - max);
+            byte cb = (byte)course;
+            Broadcast(M_RACE, (ref DataStreamWriter w) => { w.WriteByte(cb); w.WriteByte((byte)ids.Count); foreach (int i in ids) w.WriteInt(i); }, true, -1);
+            AddChat(course == Race.CourseMountain ? "Dağ yarışı başlıyor! Zirveden geçip öbür uca ilk varan kazanır." : "Yarış başlıyor! Ceyo Ring, " + Race.Laps + " tur.");
+            Race.I.Begin(true, 0, course);
         }
 
         public void RaceFinished(float t)

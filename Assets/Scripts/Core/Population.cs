@@ -257,6 +257,59 @@ namespace Kirvana
 
         void SpawnTraffic(Vector3 pp, Camera cam, bool warm)
         {
+            // sehir disinda (otoban, dag yolu, baglanti yollari) da trafik olsun
+            float lim = City.R(City.N) + 120f;
+            bool nearCity = Mathf.Abs(pp.x) < lim && Mathf.Abs(pp.z) < lim;
+            if (!nearCity || Game.I.rnd.NextDouble() < 0.3)
+            {
+                if (SpawnRoadTraffic(pp, cam, warm)) return;
+                if (!nearCity) return;
+            }
+            SpawnCityTraffic(pp, cam, warm);
+        }
+
+        readonly List<KeyValuePair<RoadPath, int>> roadCand = new List<KeyValuePair<RoadPath, int>>();
+
+        bool SpawnRoadTraffic(Vector3 pp, Camera cam, bool warm)
+        {
+            Game g = Game.I;
+            roadCand.Clear();
+            float dmin = warm ? 22f : 55f;
+            foreach (RoadPath r in City.outRoads)
+            {
+                if (r.track) continue;
+                for (int i = 1; i < r.pts.Count - 1; i += 2)
+                {
+                    float d = Util.FlatDist(r.pts[i], pp);
+                    if (d >= dmin && d <= 135f) roadCand.Add(new KeyValuePair<RoadPath, int>(r, i));
+                }
+            }
+            if (roadCand.Count == 0) return false;
+            for (int tries = 0; tries < 8; tries++)
+            {
+                KeyValuePair<RoadPath, int> c = roadCand[g.rnd.Next(roadCand.Count)];
+                RoadPath r = c.Key; int i = c.Value, n = r.pts.Count;
+                int sgn = g.rnd.NextDouble() < 0.5 ? 1 : -1;
+                Vector3 t = Util.Flat(r.pts[(i + 1) % n] - r.pts[(i - 1 + n) % n]).normalized * sgn;
+                float off = TrafficAI.LaneFor(r, g.rnd);
+                Vector3 pos = r.pts[i] + new Vector3(t.z, 0f, -t.x) * off;
+                float d = Util.FlatDist(pos, pp);
+                if (!warm && Util.InView(cam, pos + Vector3.up, 0.05f) && d < 130f) continue;
+                float fr = r == City.mountain ? 2f : 3.5f;
+                if (!Util.Free(pos, fr) || !Util.Free(pos + t * 9f, Mathf.Min(fr, 2.5f))) continue;
+                bool patrol = Wanted.I.stars == 0 && g.rnd.NextDouble() < 0.06;
+                float spd = TrafficAI.SpeedFor(r, g.rnd);
+                Vehicle v = CarLib.Spawn(patrol ? CarLib.PoliceFor(1, g.rnd) : CarLib.RandomTraffic(g.rnd), pos + Vector3.up * 0.4f, Mathf.Atan2(t.x, t.z) * Mathf.Rad2Deg);
+                if (patrol) v.SetSiren(false);
+                v.rb.velocity = t * (warm ? 0f : spd * 0.7f);
+                v.gameObject.AddComponent<TrafficAI>().BeginRoad(r, i, sgn, off, spd);
+                return true;
+            }
+            return false;
+        }
+
+        void SpawnCityTraffic(Vector3 pp, Camera cam, bool warm)
+        {
             Game g = Game.I;
             for (int tries = 0; tries < 12; tries++)
             {
