@@ -51,7 +51,7 @@ namespace Kirvana
         public bool paused;
         float lastPlayT;
         Transform ghostRoot;
-        class Ghost { public GameObject go; public Vehicle v; public Person p; public Info info; public float animT; public string clip = ""; }
+        class Ghost { public GameObject go; public Vehicle v; public Person p; public Info info; public float animT; public string clip = ""; public LODGroup lod; public int lodState = -2; }
         readonly Dictionary<int, Ghost> ghosts = new Dictionary<int, Ghost>();
         readonly Dictionary<int, Ent> bmap = new Dictionary<int, Ent>();
         readonly HashSet<int> seen = new HashSet<int>();
@@ -407,6 +407,7 @@ namespace Kirvana
                     v.transform.SetParent(ghostRoot, true);
                     v.name = "hayalet_" + inf.model;
                     gh.go = v.gameObject; gh.v = v;
+                    gh.lod = v.GetComponent<LODGroup>();
                 }
                 else
                 {
@@ -512,6 +513,13 @@ namespace Kirvana
             {
                 gh.go.transform.SetPositionAndRotation(e.p, e.r);
                 gh.v.GhostWheels(d, e.spd, e.steer);
+                // kalite: izlenen araba ve kameraya yakin olanlar her zaman tam detay (sinematik dar acida dusuk modele gecmesin)
+                if (gh.lod != null)
+                {
+                    Camera cam = Game.I.cam;
+                    int want = (e.id == targetId || (cam != null && (cam.transform.position - e.p).sqrMagnitude < 120f * 120f)) ? 0 : -1;
+                    if (want != gh.lodState) { gh.lod.ForceLOD(want); gh.lodState = want; }
+                }
                 if ((e.fl & 1) != 0) tCars.Insert(0, e.id); else tCars.Add(e.id);
             }
             else
