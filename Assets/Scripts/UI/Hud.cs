@@ -515,7 +515,7 @@ namespace Kirvana
 
         void CarInfo(Vehicle v)
         {
-            int kmh = Mathf.RoundToInt(Mathf.Abs(v.ForwardSpeed) * 3.6f);
+            int kmh = Mathf.RoundToInt((v.Drifting ? v.Speed : Mathf.Abs(v.ForwardSpeed)) * 3.6f);   // driftte yana kayarken de gercek hiz
             Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", St(sCenter, 40), Color.white);
             Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, St(sCenter, 19), new Color(1, 1, 1, 0.85f));
             Bar(new Rect(W * 0.5f - 85 * S, H - 22 * S, 80 * S, 9 * S), v.health / 1000f, new Color(0.95f, 0.6f, 0.15f));

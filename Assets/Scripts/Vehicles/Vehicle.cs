@@ -838,7 +838,7 @@ namespace Kirvana
             // hiz: gazla korunur, kayma acisi biraz yer, fren yavaslatir
             float acc = throttle > 0.1f ? def.accel * 0.5f * throttle * Mathf.Max(0f, 1f - s / Mathf.Max(10f, def.maxSpeed)) : -1.5f;
             if (nitroIn && nitro > 0f) acc += def.accel * 0.45f;
-            acc -= s * 0.03f * (driftAng / 50f);
+            acc -= s * 0.02f * (driftAng / 50f);
             if (brake > 0.4f) acc -= 6f;
             s = Mathf.Max(0f, s + acc * dt);
             rb.velocity = vd * s + Vector3.up * v.y;
