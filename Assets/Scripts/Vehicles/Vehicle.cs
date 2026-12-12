@@ -32,6 +32,7 @@ namespace Kirvana
         [System.NonSerialized] public Vector3 netVel;
         public float SlipAmount { get { float m = 0f; for (int i = 0; i < 4; i++) if (grounded[i] && !front[i]) m = Mathf.Max(m, skidK[i]); return m; } }
         public float airT, driftScore, driftIdle;
+        float rearK = 1f;   // arka tutus carpani (drift: el freni / gaz ile kayma)
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
         [System.NonSerialized] public float camber;   // derece: tekerin ustu ice yatar (modifiye)
@@ -330,7 +331,31 @@ namespace Kirvana
             float fwd = ForwardSpeed;
             float speedAbs = Mathf.Abs(fwd);
             float maxSteer = Mathf.Lerp(def.steer, def.steer * 0.28f, Mathf.Clamp01(speedAbs / 45f));
-            steerAngle = Mathf.MoveTowards(steerAngle, Mathf.Clamp(steer, -1, 1) * maxSteer, 150f * dt);
+            // --- drift: govde kayma acisi, ters direksiyon destegi, arka tutus ---
+            float beta = 0f;
+            if (fwd > 3f)
+            {
+                Vector3 fv0 = Vector3.ProjectOnPlane(rb.velocity, up);
+                if (fv0.sqrMagnitude > 9f) beta = Vector3.SignedAngle(transform.forward, fv0, up);
+            }
+            float ab = Mathf.Abs(beta);
+            float steerTarget = Mathf.Clamp(steer, -1, 1) * maxSteer;
+            if (isPlayer && !isParked && ab > 6f)
+            {
+                // on tekerler gidis yonune doner (oyuncu ters direksiyon yapmasa da araba toparlanir)
+                float w = Mathf.SmoothStep(0f, 1f, (ab - 6f) / 20f) * 0.65f;
+                steerTarget = Mathf.Lerp(steerTarget, Mathf.Clamp(beta, -maxSteer, maxSteer), w);
+            }
+            steerAngle = Mathf.MoveTowards(steerAngle, steerTarget, 150f * dt);
+            if (isPlayer && !isParked)
+            {
+                float rt = 1f;
+                if (handbrake > 0.5f && speedAbs > 6f) rt = 0.3f;                                                   // el freni: arka kayar
+                else if (speedAbs > 14f && throttle > 0.5f && Mathf.Abs(steer) > 0.55f) rt = 0.62f;                 // gaz + sert direksiyon: kontrollu kayma
+                else if (ab > 10f && throttle > 0.3f) rt = 0.8f;                                                    // kayarken gaz kaymayi surdurur
+                rearK = Mathf.MoveTowards(rearK, rt, dt * (rt < rearK ? 6f : 1.6f));                                // hizli kayar, yavas toparlar
+            }
+            else rearK = 1f;
 
             float engine = 0f;
             if (engineOn && health > 0f)
@@ -376,7 +401,7 @@ namespace Kirvana
                     Vector3 cv = rb.GetPointVelocity(hit.point);
                     float vLat = Vector3.Dot(cv, wr), vLong = Vector3.Dot(cv, wf);
                     float hbIn = isParked ? 0f : handbrake;
-                    float grip = def.grip * ((!front[i] && hbIn > 0.5f) ? 0.38f : 1f);
+                    float grip = def.grip * (front[i] ? 1f : (isPlayer ? rearK : (hbIn > 0.5f ? 0.38f : 1f)));
                     if (shoveT > 0f) grip *= 0.35f;                 // carpilan arac kayar (duvar gibi durmaz)
                     float fLat = -vLat * def.mass * 0.25f * 22f;
                     float fLong = 0f;
@@ -390,7 +415,10 @@ namespace Kirvana
                         fLong -= Mathf.Sign(vLong) * Mathf.Min(bf, Mathf.Abs(vLong) * def.mass * 0.25f / dt);
                     }
                     fLong -= vLong * def.mass * 0.012f;
-                    float maxF = load * grip;
+                    // kayma acisi buyudukce yanal tutus zirveden duser (gercek kayma hissi)
+                    float alpha = Mathf.Atan2(Mathf.Abs(vLat), Mathf.Max(Mathf.Abs(vLong), 3f)) * Mathf.Rad2Deg;
+                    float fall = Mathf.Lerp(1f, front[i] ? 0.9f : 0.78f, Mathf.SmoothStep(0f, 1f, (alpha - 10f) / 18f));
+                    float maxF = load * grip * fall;
                     // kayma siddeti: yanal kayma, el freni, kilitli fren, patinaj
                     float sk = Mathf.Clamp01((Mathf.Abs(vLat) - 2.2f) / 5f);
                     if (!front[i] && hbIn > 0.5f && Mathf.Abs(vLong) > 3f) sk = Mathf.Max(sk, 0.75f);
@@ -410,6 +438,12 @@ namespace Kirvana
                     skidK[i] = 0f;
                     springLen[i] = Mathf.MoveTowards(springLen[i], REST + 0.12f, dt * 2f);
                 }
+            }
+            if (g >= 2 && isPlayer && ab > 35f)
+            {
+                // fazla donmeyi (spin) sonumle
+                float yaw = Vector3.Dot(rb.angularVelocity, up);
+                rb.AddTorque(-up * yaw * def.mass * Mathf.SmoothStep(0f, 1f, (ab - 35f) / 35f));
             }
             if (g > 0)
                 rb.AddForce(-up * speedAbs * def.mass * 0.03f);
