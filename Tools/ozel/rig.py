@@ -95,6 +95,12 @@ sel_only([A]); bpy.ops.object.transform_apply(location=False, rotation=True, sca
 
 # poz: her kemigi hedef yonune cevir (kok -> uc sirayla), sonra dinlenme pozu yap
 sel_only([B]); bpy.ops.object.mode_set(mode='POSE')
+# ONEMLI: kopya, kaynagin o anki animasyon karesindeki pozunu tasiyor; once kaynak dinlenme pozuna sifirla.
+# (Eskiden sag bacak egik bir kareden dinlenme pozu aliyordu: yururken hep geride kaliyor = topallama.)
+for pb in B.pose.bones:
+    pb.rotation_mode = 'QUATERNION'
+    pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0); pb.scale = (1, 1, 1)
+bpy.context.view_layer.update()
 def order(b):
     d = 0
     while b.parent: d += 1; b = b.parent
@@ -198,8 +204,9 @@ for i, n in enumerate(names):
     if n.startswith('Foot'): D[V[:, 2] > J['ankle'] + 0.01, i] = 1e3          # ayak: sadece taban/burun
     if n.startswith('LowerLeg'): D[V[:, 2] < J['ankle'] - 0.03, i] = 1e3      # bot konci (genis agiz dahil) bacakta
     if n.startswith('UpperLeg'): D[V[:, 2] < J['knee'] - 0.06, i] = 1e3
-    if kind == 'leg':   # bacagin arkasindaki uzun sac bacaga baglanmasin
-        D[(V[:, 1] - (a[1] + t * ab[1])) > 0.075, i] = 1e3
+    if kind == 'leg':   # bacagin arkasindaki uzun sac bacaga baglanmasin (yururken sac topuga yapisip uzuyordu)
+        lim = 0.075 if n.startswith('Foot') else (0.05 if n.startswith('LowerLeg') else 0.065)
+        D[(V[:, 1] - (a[1] + t * ab[1])) > lim, i] = 1e3
     if n.startswith('Wrist'):   # el govdeye/cantaya dogru (ic taraf) uzanmasin
         D[np.abs(V[:, 0]) < np.abs(a[0]) - 0.035, i] = 1e3
 # uzun sac (govde disi, bel alti): kalca
@@ -281,19 +288,36 @@ for nm in CLIPS:
     na = B.animation_data.action; na.name = nm; na.use_fake_user = True
     baked.append(na)
 print('BAKE', [a.name for a in baked])
-# kalin botlar: bacaklari biraz disa ac (ayaklar birbirine girmesin)
-for s2, sg in (('L', 1), ('R', -1)):
-    bone = B.data.bones['UpperLeg.' + s2]
-    ax = (bone.matrix_local.to_3x3().inverted() @ Vector((0, 1, 0))).normalized()
-    qo = Quaternion(ax, math.radians(-4.5 * sg))
-    for act in baked:
-        fcs = [act.fcurves.find('pose.bones["UpperLeg.%s"].rotation_quaternion' % s2, index=k) for k in range(4)]
-        if any(f is None for f in fcs): continue
-        for ki in range(len(fcs[0].keyframe_points)):
-            q = Quaternion([fcs[k].keyframe_points[ki].co[1] for k in range(4)]) @ qo
-            for k in range(4):
-                fcs[k].keyframe_points[ki].co[1] = q[k]; fcs[k].keyframe_points[ki].handle_left[1] = q[k]; fcs[k].keyframe_points[ki].handle_right[1] = q[k]
-        for f in fcs: f.update()
+if os.environ.get('RIGDBG'):
+    wa = [a for a in baked if a.name == 'Walk'][0]
+    B.animation_data.action = wa; A.animation_data.action = acts['Walk']
+    for fr in (1, 11, 21, 31):
+        sc.frame_set(fr)
+        for arm in (A, B):
+            body = arm.matrix_world @ arm.pose.bones['Body'].head
+            out = []
+            for bn in ('UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R', 'Foot.L', 'Foot.R'):
+                pb = arm.pose.bones[bn]
+                d = (arm.matrix_world.to_3x3() @ (pb.matrix.to_3x3() @ Vector((0, 1, 0)))).normalized()
+                out.append('%s d=(%.2f,%.2f,%.2f)' % (bn, d.x, d.y, d.z))
+            print('DBG', fr, arm.name, ' '.join(out))
+# kalin botlar: bacaklari biraz disa ac (ayaklar birbirine girmesin).
+# Eski yontem (yerel eksende quaternion carpimi) sag bacagi hep geride/disarida birakiyordu = topallama.
+# Simdi her karede DUNYA Y ekseni etrafinda, kalca noktasindan, iki tarafa simetrik acilir.
+for pb in B.pose.bones:
+    for c in list(pb.constraints): pb.constraints.remove(c)
+for act in baked:
+    B.animation_data.action = act
+    f0, f1 = int(act.frame_range[0]), int(act.frame_range[1])
+    for fr in range(f0, f1 + 1):
+        sc.frame_set(fr)
+        for s2, sg in (('L', 1), ('R', -1)):
+            pb = B.pose.bones['UpperLeg.' + s2]
+            Mw = pb.matrix.copy(); hd = Mw.to_translation()
+            R = Matrix.Rotation(math.radians(-4.5 * sg), 4, Vector((0, 1, 0)))
+            pb.matrix = Matrix.Translation(hd) @ R @ Matrix.Translation(-hd) @ Mw
+            bpy.context.view_layer.update()
+            pb.keyframe_insert('rotation_quaternion', frame=fr)
 for pb in B.pose.bones:
     for c in list(pb.constraints): pb.constraints.remove(c)
 bpy.ops.object.mode_set(mode='OBJECT')
