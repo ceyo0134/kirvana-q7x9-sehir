@@ -69,6 +69,21 @@ namespace Kirvana
         public float Speed { get { return rb != null ? rb.velocity.magnitude : 0f; } }
         public float ForwardSpeed { get { return rb != null ? Vector3.Dot(rb.velocity, transform.forward) : 0f; } }
 
+        /// <summary>Tekrar oynatma (replay) hayaleti: fizik yok; tekerleri verilen hiz ve direksiyonla dondurur.</summary>
+        public void GhostWheels(float dt, float fwd, float steerDeg)
+        {
+            steerAngle = steerDeg;
+            for (int i = 0; i < 4; i++)
+            {
+                if (wheels[i] == null) continue;
+                spin[i] += fwd / Mathf.Max(0.1f, radius[i]) * Mathf.Rad2Deg * dt;
+                spin[i] = Mathf.Repeat(spin[i], 360f);
+                wheels[i].localPosition = wheelPos[i];
+                float cb = camber == 0f ? 0f : (wheelPos[i].x > 0f ? camber : -camber);
+                wheels[i].localRotation = Quaternion.Euler(0f, front[i] ? steerAngle : 0f, 0f) * Quaternion.Euler(0f, 0f, cb) * Quaternion.Euler(spin[i], 0f, 0f);
+            }
+        }
+
         void Start()
         {
             // yansima probunda arac kendini gormesin
@@ -681,6 +696,7 @@ namespace Kirvana
         public void Damage(float dmg, Vector3 at, bool byPlayer)
         {
             if (exploded || remote) return;
+            if (isPlayer && Game.I != null && Game.I.state == GameState.Replay) return;   // kayit izlerken arabana bir sey olmasin
             if (bornT < 0f) bornT = Time.time;
             if (Time.time - bornT < 2.5f && !byPlayer) return;
             health -= dmg;

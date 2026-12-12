@@ -11,6 +11,7 @@ namespace Kirvana
         public Humanoid legacy;
         public float speed;
         public bool down, armed;
+        [System.NonSerialized] public string prefabName = "";   // tekrar oynatma (replay) ayni modeli kursun
         string cur = "";
         float actionT;
         float walkRef = 1.45f, runRef = 5.2f;
@@ -56,6 +57,7 @@ namespace Kirvana
             GameObject prefab = null;
             if (prefabName == "polis") prefab = copPrefab;
             else if (prefabName == "oyuncu") prefab = playerPrefab;
+            else if (prefabName == "ozel_kiz" && ozelPrefab != null) prefab = ozelPrefab;
             else foreach (GameObject g in peds) if (g.name == prefabName) { prefab = g; break; }
             if (prefab == null && peds.Count > 0) prefab = peds[r.Next(peds.Count)];
             Person p = Make(prefab, parent, r, "npc");
@@ -79,6 +81,7 @@ namespace Kirvana
             g.transform.localRotation = Quaternion.identity;
             foreach (Transform t in g.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = City.LayerPeople;
             Person p = g.AddComponent<Person>();
+            p.prefabName = prefab.name;
             p.anim = g.GetComponentInChildren<Animation>();
             foreach (Transform t in g.GetComponentsInChildren<Transform>(true))
                 if (t.name == "Pistol") { p.pistol = t.gameObject; break; }

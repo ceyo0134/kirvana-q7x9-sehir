@@ -488,6 +488,61 @@ namespace Kirvana
             Stats(name);
         }
 
+        // ---------------------------------------------------------------- kayit (replay) ve sinematik kamera
+        IEnumerator KayitTest(Vehicle v)
+        {
+            Game g = Game.I;
+            if (!g.inCar || g.car != v) { g.EnterCar(v); yield return W(0.5f); }
+            PutCar(v, City.Node(2, 3) + Vector3.right * 3.5f, Vector3.forward);
+            yield return W(1f);
+            string e = Replay.I.StartRec();
+            L("kayit basla: " + (e ?? "tamam"));
+            float t0 = Time.time;
+            while (Time.time - t0 < 6f) { v.rb.velocity = v.transform.forward * 13f; yield return null; }
+            yield return Shot("kayit_00_kayit_suruyor");
+            e = Replay.I.StopRec();
+            System.Collections.Generic.List<Replay.Header> l = Replay.I.List();
+            L("kayit dur: " + (e ?? "tamam") + " dosya=" + l.Count + (l.Count > 0 ? " uzunluk=" + l[0].len.ToString("0.0") + " boyut=" + l[0].kb + "KB" : ""));
+            v.rb.velocity = Vector3.zero;
+            yield return W(2f);
+            if (l.Count == 0) yield break;
+            e = Replay.I.Play(l[0].path);
+            L("oynat: " + (e ?? "tamam") + " durum=" + g.state);
+            yield return W(1.5f);
+            L("oynatma 1: " + Replay.I.DebugInfo());
+            yield return Shot("kayit_01_sinematik");
+            yield return W(2.5f);
+            yield return Shot("kayit_02_sinematik");
+            Replay.I.SetCamMode(1); yield return W(1f); yield return Shot("kayit_03_takip");
+            Replay.I.SetCamMode(2); yield return W(0.5f); yield return Shot("kayit_04_serbest");
+            Replay.I.SetCamMode(3); yield return W(0.8f); yield return Shot("kayit_05_kaput");
+            Replay.I.NextTarget(1); Replay.I.SetCamMode(1); yield return W(0.8f);
+            L("hedef degisti: " + Replay.I.DebugInfo());
+            yield return Shot("kayit_06_baska_hedef");
+            Replay.I.NextTarget(-1);
+            Replay.I.SetCamMode(0); Replay.I.Seek(1f); Replay.I.playSpeed = 0.25f; Replay.I.paused = false;
+            yield return W(2f);
+            L("yavas: " + Replay.I.DebugInfo());
+            yield return Shot("kayit_07_yavas_cekim");
+            Replay.I.StopPlay();
+            yield return W(1f);
+            L("kayittan cikis: durum=" + g.state + " arabada=" + g.inCar + " araba gorunur=" + (g.car != null && g.car.GetComponentInChildren<Renderer>() != null && g.car.GetComponentInChildren<Renderer>().enabled));
+            yield return Shot("kayit_08_cikis");
+            // canli sinematik kamera
+            Replay.I.ToggleLiveCine();
+            t0 = Time.time;
+            int k = 0;
+            while (Time.time - t0 < 7f)
+            {
+                v.rb.velocity = v.transform.forward * 14f;
+                if (Time.time - t0 > 2.5f * (k + 1) && k < 2) { k++; yield return Shot("kayit_09_canli_sinema_" + k); }
+                yield return null;
+            }
+            Replay.I.ToggleLiveCine();
+            v.rb.velocity = Vector3.zero;
+            yield return W(0.5f);
+        }
+
         // ---------------------------------------------------------------- dag yerleri, sehir disi trafik, dusme kurtarma, cekici, dag yarisi
         IEnumerator DagTest(Vehicle v)
         {
@@ -883,6 +938,8 @@ namespace Kirvana
             yield return W(0.5f);
             yield return Shot("dunya_51_tamir_sonrasi");
             yield return DagTest(v);
+            if (g.inCar && g.car != null) v = g.car;
+            yield return KayitTest(v);
             yield return YeniTest(v);
             L("dunya testi bitti");
         }

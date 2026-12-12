@@ -404,6 +404,7 @@ namespace Kirvana
             {
                 case GameState.Title: TitleMenu(g); RefreshOverlay(g); return;
                 case GameState.Photo: return;
+                case GameState.Replay: return;
                 case GameState.Paused: Menu(g); return;
                 case GameState.Map: BigMap(g); return;
                 case GameState.Shop: ShopMenu(g); return;
@@ -1954,8 +1955,8 @@ namespace Kirvana
             float x = a.x, y = a.y, w = a.width;
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ" };
-            int pg = Mathf.Clamp(phonePage, 0, 8);
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR" };
+            int pg = Mathf.Clamp(phonePage, 0, 9);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0)
             {
@@ -1969,7 +1970,7 @@ namespace Kirvana
                 Shadow(new Rect(x, y + 40 * S, w, 50 * S), next, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f));
                 y += 104 * S;
                 bool fnd = Account.I != null && Account.I.IsFounder;
-                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / (fnd ? 4f : 3f));
+                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 4f);
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.75f, 0.1f), "Taksi", "T", () => { phonePage = 1; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.45f, 0.15f), "Çekici", "Ç", () => { phonePage = 2; scrollP = Vector2.zero; });
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.5f, 0.95f), "Kamera", "K", () => { if (PhotoMode.I != null) PhotoMode.I.Enter(); });
@@ -1981,11 +1982,10 @@ namespace Kirvana
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.1f, 0.6f, 0.65f), "Hesap", "@", () => { phonePage = 4; });
                 AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.25f, 0.45f), "Online", "O", () => { phonePage = 6; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && !Online.InRoom) Online.I.Refresh(); });
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.2f, 0.2f), "Tamirci", "+", () => { phonePage = 8; });
+                y += chh + 10 * S;
+                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.8f, 0.15f, 0.25f), "Kayıtlar", "●", () => { phonePage = 9; scrollP = Vector2.zero; delAsk = ""; });
                 if (fnd)
-                {
-                    y += chh + 10 * S;
-                    AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
-                }
+                    AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
                 if (g.state != GameState.Phone) return;
             }
             else if (pg == 1)
@@ -2023,6 +2023,7 @@ namespace Kirvana
             else if (pg == 5) FounderPage(x, y, w, a);
             else if (pg == 6) OnlinePage(x, y, w, a);
             else if (pg == 7) CreateRoomPage(x, y, w, a);
+            else if (pg == 9) { if (ReplayPage(g, x, y, w, a)) return; }
             else if (pg == 8)
             {
                 Vehicle rv = Shops.I != null ? Shops.I.PhoneRepairCar() : null;
@@ -2069,6 +2070,60 @@ namespace Kirvana
             float by = a.yMax - 66 * S;
             if (phonePage != 0 && Btn(new Rect(x, by, w * 0.48f, 62 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
             if (Btn(new Rect(x + w * 0.52f, by, w * 0.48f, 62 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+        }
+
+        string delAsk = "";
+
+        /// <summary>Telefon > Kayitlar: BeamNG tarzi oyun kayitlari (video degil). true donerse telefon kapandi.</summary>
+        bool ReplayPage(Game g, float x, float y, float w, Rect a)
+        {
+            Replay rp = Replay.I;
+            if (rp == null) return false;
+            GUIStyle info = St(sLeft, 17, -1, (int)FontStyle.Normal, 1);
+            Shadow(new Rect(x, y - 4 * S, w, 48 * S), "Video değil, oyunun kendisi kaydedilir. Açınca kamerayı istediğin gibi gezdirirsin. Online'da da çalışır: izlerken yerinde beklersin.", info, new Color(1, 1, 1, 0.75f));
+            y += 50 * S;
+            if (rp.Recording)
+            {
+                if (Btn(new Rect(x, y, w, 58 * S), "KAYDI DURDUR  " + Replay.Fmt(rp.RecTime), St(sBtn, 20))) { string e = rp.StopRec(); if (e != null) Msg(e); }
+            }
+            else if (Btn(new Rect(x, y, w, 58 * S), "KAYDA BAŞLA", St(sBtn, 20)))
+            {
+                string e = rp.StartRec();
+                if (e != null) Msg(e); else { g.SetState(GameState.Playing); return true; }
+            }
+            y += 66 * S;
+            System.Collections.Generic.List<Replay.Header> l = rp.List();
+            if (l.Count == 0)
+            {
+                Shadow(new Rect(x, y + 10 * S, w, 90 * S), "Henüz kayıt yok. Oyunda sol üstteki KAYIT düğmesine bas, sonra DURDUR.", St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.8f));
+                return false;
+            }
+            Rect view = new Rect(x, y, w, a.yMax - y - 84 * S);
+            float rowH = 70 * S;
+            Rect content = new Rect(0, 0, w - 26 * S, l.Count * rowH);
+            scrollP = DragScroll(view, scrollP, content);
+            for (int i = 0; i < l.Count; i++)
+            {
+                Replay.Header h = l[i];
+                Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                Box(row, i % 2 == 0 ? new Color(1, 1, 1, 0.07f) : new Color(1, 1, 1, 0.03f));
+                Shadow(new Rect(row.x + 10 * S, row.y + 2 * S, row.width - 230 * S, 32 * S), h.date, St(sLeft, 18, -1, (int)FontStyle.Bold, 0), Color.white);
+                Shadow(new Rect(row.x + 10 * S, row.y + 32 * S, row.width - 230 * S, 28 * S), Replay.Fmt(h.len) + "   •   " + h.kb + " KB" + (h.online ? "   •   online" : ""), St(sLeft, 15, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.6f));
+                if (Btn(new Rect(row.xMax - 222 * S, row.y + 4 * S, 116 * S, row.height - 8 * S), "İZLE", St(sBtn, 19)))
+                {
+                    string e = rp.Play(h.path);
+                    if (e == null) { GUI.EndScrollView(); return true; }
+                    Msg(e);
+                }
+                bool ask = delAsk == h.path;
+                if (Btn(new Rect(row.xMax - 100 * S, row.y + 4 * S, 96 * S, row.height - 8 * S), ask ? "EMİN?" : "SİL", St(sBtn, ask ? 16 : 19)))
+                {
+                    if (ask) { rp.Delete(h.path); delAsk = ""; GUI.EndScrollView(); return false; }
+                    delAsk = h.path;
+                }
+            }
+            GUI.EndScrollView();
+            return false;
         }
 
         string accUser = "", accPass = "";

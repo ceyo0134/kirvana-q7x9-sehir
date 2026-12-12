@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Kirvana
 {
-    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi, Title, Photo }
+    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi, Title, Photo, Replay }
 
     /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
     public class Game : MonoBehaviour
@@ -118,6 +118,7 @@ namespace Kirvana
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Calls>();
             gameObject.AddComponent<PhotoMode>();
+            gameObject.AddComponent<Replay>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -911,7 +912,8 @@ namespace Kirvana
         public void SetState(GameState s)
         {
             state = s;
-            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map || s == GameState.Phone || s == GameState.Photo;
+            bool frozen = s == GameState.Paused || s == GameState.Shop || s == GameState.Map || s == GameState.Phone || s == GameState.Photo
+                || (s == GameState.Replay && !Online.InRoom);   // online'da dunya durmaz: oyuncu yerinde bekler, korunur
             Time.timeScale = frozen ? 0f : 1f;
             AudioListener.pause = s == GameState.Paused;
         }
