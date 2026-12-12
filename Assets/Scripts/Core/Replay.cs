@@ -846,7 +846,7 @@ namespace Kirvana
             // alt: zaman cizelgesi
             float by = H - 118 * S;
             Box(new Rect(0, by - 8 * S, W, 126 * S), new Color(0f, 0f, 0f, 0.5f));
-            float bx = 16 * S, bw = 110 * S, bh = 52 * S;
+            float bx = 16 * S, bw = 124 * S, bh = 52 * S;
             if (B(new Rect(bx, by, bw, bh), "-5 SN")) Seek(playT - 5f);
             if (B(new Rect(bx + (bw + 8 * S), by, bw, bh), paused ? "OYNAT" : "DURAKLAT"))
             {

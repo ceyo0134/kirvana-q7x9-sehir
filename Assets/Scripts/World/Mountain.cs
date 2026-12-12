@@ -411,7 +411,7 @@ namespace Kirvana
                         if ((q - new Vector2(c.x, c.z)).sqrMagnitude > R * R) { inside = false; break; }
                     if (!inside) continue;
                     float h00 = ter[z * terW + x], h10 = ter[z * terW + x + 1], h01 = ter[(z + 1) * terW + x], h11 = ter[(z + 1) * terW + x + 1];
-                    const float lift = 0.05f;
+                    const float lift = 0.12f;
                     mb.Quad(3, new Vector3(ax, h00 + lift, az), new Vector3(ax, h01 + lift, bz), new Vector3(bx, h11 + lift, bz), new Vector3(bx, h10 + lift, az),
                         new Vector2(ax / 7f, az / 7f), new Vector2(ax / 7f, bz / 7f), new Vector2(bx / 7f, bz / 7f), new Vector2(bx / 7f, az / 7f));
                 }
