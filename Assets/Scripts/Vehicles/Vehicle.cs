@@ -351,7 +351,9 @@ namespace Kirvana
             Vector3 up = transform.up;
             float fwd = ForwardSpeed;
             float speedAbs = Mathf.Abs(fwd);
-            float maxSteer = Mathf.Lerp(def.steer, def.steer * 0.22f, Mathf.Clamp01(speedAbs / 40f));
+            // hizlandikca direksiyon acisi azalir: 50 km/s ~%50, 100 km/s ~%13 (yuksek hizda serit degistirirken savrulmasin)
+            float maxSteer = def.steer * Mathf.Max(0.08f, 1f / (1f + (speedAbs / 11f) * (speedAbs / 11f)));
+            if (!isPlayer) maxSteer = Mathf.Lerp(def.steer, def.steer * 0.28f, Mathf.Clamp01(speedAbs / 45f));
             // oyuncu: dokunmatik oklar direksiyonu birden 0->1 yapar; hizlandikca daha yavas kirilsin (serit degistirirken savrulmasin)
             if (isPlayer && !isParked)
             {
