@@ -387,7 +387,7 @@ namespace Kirvana
         /// <summary>Kayitli grafik seviyesi; ilk acilista guclu telefona (8+ cekirdek, 6+ GB) YUKSEK verilir.</summary>
         public static int QualityLevel()
         {
-            int def = SystemInfo.processorCount >= 8 && SystemInfo.systemMemorySize >= 5500 ? 2 : 1;
+            int def = SystemInfo.processorCount >= 8 && SystemInfo.systemMemorySize >= 5500 ? 2 : (SystemInfo.systemMemorySize < 4500 || SystemInfo.processorCount < 8 ? 0 : 1);   // eski/zayif telefon: DUSUK
             return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", def), 0, 3);
         }
 
@@ -401,15 +401,17 @@ namespace Kirvana
             cam.allowMSAA = msaa > 0;
             if (ppLayer != null)
                 ppLayer.antialiasingMode = msaa > 0 ? PostProcessLayer.Antialiasing.None : (q == 1 ? PostProcessLayer.Antialiasing.FastApproximateAntialiasing : PostProcessLayer.Antialiasing.None);
+            curQ = q;
+            if (probe != null) probe.enabled = q >= 1;
             if (q == 0)
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
                 if (sun != null) sun.shadows = LightShadows.None;
-                if (pop != null) { pop.trafficTarget = 10; pop.pedTarget = 16; }
-                cam.farClipPlane = 320f;
-                RenderSettings.fogStartDistance = 90f;
-                RenderSettings.fogEndDistance = 310f;
-                SetRes(0.55f);
+                if (pop != null) { pop.trafficTarget = 6; pop.pedTarget = 8; }
+                cam.farClipPlane = 230f;
+                RenderSettings.fogStartDistance = 60f;
+                RenderSettings.fogEndDistance = 220f;
+                SetRes(0.5f);
             }
             else if (q == 1)
             {
@@ -458,6 +460,7 @@ namespace Kirvana
 
         // sehir disinda (otoban, dag, pist) bina az: gorus mesafesi acilir
         float baseFar, baseFogS, baseFogE, viewK = -1f;
+        int curQ = 1;
         void ViewRange(float dt)
         {
             if (baseFar <= 0f || cam == null || (TourBot.Active && rig != null && rig.manual)) return;
@@ -475,14 +478,14 @@ namespace Kirvana
         void ApplyFx(int q)
         {
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
-            QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.6f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
+            QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.5f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
             if (ppLayer != null) ppLayer.enabled = q >= 1;
             if (cam != null)
             {
                 cam.allowHDR = q >= 1;
                 float[] cull = new float[32];
-                float k = q == 3 ? 1.25f : (q == 2 ? 1f : (q == 1 ? 0.8f : 0.6f));
+                float k = q == 3 ? 1.25f : (q == 2 ? 1f : (q == 1 ? 0.8f : 0.45f));
                 cull[City.LayerCar] = 260f * k;
                 cull[City.LayerFurn] = 85f * k;
                 cull[City.LayerPeople] = 110f * k;
@@ -515,7 +518,7 @@ namespace Kirvana
 #if UNITY_2022_2_OR_NEWER
             int b4 = 3 - q;                    // 4096 -> 4096/2048/1024/512
             int b2 = Mathf.Max(0, 2 - q);      // 2048 -> 2048/2048/1024/512
-            QualitySettings.globalTextureMipmapLimit = 0;
+            QualitySettings.globalTextureMipmapLimit = q == 0 ? 1 : 0;   // DUSUK: tum dokular yari boy (bellek + bant genisligi)
             try
             {
                 QualitySettings.SetTextureMipmapLimitSettings("Arac4K", new TextureMipmapLimitSettings { limitBias = b4, limitBiasMode = TextureMipmapLimitBiasMode.OffsetGlobalLimit });
@@ -579,7 +582,7 @@ namespace Kirvana
             if (!loaded) return;
             if (state == GameState.Title) TitleCam();
             // yansima: oyuncu 35 m ilerleyince ya da 8 sn'de bir, yuzleri karelere bolerek yenilenir
-            if (probe == null || cam == null || state == GameState.Paused) return;
+            if (probe == null || cam == null || state == GameState.Paused || curQ == 0) return;
             if (probeId >= 0 && !probe.IsFinishedRendering(probeId)) return;
             Vector3 c = PlayerPos;
             probeT -= Time.unscaledDeltaTime;
