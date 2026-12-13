@@ -1117,6 +1117,9 @@ namespace Kirvana
                 yield return Shot("n22_yikama_sonra");
                 g.ExitCar(true); Destroy(wc.gameObject);
             }
+            // sesli arama altyapisi: Vivox girisi (mikrofon/arama yok, sadece baslatma)
+            Sesli.Prepare(); yield return W(12f);
+            L("vivox: hata='" + Sesli.error + "'");
             // ic kamera + direksiyon
             for (int ic = 0; ic < 3; ic++)
             {
