@@ -396,7 +396,7 @@ namespace Kirvana
             Population pop = Population.I;
             ApplyFx(q);
             // keskinlik: YUKSEK/ULTRA'da FXAA (bulaniklastirir) yerine donanim MSAA
-            int msaa = q == 3 ? 4 : (q == 2 ? 2 : 0);
+            int msaa = q == 3 ? 2 : 0;   // 4x MSAA ve YUKSEK'te 2x cok agirdi: sadece ULTRA'da 2x
             QualitySettings.antiAliasing = msaa;
             cam.allowMSAA = msaa > 0;
             if (ppLayer != null)
@@ -431,13 +431,13 @@ namespace Kirvana
                 QualitySettings.shadows = ShadowQuality.All;
                 QualitySettings.shadowDistance = 70f;
                 QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.High;
-                if (sun != null) sun.shadows = LightShadows.Soft;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                if (sun != null) sun.shadows = LightShadows.Hard;
                 if (pop != null) { pop.trafficTarget = 16; pop.pedTarget = 28; }
                 cam.farClipPlane = 400f;
                 RenderSettings.fogStartDistance = 140f;
                 RenderSettings.fogEndDistance = 395f;
-                SetRes(0.85f);
+                SetRes(0.8f);
             }
             else
             {
@@ -446,13 +446,13 @@ namespace Kirvana
                 QualitySettings.shadows = ShadowQuality.All;
                 QualitySettings.shadowDistance = 90f;
                 QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.High;
-                if (sun != null) sun.shadows = LightShadows.Soft;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                if (sun != null) sun.shadows = LightShadows.Hard;
                 if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 30; }
                 cam.farClipPlane = 450f;
                 RenderSettings.fogStartDistance = 165f;
                 RenderSettings.fogEndDistance = 445f;
-                SetRes(0.9f);
+                SetRes(0.75f);
             }
             baseFar = cam.farClipPlane; baseFogS = RenderSettings.fogStartDistance; baseFogE = RenderSettings.fogEndDistance;
             viewK = -1f;
@@ -498,7 +498,7 @@ namespace Kirvana
             QualitySettings.maximumLODLevel = q == 0 ? 1 : 0;
             CarTextureTier(q);
             if (ppBloom != null) { ppBloom.fastMode.value = true; bloomBase = ppBloom.intensity.value; }
-            probeRes = q == 3 ? 256 : (q == 2 ? 128 : 64);
+            probeRes = q >= 2 ? 64 : 32;
             if (probe != null)
             {
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
