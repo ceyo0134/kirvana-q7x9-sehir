@@ -145,6 +145,7 @@ namespace Kirvana
             gameObject.AddComponent<Atolye>();
             gameObject.AddComponent<Bolumler>();
             gameObject.AddComponent<SuperAv>();
+            gameObject.AddComponent<Galerici>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -286,15 +287,33 @@ namespace Kirvana
             titleYaw = cam.transform.eulerAngles.y + 180f;
         }
 
+        /// <summary>Ana menu: ana arabanin etrafinda yavas donen sinematik kamera (yoksa oyuncunun cevresi).</summary>
         void TitleCam()
         {
-            titleYaw += Time.unscaledDeltaTime * 4f;
-            Vector3 c = player != null ? player.transform.position : Vector3.zero;
+            titleYaw += Time.unscaledDeltaTime * (Ayarlar.CalmCamera ? 3f : 7f);
+            Vehicle tc = startCar != null ? startCar : (inCar ? car : null);
+            Vector3 c; float dist, hgt;
+            if (tc != null) { c = tc.transform.position + Vector3.up * 0.6f; dist = tc.length * 0.85f + 3.2f; hgt = 1.3f + 0.4f * Mathf.Sin(titleYaw * 0.02f); }
+            else { c = player != null ? player.transform.position : Vector3.zero; dist = 26f; hgt = 11f; }
             Quaternion r = Quaternion.Euler(0f, titleYaw, 0f);
-            Vector3 p = c + r * new Vector3(0f, 0f, -26f) + Vector3.up * 11f;
+            Vector3 p = c + r * new Vector3(0f, 0f, -dist) + Vector3.up * hgt;
             cam.transform.position = p;
-            cam.transform.rotation = Quaternion.LookRotation(c + Vector3.up * 2f - p);
-            cam.fieldOfView = 55f;
+            // araba ekranin sagina dussun (sol tarafta menu var)
+            Vector3 look = c + (tc != null ? cam.transform.right * -1.6f : Vector3.up * 2f);
+            cam.transform.rotation = Quaternion.LookRotation(look - p);
+            cam.fieldOfView = tc != null ? 50f : 55f;
+        }
+
+        /// <summary>Ana menudeki garajdan ana araba secildi.</summary>
+        public void SetMainCar(string model)
+        {
+            if (!Shops.Owned(model)) return;
+            PlayerPrefs.SetString("ana_araba", model);
+            PlayerPrefs.Save();
+            if (state != GameState.Title || inCar) return;
+            if (startCar != null) Destroy(startCar.gameObject);
+            startCar = SpawnMainCar();
+            lastCar = startCar;
         }
 
         void SetupEnvironment()

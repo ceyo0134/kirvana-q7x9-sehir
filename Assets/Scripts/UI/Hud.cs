@@ -437,6 +437,7 @@ namespace Kirvana
             Layout();
             Styles();
             if (Erisim.editing) return;   // dugme duzenleme ekrani ustte; alttaki dugmeler dokunma almasin
+            if (Galerici.PanelOpen) return;
             Event ev = Event.current;
             // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
             if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
@@ -533,7 +534,8 @@ namespace Kirvana
             if (showFps)
                 Shadow(new Rect(miniRect.x, H - 34 * S, 200 * S, 30 * S), Mathf.RoundToInt(fpsShown) + " FPS", St(sLeft, 20), fpsShown >= 55f ? new Color(0.5f, 1f, 0.5f) : new Color(1f, 0.6f, 0.3f));
             float rx = W - 450 * S;
-            Shadow(new Rect(rx, 16 * S, 360 * S, 44 * S), Util.Money(g.money), sMoney, new Color(0.45f, 0.95f, 0.45f));
+            if (Galerici.Active) Shadow(new Rect(rx, 16 * S, 360 * S, 44 * S), Util.Money(Galerici.I.d.cash), sMoney, new Color(0.4f, 0.85f, 1f));
+            else Shadow(new Rect(rx, 16 * S, 360 * S, 44 * S), Util.Money(g.money), sMoney, new Color(0.45f, 0.95f, 0.45f));
             int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
             GUIStyle clock = St(sMoney, 22);
             Shadow(new Rect(rx, 58 * S, 360 * S, 30 * S), hh.ToString("00") + ":" + mm.ToString("00"), clock, Color.white);
@@ -2828,36 +2830,10 @@ namespace Kirvana
                 return;
             }
             if (menuPage == 4) { TitlePanel(g, "ONLINE"); return; }
+            if (menuPage == 6) { LevelSelect(g); return; }
+            if (menuPage == 7) { TitleGarage(g); return; }
             if (menuPage == 5) { TitlePanel(g, "ODA KUR"); return; }
-            Shadow(new Rect(60 * S, 60 * S, W * 0.5f, 110 * S), "CEYO CITY", St(sBig, 84, (int)TextAnchor.MiddleLeft), new Color(1f, 0.8f, 0.18f));
-            Shadow(new Rect(66 * S, 160 * S, W * 0.5f, 34 * S), "açık dünya • hikâye • yarış", St(sLeft, 22, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.75f));
-            float bw = 420 * S, bh = 60 * S, x = 66 * S, y = 214 * S;
-            Story st = Story.I;
-            bool cont = st != null && (st.progress > 0 || g.money != 500);
-            Account ac = Account.I;
-            if (ac != null && ac.signedIn)
-                Shadow(new Rect(x + bw + 20 * S, y + 10 * S, W * 0.5f - bw - 90 * S, 40 * S), (ac.IsFounder ? "★ " : "") + ac.username, St(sLeft, 22), ac.IsFounder ? new Color(1f, 0.8f, 0.2f) : new Color(0.6f, 1f, 0.7f));
-            if (Btn(new Rect(x, y, bw, bh), cont ? "DEVAM ET" : "YENİ OYUN", St(sBtn, 28)))
-            {
-                if (SaveGuard.Foreign && !TourBot.Active) { foreignPopup = true; return; }
-                menuPage = 0; g.StartPlay(); return;
-            }
-            y += bh + 12 * S;
-            if (Btn(new Rect(x, y, bw, bh), "ONLINE", sBtn)) { menuPage = 4; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && ac != null && ac.signedIn) Online.I.Refresh(); }
-            y += bh + 12 * S;
-            if (Btn(new Rect(x, y, bw, bh), ac != null && ac.signedIn ? "HESAP" : "GİRİŞ YAP / KAYIT OL", sBtn)) menuPage = 3;
-            y += bh + 12 * S;
-            if (Btn(new Rect(x, y, bw, bh), "AYARLAR", sBtn)) menuPage = 1;
-            y += bh + 12 * S;
-            if (Btn(new Rect(x, y, bw, bh), "YAPIMCILAR", sBtn)) menuPage = 2;
-            if (!string.IsNullOrEmpty(DiscordUrl))
-            {
-                y += bh + 12 * S;
-                if (Btn(new Rect(x, y, bw, bh), "DISCORD SUNUCUMUZ", sBtn)) Application.OpenURL(DiscordUrl);
-            }
-            if (st != null)
-                Shadow(new Rect(x, y + bh + 24 * S, W * 0.45f, 34 * S), (st.progress >= Story.Count ? Loc.T("Hikâye: TAMAMLANDI") : Loc.T("Hikâye: ") + st.progress + "/" + Story.Count) + "     " + Util.Money(g.money), St(sLeft, 20), Color.white);
-            Shadow(new Rect(0, H - 36 * S, W - 30 * S, 30 * S), "© 2026 ceyo0134 • Tüm hakları saklıdır  •  v" + Application.version, St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.5f));
+            NfsMenu(g);
         }
 
         void CreditsPage()
