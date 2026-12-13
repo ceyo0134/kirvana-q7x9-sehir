@@ -1,1 +1,1 @@
-{"id":105,"actions":[{"click_role":["button","Next"]},{"wait":10000}]}
+{"id":106,"actions":[{"click":"a:has-text(\"Credentials\")"},{"wait":10000}]}
