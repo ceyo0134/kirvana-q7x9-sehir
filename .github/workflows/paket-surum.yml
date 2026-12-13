@@ -1,0 +1,11 @@
+name: Paket surumleri
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          V=$(curl -sSf https://packages.unity.com/com.unity.services.vivox | jq -r '[.versions | to_entries[] | "\(.key) (unity \(.value.unity))"] | .[-15:] | join(", ")')
+          echo "::notice::$V"
