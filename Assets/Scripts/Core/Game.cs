@@ -596,6 +596,7 @@ namespace Kirvana
             }
         }
 
+        public void SetResPublic(float s) { SetRes(s); }
         void SetRes(float s)
         {
             if (!Application.isMobilePlatform || nativeW <= 0) return;

@@ -2969,6 +2969,8 @@ namespace Kirvana
                 y += 46 * S;
                 int fps = PlayerPrefs.GetInt("fps", 90);
                 SettingRow(a, ref y, "FPS sınırı", fps.ToString(), () => g.ApplyFps(fps == 120 ? 90 : 60), () => g.ApplyFps(fps == 60 ? 90 : 120));
+                if (Btn(new Rect(a.x, y + 4 * S, 420 * S, 56 * S), "PERFORMANS TEŞHİSİ", St(sBtn, 21))) Teshis.Begin();
+                y += 66 * S;
                 ToggleRow(a, ref y, "FPS sayacı", showFps, () => { showFps = !showFps; PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0); });
                 ToggleRow(a, ref y, "Drift dumanı", Ayarlar.smoke, () => Ayarlar.smoke = !Ayarlar.smoke);
                 SettingRow(a, ref y, "Gösterge teması", Ayarlar.GaugeNames[Ayarlar.gauge], () => Ayarlar.gauge--, () => Ayarlar.gauge++);
