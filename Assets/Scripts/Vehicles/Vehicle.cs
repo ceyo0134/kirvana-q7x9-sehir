@@ -746,6 +746,7 @@ namespace Kirvana
             if (exploded) return;
             exploded = true;
             engineOn = false;
+            if (owned && Game.I != null && (Game.I.car == this || isPlayer)) Economy.OnOwnedCarDestroyed(this);
             health = -1000f;
             SetSiren(false);
             Vector3 p = transform.position;

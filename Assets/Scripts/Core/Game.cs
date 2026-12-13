@@ -119,6 +119,7 @@ namespace Kirvana
             gameObject.AddComponent<Calls>();
             gameObject.AddComponent<PhotoMode>();
             gameObject.AddComponent<Replay>();
+            gameObject.AddComponent<Economy>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -831,9 +832,9 @@ namespace Kirvana
             downT = 4f;
             Big("ÖLDÜN", new Color(0.9f, 0.15f, 0.12f), 4f);
             Sfx.UI(Sfx.wasted, 1f);
-            int fee = Mathf.Min(money, 100);
+            int fee = Economy.PocketFee(money, 100);
             AddMoney(-fee);
-            Message("Hastane masrafı: " + Util.Money(fee), 4f);
+            Message("Hastane masrafı: " + Util.Money(fee) + "\n(Bankadaki paran güvende.)", 4f);
             respawnAt = city.hospitalSpawn;
             Missions.I.OnPlayerDown();
             Story.I.OnPlayerDown();
@@ -847,9 +848,9 @@ namespace Kirvana
             downT = 4f;
             Big("YAKALANDIN", new Color(0.35f, 0.55f, 1f), 4f);
             Sfx.UI(Sfx.fail, 1f);
-            int fee = Mathf.Min(money, 250);
+            int fee = Economy.PocketFee(money, 250);
             AddMoney(-fee);
-            Message("Ceza: " + Util.Money(fee), 4f);
+            Message("Ceza: " + Util.Money(fee) + "\n(Bankadaki paran güvende.)", 4f);
             respawnAt = city.policeSpawn;
             Missions.I.OnPlayerDown();
             Story.I.OnPlayerDown();

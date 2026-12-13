@@ -25,6 +25,7 @@ namespace Kirvana
         public float pistRekor;
         public string kod = "";        // kaydin geldigi telefonun 8 haneli kodu
         public string anaAraba = "";   // en son binilen kendi araba (oyun acilinca o gelir)
+        public int banka, gunlukSon = -10, gunlukSeri, sigortaBitis, faizGun;
     }
 
     /// <summary>
@@ -424,6 +425,11 @@ namespace Kirvana
             d.pistRekor = PlayerPrefs.GetFloat("pist_rekor", 0f);
             d.kod = PlayerPrefs.GetString("save_kod", "");
             d.anaAraba = PlayerPrefs.GetString("ana_araba", "");
+            d.banka = PlayerPrefs.GetInt("banka", 0);
+            d.gunlukSon = PlayerPrefs.GetInt("gunluk_son", -10);
+            d.gunlukSeri = PlayerPrefs.GetInt("gunluk_seri", 0);
+            d.sigortaBitis = PlayerPrefs.GetInt("sigorta_bitis", 0);
+            d.faizGun = PlayerPrefs.GetInt("banka_faiz_gun", 0);
             return d;
         }
 
@@ -443,6 +449,10 @@ namespace Kirvana
             PlayerPrefs.SetFloat("zirh", d.armor);
             PlayerPrefs.SetInt("hikaye", d.story);
             PlayerPrefs.SetString("ana_araba", d.anaAraba ?? "");
+            PlayerPrefs.SetInt("banka", d.banka);
+            if (d.gunlukSon > PlayerPrefs.GetInt("gunluk_son", -10)) { PlayerPrefs.SetInt("gunluk_son", d.gunlukSon); PlayerPrefs.SetInt("gunluk_seri", d.gunlukSeri); }
+            PlayerPrefs.SetInt("sigorta_bitis", Mathf.Max(d.sigortaBitis, PlayerPrefs.GetInt("sigorta_bitis", 0)));
+            if (d.faizGun > 0) PlayerPrefs.SetInt("banka_faiz_gun", Mathf.Max(d.faizGun, PlayerPrefs.GetInt("banka_faiz_gun", 0)));
             foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);

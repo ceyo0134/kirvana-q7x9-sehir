@@ -252,7 +252,11 @@ namespace Kirvana
             if (g.inCar && g.car != null && g.car.def.model == d.model) return "Zaten bu arabadasın.";
             Vector3 sp; float yaw;
             if (!FindSpot(out sp, out yaw)) return "Yanında araba bırakacak boş yer yok, biraz açık alana çık ve tekrar dene.";
+            bool scrap;
+            string pay = Economy.PayRebuild(d, out scrap);
+            if (pay != null) return pay;
             Vehicle old;
+            if (called.TryGetValue(d.model, out old) && old != null && (old.exploded || scrap) && old != g.car) { Destroy(old.gameObject); called.Remove(d.model); old = null; }
             if (called.TryGetValue(d.model, out old) && old != null && old != g.car)
             {
                 // eski kopyayi (hasarli haliyle) yeni yere tasi
@@ -270,7 +274,7 @@ namespace Kirvana
             }
             Sfx.UI(Sfx.pickup, 0.8f);
             if (open >= 0) Close(); else g.SetState(GameState.Playing);
-            g.Message(d.name + " çekiciyle yanına getirildi.\n(Ücretsiz)", 3.5f);
+            g.Message(d.name + " çekiciyle yanına getirildi." + (scrap ? "\n(Hurdadan yeniden yapıldı)" : "\n(Ücretsiz)"), 3.5f);
             return null;
         }
 

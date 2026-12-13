@@ -693,6 +693,7 @@ namespace Kirvana
                 if (Online.I.KacakPos(out kpos)) MiniBlip(kpos, pp, k, Mathf.Repeat(Time.time * 3f, 1f) < 0.5f ? new Color(1f, 0.15f, 0.15f) : new Color(1f, 0.6f, 0.2f), 20, true, "K");
             }
             foreach (City.MtnSite ms in City.mtnSites) MiniBlip(ms.c, pp, k, MtnColor(ms.kind), 12, false, MtnLetter(ms.kind));
+            if (Economy.I != null) foreach (Vector3 am in Economy.I.Atms) MiniBlip(am, pp, k, new Color(0.2f, 0.6f, 1f), 11, false, "B");
             if (Online.InRoom && Online.I != null)
                 foreach (RemotePlayer rp in Online.I.remotes.Values)
                     if (rp.placed) MiniBlip(rp.drawPos, pp, k, new Color(1f, 0.35f, 0.75f), 16, true, string.IsNullOrEmpty(rp.name) ? "?" : rp.name.Substring(0, 1).ToUpperInvariant());
@@ -802,6 +803,7 @@ namespace Kirvana
                 Blip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
                 Blip(r, P(City.LotCenter), Shops.Colors[(int)ShopKind.Pazar], 20, "O");
                 foreach (City.MtnSite ms in City.mtnSites) Blip(r, P(ms.c), MtnColor(ms.kind), 18, MtnLetter(ms.kind));
+                if (Economy.I != null) foreach (Vector3 am in Economy.I.Atms) Blip(r, P(am), new Color(0.2f, 0.6f, 1f), 16, "B");
                 if (City.mtnGrid.Count > 0) Blip(r, P(City.mtnGrid[0]), new Color(1f, 0.85f, 0.15f), 18, "Y");
             }
             Shops sh = Shops.I;
@@ -863,6 +865,7 @@ namespace Kirvana
                 LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls0);
                 LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls0);
                 LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls0);
+                LegendRow(lx, ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM (banka)", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls0);
             }
@@ -1955,8 +1958,8 @@ namespace Kirvana
             float x = a.x, y = a.y, w = a.width;
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR" };
-            int pg = Mathf.Clamp(phonePage, 0, 9);
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA" };
+            int pg = Mathf.Clamp(phonePage, 0, 10);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0)
             {
@@ -1984,8 +1987,9 @@ namespace Kirvana
                 AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.2f, 0.2f), "Tamirci", "+", () => { phonePage = 8; });
                 y += chh + 10 * S;
                 AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.8f, 0.15f, 0.25f), "Kayıtlar", "●", () => { phonePage = 9; scrollP = Vector2.zero; delAsk = ""; });
+                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.15f, 0.45f, 0.8f), "Banka", "B", () => { phonePage = 10; if (Economy.I != null) Economy.I.atmOpen = false; });
                 if (fnd)
-                    AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
+                    AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
                 if (g.state != GameState.Phone) return;
             }
             else if (pg == 1)
@@ -2024,6 +2028,7 @@ namespace Kirvana
             else if (pg == 6) OnlinePage(x, y, w, a);
             else if (pg == 7) CreateRoomPage(x, y, w, a);
             else if (pg == 9) { if (ReplayPage(g, x, y, w, a)) return; }
+            else if (pg == 10) BankPage(g, x, y, w, a);
             else if (pg == 8)
             {
                 Vehicle rv = Shops.I != null ? Shops.I.PhoneRepairCar() : null;
@@ -2070,6 +2075,47 @@ namespace Kirvana
             float by = a.yMax - 66 * S;
             if (phonePage != 0 && Btn(new Rect(x, by, w * 0.48f, 62 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
             if (Btn(new Rect(x + w * 0.52f, by, w * 0.48f, 62 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+        }
+
+        /// <summary>Telefon > Banka: bakiye, ATM'deysen yatir/cek, sigorta.</summary>
+        void BankPage(Game g, float x, float y, float w, Rect a)
+        {
+            Economy e = Economy.I;
+            if (e == null) return;
+            GUIStyle big = St(sLeft, 26), info = St(sLeft, 17, -1, (int)FontStyle.Normal, 1);
+            Box(new Rect(x, y, w, 120 * S), new Color(0.1f, 0.3f, 0.6f, 0.55f));
+            Shadow(new Rect(x + 14 * S, y + 8 * S, w, 30 * S), "Banka hesabın", info, new Color(1, 1, 1, 0.75f));
+            Shadow(new Rect(x + 14 * S, y + 36 * S, w, 40 * S), Util.Money(e.Bank), big, Color.white);
+            Shadow(new Rect(x + 14 * S, y + 80 * S, w, 30 * S), Loc.T("Cebindeki: ") + Util.Money(g.money), info, new Color(1, 1, 1, 0.75f));
+            y += 132 * S;
+            if (e.atmOpen)
+            {
+                float bw = (w - 16 * S) / 3f;
+                int[] amts = { 1000, 10000, -1 };
+                string[] lab = { "1.000", "10.000", "HEPSİ" };
+                Shadow(new Rect(x, y, w, 28 * S), "YATIR (cepten bankaya)", info, new Color(0.6f, 1f, 0.6f));
+                y += 30 * S;
+                for (int i = 0; i < 3; i++)
+                    if (Btn(new Rect(x + i * (bw + 8 * S), y, bw, 52 * S), lab[i], St(sBtn, 17))) { string r = e.Deposit(amts[i] < 0 ? g.money : amts[i]); if (r != null) Msg(r); }
+                y += 60 * S;
+                Shadow(new Rect(x, y, w, 28 * S), "ÇEK (bankadan cebe)", info, new Color(1f, 0.85f, 0.5f));
+                y += 30 * S;
+                for (int i = 0; i < 3; i++)
+                    if (Btn(new Rect(x + i * (bw + 8 * S), y, bw, 52 * S), lab[i], St(sBtn, 17))) { string r = e.Withdraw(amts[i] < 0 ? e.Bank : amts[i]); if (r != null) Msg(r); }
+                y += 64 * S;
+            }
+            else
+            {
+                Shadow(new Rect(x, y, w, 60 * S), "Para yatırıp çekmek için şehirdeki bir ATM'ye git (haritada B). Ölünce ya da yakalanınca cebindekinin %25'i gider, bankadaki güvende.", info, new Color(1, 1, 1, 0.8f));
+                y += 66 * S;
+            }
+            Shadow(new Rect(x, y, w, 26 * S), "Günlük faiz: %1 (en fazla 5.000 Cenox)", info, new Color(1, 1, 1, 0.6f));
+            y += 34 * S;
+            // sigorta
+            Box(new Rect(x, y, w, 110 * S), new Color(1, 1, 1, 0.06f));
+            Shadow(new Rect(x + 12 * S, y + 6 * S, w, 30 * S), "ARABA SİGORTASI", St(sLeft, 20), new Color(0.5f, 0.85f, 1f));
+            Shadow(new Rect(x + 12 * S, y + 36 * S, w - 24 * S, 44 * S), e.Insured ? Loc.T("Aktif, kalan gün: ") + e.InsuranceDaysLeft + Loc.T(". Araban patlarsa çekiciyle ücretsiz yenisi gelir.") : Loc.T("Yok. Araban patlarsa yeniden yaptırmak araba fiyatının %20'si."), info, Color.white);
+            if (Btn(new Rect(x + w - 230 * S, y + 64 * S, 220 * S, 40 * S), Loc.T("7 GÜN  ") + Util.Money(Economy.InsurancePrice), St(sBtn, 15))) { string r = e.BuyInsurance(); Msg(r ?? Loc.T("Sigorta alındı!")); }
         }
 
         string delAsk = "";
