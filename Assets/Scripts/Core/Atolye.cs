@@ -55,6 +55,9 @@ namespace Kirvana
             // ehliyet kursu tabelasi
             Prims.Part(PrimitiveType.Cube, t, KursC + new Vector3(0, 1.6f, 0), new Vector3(0.2f, 3.2f, 0.2f), dark, true);
             Prims.Part(PrimitiveType.Cube, t, KursC + new Vector3(0, 3.6f, 0), new Vector3(3.6f, 1.4f, 0.2f), Mats.Emit(new Color(0.2f, 0.6f, 1f), 1.2f), false);
+            // uzaktan gorunen isik huzmesi + buyuk tabela
+            Prims.Part(PrimitiveType.Cylinder, t, KursC + new Vector3(0, 40f, 0), new Vector3(1.2f, 40f, 1.2f), Mats.Emit(new Color(0.2f, 0.6f, 1f), 1.5f), false);
+            Prims.Part(PrimitiveType.Cube, t, KursC + new Vector3(0, 6.5f, 0), new Vector3(9f, 3f, 0.4f), Mats.Emit(new Color(0.2f, 0.6f, 1f), 1.2f), false);
         }
 
         void Update()
