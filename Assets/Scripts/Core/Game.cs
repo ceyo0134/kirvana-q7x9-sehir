@@ -971,7 +971,7 @@ namespace Kirvana
         /// <summary>Dunyadan dusme / arazinin altina gecme / harita disina cikma: en yakin yola geri getir.</summary>
         void FallGuard(float dt)
         {
-            if (Riding || city == null) return;
+            if (Riding || city == null || Galerici.Active) return;
             Vector3 p = PlayerPos;
             float gh = City.GroundHeight(p.x, p.z);
             bool outside = !City.InWorld(p);

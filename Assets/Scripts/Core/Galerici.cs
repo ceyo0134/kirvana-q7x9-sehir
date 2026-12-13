@@ -10,12 +10,12 @@ namespace Kirvana
     /// Ilanlardan ikinci el araba al, yika / kaporta / motor yaptir, vitrine koy, musterilerle pazarlik yapip sat.
     /// Her alim/satimdan sonra kendiliginden kaydeder (hesabin bulutunda ayri anahtar: "galerici").
     /// </summary>
-    public class Galerici : MonoBehaviour
+    public partial class Galerici : MonoBehaviour
     {
         public static Galerici I;
         public static bool Active { get { return I != null && I.active; } }
 
-        [Serializable] public class Car { public string model, name; public float motor, kaporta, temiz; public int km, paid, ask; public int id; }
+        [Serializable] public class Car { public string model, name; public float motor, kaporta, temiz; public int km, paid, ask; public int id; public bool pending, insp; public int slot, haggle; }
         [Serializable] public class Offer { public int carId; public int price; public string who; public int patience; public float t; }
         [Serializable] public class Data
         {
@@ -26,7 +26,7 @@ namespace Kirvana
         }
 
         public bool active;
-        public static bool PanelOpen { get { return I != null && I.active && I.panel; } }
+        public static bool PanelOpen { get { return I != null && I.active && (I.panel || I.mini); } }
         public Data d = new Data();
         readonly List<Offer> offers = new List<Offer>();
         bool panel;
@@ -78,12 +78,9 @@ namespace Kirvana
             active = true;
             if (d.ads.Count == 0) NewAds();
             if (g.state == GameState.Title) g.StartPlay();
-            Vector3 p = City.LotCenter + new Vector3(0f, 0.3f, -16f);
-            if (g.inCar) g.ExitCar(true);
-            g.player.Teleport(p, 0f);
-            g.rig.SnapBehind();
+            Enter3D(g);
             g.Big(Loc.T("GALERİCİ (BETA)"), new Color(0.3f, 0.85f, 1f), 2.5f);
-            panel = true;
+            panel = false; mini = false;
             CloudLoad();
             return null;
         }
@@ -91,7 +88,8 @@ namespace Kirvana
         public void Exit()
         {
             Save();
-            active = false; panel = false;
+            active = false; panel = false; mini = false;
+            Leave3D();
             foreach (Vehicle v in shown.Values) if (v != null) Destroy(v.gameObject);
             shown.Clear();
             offers.Clear();
@@ -145,8 +143,10 @@ namespace Kirvana
             if (d.stock.Count >= Outskirts_Stalls) { Say("Vitrin dolu! Önce araba sat."); return; }
             if (d.cash < c.ask) { Say("Galeri kasasında yeterli para yok."); return; }
             d.cash -= c.ask; c.paid = c.ask; c.ask = Mathf.RoundToInt(Value(c) * 1.15f / 50f) * 50;
+            c.pending = true; c.slot = 0;
             d.ads.Remove(c); d.stock.Add(c);
-            Say(c.name + " alındı!");
+            OnBought(c);
+            Say(c.name + " alındı! Pazardan galeriye sür ya da çekici çağır.");
             Save();
         }
 
@@ -163,6 +163,7 @@ namespace Kirvana
             d.cash -= p; c.paid += p;
             if (kind == 0) c.temiz = 1f; else if (kind == 1) c.kaporta = Mathf.Min(1f, c.kaporta + 0.5f); else c.motor = Mathf.Min(1f, c.motor + 0.5f);
             Say(kind == 0 ? "Yıkandı." : kind == 1 ? "Kaporta düzeltildi." : "Motor tamir edildi.");
+            RefreshVisual(c, kind);
             Save();
         }
 
@@ -205,35 +206,7 @@ namespace Kirvana
             if (g == null) return;
             if (g.state == GameState.Title || Online.InRoom) { active = false; panel = false; return; }
             if (msgT > 0f) msgT -= Time.unscaledDeltaTime;
-            // vitrindeki arabalar pazar yerinde dursun
-            for (int i = 0; i < d.stock.Count && i < Outskirts_Stalls; i++)
-            {
-                Car c = d.stock[i];
-                Vehicle v;
-                if (!shown.TryGetValue(c.id, out v) || v == null)
-                {
-                    CarDef def = CarLib.Find(c.model);
-                    if (def == null) continue;
-                    Vector3 sp = City.StallCenter(i) + Vector3.up * 0.6f;
-                    v = CarLib.Spawn(def, sp, 180f);
-                    v.isParked = true;
-                    v.dirt = 1f - c.temiz; v.dirtShown = -1f; Mekanlar.ApplyDirt(v);
-                    shown[c.id] = v;
-                }
-            }
-            // musteriler
-            if (g.state == GameState.Playing) offerT -= Time.deltaTime;
-            if (offerT <= 0f && d.stock.Count > 0)
-            {
-                offerT = UnityEngine.Random.Range(12f, 25f);
-                Car c = d.stock[UnityEngine.Random.Range(0, d.stock.Count)];
-                int val = Value(c);
-                float f = UnityEngine.Random.Range(0.82f, 1.12f) * Mathf.Lerp(1.05f, 0.85f, Mathf.Clamp01((float)c.ask / Mathf.Max(1, val) - 0.9f));
-                Offer o = new Offer { carId = c.id, price = Mathf.RoundToInt(val * f / 50f) * 50, who = Who[UnityEngine.Random.Range(0, Who.Length)], patience = UnityEngine.Random.Range(1, 4), t = Time.time };
-                offers.Add(o);
-                if (offers.Count > 6) offers.RemoveAt(0);
-                Bildirim.Push("galeri", Loc.T("Müşteri:") + " " + o.who, c.name + " " + Loc.T("için") + " " + Util.Money(o.price) + " " + Loc.T("teklif etti"), 0);
-            }
+            Update3D(g);
             dayT += Time.deltaTime;
             if (dayT > 300f) { dayT = 0f; d.day++; NewAds(); Say("Yeni gün: yeni ilanlar geldi!"); Save(); }
         }
@@ -253,7 +226,7 @@ namespace Kirvana
             if (!active) return;
             GUI.depth = -10;
             Game g = Game.I;
-            if (g == null || (g.state != GameState.Playing && !panel) || Hud.hideAll) return;
+            if (g == null || (g.state != GameState.Playing && !panel && !mini) || Hud.hideAll) return;
             float S = Screen.height / 720f, W = Screen.width, H = Screen.height;
             if (bs == null || bs.fontSize != (int)(18 * S * Ayarlar.TextScale))
             {
@@ -265,9 +238,10 @@ namespace Kirvana
             // ust bilgi
             GUI.color = new Color(0, 0, 0, 0.6f); GUI.DrawTexture(new Rect(W - 380 * S, 70 * S, 360 * S, 40 * S), Texture2D.whiteTexture); GUI.color = Color.white;
             GUI.Label(new Rect(W - 370 * S, 74 * S, 350 * S, 34 * S), Loc.T("GALERİ KASASI:") + " " + Util.Money(d.cash), ls);
+            if (mini) { MiniGUI(g, S, W, H); return; }
             if (!panel)
             {
-                if (GUI.Button(new Rect(W - 380 * S, 116 * S, 360 * S, 54 * S), Loc.T("GALERİ PANELİ") + (offers.Count > 0 ? "  (" + offers.Count + ")" : ""), bs)) { panel = true; g.SetState(GameState.Paused); }
+                OnGUI3D(g, S, W, H);
                 if (msgT > 0f) GUI.Label(new Rect(W * 0.5f - 300 * S, H * 0.2f, 600 * S, 40 * S), msg, ls);
                 return;
             }
@@ -297,7 +271,7 @@ namespace Kirvana
                     Rect r = new Rect(0, i * rowH, content.width, rowH - 8 * S);
                     GUI.color = new Color(1, 1, 1, 0.06f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
                     GUI.Label(new Rect(r.x + 12 * S, r.y + 6 * S, 420 * S, 30 * S), c.name + "  ·  " + (c.km / 1000) + ".000 km", ls);
-                    CondBars(c, new Rect(r.x + 12 * S, r.y + 42 * S, 420 * S, 40 * S), S);
+                    CondBars(c, new Rect(r.x + 12 * S, r.y + 42 * S, 420 * S, 40 * S), S, c.insp);
                     GUI.Label(new Rect(r.x + 470 * S, r.y + 10 * S, 300 * S, 30 * S), Loc.T("İstenen:") + " " + Util.Money(c.ask), ls);
                     GUI.Label(new Rect(r.x + 470 * S, r.y + 44 * S, 300 * S, 30 * S), Loc.T("Tahmini değer:") + " ~" + Util.Money(Value(c)), ss);
                     if (GUI.Button(new Rect(r.xMax - 170 * S, r.y + 18 * S, 160 * S, 52 * S), Loc.T("SATIN AL"), bs)) { Buy(c); break; }
@@ -352,7 +326,7 @@ namespace Kirvana
             if (GUI.Button(new Rect(p.xMax - 520 * S, p.yMax - 70 * S, 240 * S, 54 * S), Loc.T("GÜNÜ BİTİR"), bs)) { dayT = 0f; d.day++; NewAds(); Say("Yeni gün: yeni ilanlar geldi!"); Save(); }
         }
 
-        void CondBars(Car c, Rect r, float S)
+        void CondBars(Car c, Rect r, float S, bool known = true)
         {
             string[] n = { "Motor", "Kaporta", "Temizlik" };
             float[] v = { c.motor, c.kaporta, c.temiz };
@@ -360,6 +334,7 @@ namespace Kirvana
             for (int i = 0; i < 3; i++)
             {
                 GUI.Label(new Rect(r.x + i * w, r.y, w, 18 * S), Loc.T(n[i]), ss);
+                if (!known && i < 2) { GUI.Label(new Rect(r.x + i * w, r.y + 18 * S, w, 20 * S), "? " + Loc.T("ekspertiz gerekli"), ss); continue; }
                 Bar(new Rect(r.x + i * w, r.y + 22 * S, w - 12 * S, 10 * S), v[i], Color.Lerp(new Color(1f, 0.3f, 0.2f), new Color(0.3f, 0.95f, 0.4f), v[i]));
             }
         }

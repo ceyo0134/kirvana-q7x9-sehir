@@ -1191,7 +1191,27 @@ namespace Kirvana
             yield return W(1f);
             string gr = Galerici.I.Enter();
             L("galerici: " + (gr ?? "acildi"));
-            yield return W(2f); yield return Shot("n17_galerici");
+            yield return W(1.5f); yield return Shot("n17_galerici");
+            Galerici.I.DebugSeed();
+            yield return W(5f);
+            Vector3 GO = GaleriDunya.O;
+            Hud.hideAll = false;
+            yield return Shot("n17_galeri_yuruyus");
+            Hud.hideAll = true;
+            Cam(GO + new Vector3(0f, 9f, -38f), GO + new Vector3(0f, 2.5f, 15f)); yield return W(0.6f); yield return Shot("n17_galeri_vitrin");
+            Cam(GO + new Vector3(-30f, 6f, -30f), GO + new Vector3(40f, 2f, -4f)); yield return W(0.4f); yield return Shot("n17_galeri_ofis");
+            Cam(GO + new Vector3(118f, 9f, -40f), GO + new Vector3(150f, 1.5f, 0f)); yield return W(0.6f); yield return Shot("n17_galeri_pazar");
+            Cam(GO + new Vector3(-44f, 8f, -30f), GO + new Vector3(-44f, 1f, -12f)); yield return W(0.4f); yield return Shot("n17_galeri_yikama");
+            g.rig.manual = false; Hud.hideAll = false;
+            g.player.Teleport(GaleriDunya.Stall(2) + new Vector3(0f, 0.5f, -6.5f), 0f);
+            yield return W(1.5f);
+            Galerici.I.DebugMini(1); yield return W(0.6f); yield return Shot("n17_galeri_arabamenu");
+            Galerici.I.DebugMini(0);
+            g.player.Teleport(GaleriDunya.MarketSpot(0) + new Vector3(-6f, 0.5f, 0f), 90f);
+            yield return W(1.5f);
+            Galerici.I.DebugMini(3); yield return W(0.6f); yield return Shot("n17_galeri_ilan");
+            Galerici.I.DebugMini(0);
+            L("galerici: musteri=" + Galerici.I.DebugCustomers() + " stok=" + Galerici.I.d.stock.Count);
             L("yeni ozellik testi bitti, hata sayisi: " + errs);
         }
 
