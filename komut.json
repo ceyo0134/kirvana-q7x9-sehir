@@ -1,1 +1,1 @@
-{"id":101,"actions":[{"goto":"https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a"},{"wait":10000}]}
+{"id":102,"actions":[{"click":"#onetrust-reject-all-handler","stop_on_error":false},{"fill_secret":["input#email","email"]},{"click":"button[type=submit]:has-text(\"Continue\")"},{"wait":6000},{"fill_secret":["input[type=password]","password"]},{"press":"Enter"},{"wait":10000}]}
