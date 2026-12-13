@@ -48,6 +48,7 @@ namespace Kirvana
             reserved.Add(Rect.MinMaxRect(ThruC.x - 60f, ThruC.z - 50f, 32f, ThruC.z + 50f));
             reserved.Add(Rect.MinMaxRect(-32f, WashC.z - 40f, WashC.x + 50f, WashC.z + 40f));
             reserved.Add(Rect.MinMaxRect(40f, 525f, 85f, 572f));   // dyno
+            reserved.Add(Rect.MinMaxRect(Akrobasi.C.x - 110f, Akrobasi.C.z - 120f, Akrobasi.C.x + 110f, Akrobasi.C.z + 120f));
             reserved.Add(Rect.MinMaxRect(1000f, BEACH_Z0 - 20f, 1400f, BEACH_Z1 + 20f));
         }
 
@@ -74,6 +75,7 @@ namespace Kirvana
             List<Vector3> link = Line(new Vector3(IslandC.x - ISL_HX + 14f, ISL_Y, IslandC.z), new Vector3(IslandC.x - ax, ISL_Y, IslandC.z), 6f);
             AddRoad("Feribot iskelesi yolu", link, LINK_HALF, false);
             FerryIsland = new Vector3(IslandC.x - ISL_HX + 6f, ISL_Y + 0.2f, IslandC.z);
+            AddRoad("Akrobasi yolu", Line(new Vector3(-HW_A - HW_HALF + 0.5f, 0, Akrobasi.C.z), new Vector3(Akrobasi.C.x + 100f, 0, Akrobasi.C.z), 6f), LINK_HALF, false);
         }
 
         /// <summary>Tum yeni mekanlar (yol meshlerinden sonra).</summary>
@@ -87,6 +89,7 @@ namespace Kirvana
             BuildCinema(bm);
             BuildThru(bm);
             BuildWash(bm);
+            Akrobasi.Build(Static());
         }
 
         static BoxCollider Col(GameObject go, Vector3 min, Vector3 max)
@@ -385,6 +388,7 @@ namespace Kirvana
             FillMap(px, S, k, range, 46f, CinemaC.z - 85f, CinemaC.x + 95f, CinemaC.z + 85f, lot);
             FillMap(px, S, k, range, ThruC.x - 55f, ThruC.z - 45f, 32f, ThruC.z + 45f, lot);
             FillMap(px, S, k, range, -32f, WashC.z - 36f, WashC.x + 40f, WashC.z + 36f, lot);
+            FillMap(px, S, k, range, Akrobasi.C.x - 100f, Akrobasi.C.z - 110f, Akrobasi.C.x + 100f, Akrobasi.C.z + 110f, new Color32(150, 120, 60, 255));
             // feribot hatti (kesikli)
             Vector3 a = FerryMain, b = FerryIsland;
             for (int i = 0; i < 40; i += 2)
@@ -392,6 +396,66 @@ namespace Kirvana
                 Vector3 q = Vector3.Lerp(a, b, i / 40f);
                 Disc(px, S, (q.x - MAP_CX + range) * k, (q.z + range) * k, 2.5f, new Color32(240, 240, 240, 255));
             }
+        }
+    }
+}
+
+namespace Kirvana
+{
+    /// <summary>Akrobasi parki: rampalar, buyuk atlama, yarim boru. Taklalar sayilir.</summary>
+    public static class Akrobasi
+    {
+        public static readonly Vector3 C = new Vector3(-905f, 0f, 120f);
+        public static Vector3 Start { get { return C + new Vector3(0f, 0f, -80f); } }
+        public const float Yaw = 0f;
+        public static bool In(Vector3 p) { return Mathf.Abs(p.x - C.x) < 100f && Mathf.Abs(p.z - C.z) < 110f; }
+
+        static void Ramp(Transform parent, MeshBuilder mb, Vector3 baseCenter, float width, float length, float height, float yawDeg)
+        {
+            // kama: arkasi yuksek, onu yerde
+            Quaternion q = Quaternion.Euler(0f, yawDeg, 0f);
+            Vector3 f = q * Vector3.forward, r = q * Vector3.right;
+            Vector3 a = baseCenter - f * length * 0.5f, b = baseCenter + f * length * 0.5f;
+            Vector3 al = a - r * width * 0.5f, ar = a + r * width * 0.5f, bl = b - r * width * 0.5f + Vector3.up * height, br = b + r * width * 0.5f + Vector3.up * height;
+            mb.Quad(0, al, bl, br, ar, new Vector2(0, 0), new Vector2(0, length / 4f), new Vector2(width / 4f, length / 4f), new Vector2(width / 4f, 0));
+            Vector3 bl0 = b - r * width * 0.5f, br0 = b + r * width * 0.5f;
+            mb.Quad(1, br0, br, bl, bl0, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);          // arka yuz
+            mb.Quad(1, al, bl0, bl, al, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            mb.Quad(1, ar, br, br0, ar, Vector2.zero, Vector2.up, Vector2.one, Vector2.right);
+            float ang = Mathf.Atan2(height, length) * Mathf.Rad2Deg;
+            GameObject g = new GameObject("rampa");
+            g.transform.SetParent(parent, false);
+            g.transform.position = baseCenter + Vector3.up * (height * 0.5f - 0.15f);
+            g.transform.rotation = q * Quaternion.Euler(-ang, 0f, 0f);
+            g.AddComponent<BoxCollider>().size = new Vector3(width, 0.3f, Mathf.Sqrt(length * length + height * height));
+        }
+
+        public static void Build(Transform parent)
+        {
+            GameObject go = new GameObject("akrobasi_parki");
+            go.transform.SetParent(parent, false);
+            MeshBuilder mb = new MeshBuilder(3);
+            mb.Flat(2, C.x - 100f, C.z - 110f, C.x + 100f, C.z + 110f, 0.03f, 1f / 10f);
+            // kucukten buyuge rampalar
+            Ramp(go.transform, mb, C + new Vector3(-50f, 0f, -40f), 8f, 10f, 1.6f, 0f);
+            Ramp(go.transform, mb, C + new Vector3(-20f, 0f, -30f), 9f, 14f, 3f, 0f);
+            Ramp(go.transform, mb, C + new Vector3(15f, 0f, -20f), 10f, 18f, 5f, 0f);
+            // buyuk atlama + inis rampasi
+            Ramp(go.transform, mb, C + new Vector3(55f, 0f, -40f), 12f, 26f, 8f, 0f);
+            Ramp(go.transform, mb, C + new Vector3(55f, 0f, 40f), 12f, 30f, 7f, 180f);
+            // takla rampasi (dik ve yan yatik)
+            Ramp(go.transform, mb, C + new Vector3(-55f, 0f, 40f), 9f, 9f, 5.5f, 0f);
+            // yarim boru: iki karsilikli dik rampa
+            Ramp(go.transform, mb, C + new Vector3(-10f, 0f, 70f), 30f, 10f, 6f, 90f);
+            Ramp(go.transform, mb, C + new Vector3(30f, 0f, 70f), 30f, 10f, 6f, -90f);
+            // kenar duvarlari (dusuk)
+            foreach (float s in new[] { -1f, 1f })
+            {
+                mb.Box(new Vector3(C.x - 100f, 0f, C.z + s * 110f - 0.5f), new Vector3(C.x + 100f, 1f, C.z + s * 110f + 0.5f), 1, 1, 1f / 4f, 1f / 4f, 1f);
+                BoxCollider w = go.AddComponent<BoxCollider>();
+                w.center = new Vector3(C.x, 0.5f, C.z + s * 110f); w.size = new Vector3(200f, 1f, 1f);
+            }
+            mb.Attach(go, new[] { Mats.Color(new Color(0.95f, 0.75f, 0.1f), 0f, 0.3f), Mats.Color(new Color(0.25f, 0.25f, 0.28f)), Mats.Tex("asphalt", new Color(0.7f, 0.7f, 0.72f), 0.3f) });
         }
     }
 }

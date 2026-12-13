@@ -76,6 +76,7 @@ namespace Kirvana
             else if (pp.x > 1088f && pp.z > City.BEACH_Z0 && pp.z < City.BEACH_Z1) label = Loc.T("Ceyo Plajı");
             Dirt(g);
             Wash(g);
+            Flips(g);
         }
 
         // ---------------------------------------------------------------- kirlenme
@@ -99,6 +100,7 @@ namespace Kirvana
                     bool offRoad = !City.OnRoad(p) && !(Roads.Nearest(p, 14f, out rp, out rd, out hw, false) && Util.FlatDist(rp, p) < hw + 1f);
                     float rate = 1f / 30000f * (offRoad ? 5f : 1f) * (Hava.Rain > 0.3f ? 2.5f : 1f);
                     v.dirt = Mathf.Clamp01(v.dirt + d * rate);
+                    Basarim.Add("km", d / 1000f);
                     if (Hava.Rain > 0.6f && !offRoad) v.dirt = Mathf.Max(0f, v.dirt - d * 0.000004f);
                 }
             }
@@ -124,6 +126,29 @@ namespace Kirvana
             if (v.owned && v.def != null) PlayerPrefs.SetFloat("kir_" + v.def.model, v.dirt);
         }
 
+        // ---------------------------------------------------------------- takla (akrobasi)
+        Vector3 lastUp; float flipAcc;
+
+        void Flips(Game g)
+        {
+            Vehicle v = g.inCar ? g.car : null;
+            if (v == null) { flipAcc = 0f; return; }
+            Vector3 up = v.transform.up;
+            if (v.airT > 0.05f) flipAcc += Vector3.Angle(lastUp, up);
+            else
+            {
+                if (flipAcc > 300f && up.y > 0.5f)
+                {
+                    int n = Mathf.FloorToInt((flipAcc + 40f) / 360f);
+                    Basarim.Add("takla", Mathf.Max(1, n));
+                    g.money += 500 * Mathf.Max(1, n);
+                    g.Big(n >= 2 ? n + "x " + Loc.T("TAKLA!") : Loc.T("TAKLA!"), new Color(1f, 0.6f, 0.15f), 1.8f);
+                }
+                flipAcc = 0f;
+            }
+            lastUp = up;
+        }
+
         // ---------------------------------------------------------------- oto yikama
         void Wash(Game g)
         {
@@ -137,7 +162,7 @@ namespace Kirvana
             if (v.rb != null) { v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; }
             v.dirt = Mathf.Max(0f, v.dirt - Time.deltaTime * 0.3f);
             if (Random.value < 0.6f) FX.Smoke(p + new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(1f, 3f), Random.Range(-2f, 2f)));
-            if (u >= 1f) { washT = -1f; v.dirt = 0f; ApplyDirt(v); g.Message(Loc.T("Araban pırıl pırıl!"), 2.5f); }
+            if (u >= 1f) { washT = -1f; v.dirt = 0f; Basarim.Add("yika", 1); ApplyDirt(v); g.Message(Loc.T("Araban pırıl pırıl!"), 2.5f); }
         }
 
         // ---------------------------------------------------------------- dugmeler

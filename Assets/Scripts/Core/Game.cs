@@ -143,6 +143,8 @@ namespace Kirvana
             gameObject.AddComponent<Radyo>();
             gameObject.AddComponent<Isler>();
             gameObject.AddComponent<Atolye>();
+            gameObject.AddComponent<Bolumler>();
+            gameObject.AddComponent<SuperAv>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -588,6 +590,7 @@ namespace Kirvana
             }
             if (state == GameState.Taxi) { TaxiTick(dt); return; }
             if (state != GameState.Playing) return;
+            Basarim.Tick(this);
             if (Hud.phoneTap) { Hud.phonePage = 0; SetState(GameState.Phone); return; }
             if (Hud.menuTap) { Hud.menuPage = 0; Pause(true); return; }
             if (Hud.mapTap) { SetState(GameState.Map); return; }
@@ -826,6 +829,7 @@ namespace Kirvana
             money -= price;
             rideDest = dest; rideName = name; rideDur = 7f; rideT = 0f; rideMoved = false;
             rideKeepCar = true; rideTitle = "FERİBOT YOLDA...";
+            Basarim.Add("feribot", 1);
             rideRot = Quaternion.LookRotation(faceDir);
             SetState(GameState.Taxi);
             Sfx.UI(Sfx.pickup, 0.6f);
@@ -1030,6 +1034,8 @@ namespace Kirvana
 
         public void DriftDone(float score)
         {
+            Basarim.Max("drift", score * 10f);
+            if (Bolumler.I != null) Bolumler.I.OnDrift(score);
             int r = Mathf.RoundToInt(score * 1.2f / 10f) * 10;
             if (r <= 0) return;
             AddMoney(r);

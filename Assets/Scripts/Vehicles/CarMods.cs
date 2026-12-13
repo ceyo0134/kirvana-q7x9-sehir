@@ -105,6 +105,7 @@ namespace Kirvana
             if (v == null || v.def == null) return;
             v.owned = true;
             ModData m = Load(v.def.model);
+            if (SuperAv.Is(v.def.model)) { SuperAv.Force(v.def.model, m); Apply(v, m); return; }
             if (IsStock(m) && v.GetComponent<ModRig>() == null) return;
             Apply(v, m);
         }
@@ -1234,6 +1235,7 @@ namespace Kirvana
         public void Apply(ModData m)
         {
             if (v == null) return;
+            if (v.def != null && SuperAv.Is(v.def.model)) SuperAv.Force(v.def.model, m);   // gizli arabalar: kaplama sabit
             m.plate = CarMods.CleanPlate(m.plate);
             RebuildMaterials(m);
             Rims(m);

@@ -11,6 +11,7 @@ namespace Kirvana
         public float mass, accel, maxSpeed, grip, steer, brake;
         public int drive; // 0 arkadan, 1 dort ceker, 2 onden
         public bool hero, livery;
+        public string prefab;   // farkli model adi ama ayni gorunum (gizli super arabalar)
         public int price;
         public CarRole role;
 
@@ -121,6 +122,7 @@ namespace Kirvana
             foreach (CarDef d in PoliceCars) if (d.model == model) return d;
             if (Taxi.model == model) return Taxi;
             foreach (CarDef d in OzelArac.All) if (d.model == model) return d;
+            if (model != null && model.StartsWith("av_")) foreach (SuperAv.Av a in SuperAv.Avlar) if (a.def.model == model) return a.def;
             if (Bus.model == model) return Bus;
             return null;
         }
@@ -138,7 +140,7 @@ namespace Kirvana
 
         public static Vehicle Spawn(CarDef d, Vector3 pos, float yaw)
         {
-            GameObject prefab = OzelArac.Is(d.model) ? null : Prefab(d.model);
+            GameObject prefab = OzelArac.Is(d.model) ? null : Prefab(d.prefab ?? d.model);
             GameObject go;
             if (prefab != null) go = Object.Instantiate(prefab, pos, Quaternion.Euler(0, yaw, 0));
             else if (OzelArac.Is(d.model)) go = OzelArac.Build(d.model, pos, yaw);

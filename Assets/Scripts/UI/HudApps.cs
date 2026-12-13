@@ -86,6 +86,7 @@ namespace Kirvana
                 case 19: RecentPage(g, x, y, w, a); break;
                 case 20: CenoxPage(g, x, y, w, a); break;
                 case 21: JobsPage(g, x, y, w, a); break;
+                case 22: ProfilePage(g, x, y, w, a); break;
             }
         }
 
@@ -492,6 +493,70 @@ namespace Kirvana
                 RoundBox(row, new Color(1, 1, 1, 0.07f));
                 Shadow(new Rect(row.x + 10 * S, row.y + 4 * S, row.width - 20 * S, 40 * S), m.text, St(sLeft, 14, -1, (int)FontStyle.Normal, 1), Color.white);
                 Shadow(new Rect(row.x + 10 * S, row.y + 46 * S, row.width - 20 * S, 40 * S), string.IsNullOrEmpty(m.cevap) ? Loc.T("Cevap bekleniyor...") : Loc.T("Kurucu:") + " " + m.cevap, St(sLeft, 14, -1, -1, 1), string.IsNullOrEmpty(m.cevap) ? new Color(1, 1, 1, 0.5f) : new Color(1f, 0.85f, 0.35f));
+            }
+            GUI.EndScrollView();
+        }
+
+        // ---------------------------------------------------------------- Profil karti + basarimlar
+        int profTab;
+
+        /// <summary>Profil karti: ad, seviye, istatistik, rozetler. Ana menude de kullanilir.</summary>
+        public void ProfileCard(Rect r, Game g)
+        {
+            RoundBox(r, new Color(0.06f, 0.07f, 0.1f, 0.92f));
+            RoundBox(new Rect(r.x, r.y, r.width, 6 * S), new Color(1f, 0.55f, 0.15f));
+            string nm = Account.SignedIn ? Account.I.username : Loc.T("Misafir");
+            float s = r.height / (160 * S);
+            GUI.color = new Color(1f, 0.55f, 0.15f); GUI.DrawTexture(new Rect(r.x + 14 * S, r.y + 18 * S * s, 70 * S * s, 70 * S * s), tDisc); GUI.color = Color.white;
+            Shadow(new Rect(r.x + 14 * S, r.y + 18 * S * s, 70 * S * s, 70 * S * s), Basarim.Level.ToString(), St(sCenter, 30 * s), Color.white);
+            Shadow(new Rect(r.x + 98 * S, r.y + 14 * S * s, r.width - 110 * S, 34 * S * s), (Account.SignedIn && Account.I.IsFounder ? "★ " : "") + nm, St(sLeft, 22 * s, -1, -1, 0), Color.white);
+            Shadow(new Rect(r.x + 98 * S, r.y + 46 * S * s, r.width - 110 * S, 24 * S * s), Loc.T("Seviye") + " " + Basarim.Level + "  ·  " + Basarim.Unlocked + "/" + Basarim.All.Length + " " + Loc.T("başarım"), St(sLeft, 14 * s, -1, (int)FontStyle.Normal, 0), new Color(1, 1, 1, 0.75f));
+            Box(new Rect(r.x + 98 * S, r.y + 74 * S * s, r.width - 112 * S, 8 * S * s), new Color(1, 1, 1, 0.12f));
+            Box(new Rect(r.x + 98 * S, r.y + 74 * S * s, (r.width - 112 * S) * Basarim.LevelProgress, 8 * S * s), new Color(1f, 0.7f, 0.2f));
+            string fav = Basarim.Favorite();
+            Shadow(new Rect(r.x + 14 * S, r.y + 100 * S * s, r.width - 28 * S, 24 * S * s), Loc.T("Favori:") + " " + (fav == "" ? "-" : fav) + (Atolye.Licensed ? "  ·  " + Loc.T("Ehliyetli") : ""), St(sLeft, 14 * s, -1, (int)FontStyle.Normal, 0), new Color(1, 1, 1, 0.75f));
+            Shadow(new Rect(r.x + 14 * S, r.y + 124 * S * s, r.width - 28 * S, 24 * S * s), Mathf.RoundToInt(Basarim.Value("km")) + " km  ·  ★ " + Bolumler.TotalStars + "  ·  " + Util.Money(g != null ? g.money : 0), St(sLeft, 14 * s, -1, (int)FontStyle.Normal, 0), new Color(1f, 0.85f, 0.4f));
+        }
+
+        void ProfilePage(Game g, float x, float y, float w, Rect a)
+        {
+            ProfileCard(new Rect(x, y, w, 160 * S), g);
+            y += 170 * S;
+            string[] tabs = { "BAŞARIMLAR", "GİZLİ ARABALAR" };
+            float tw = w / 2f;
+            for (int i = 0; i < 2; i++)
+            {
+                Rect tr = new Rect(x + i * tw + 2 * S, y, tw - 4 * S, 40 * S);
+                if (profTab == i) RoundBox(new Rect(tr.x - 2 * S, tr.y - 2 * S, tr.width + 4 * S, tr.height + 4 * S), new Color(1f, 0.55f, 0.15f));
+                if (Btn(tr, tabs[i], St(sBtn, 14))) { profTab = i; scrollP = Vector2.zero; }
+            }
+            y += 48 * S;
+            float rowH = 62 * S;
+            int n = profTab == 0 ? Basarim.All.Length : SuperAv.Avlar.Length;
+            Rect view = new Rect(x, y, w, Bottom(a) - y);
+            Rect content = new Rect(0, 0, w - 20 * S, n * rowH);
+            scrollP = DragScroll(view, scrollP, content);
+            for (int i = 0; i < n; i++)
+            {
+                Rect row = new Rect(0, i * rowH, content.width, rowH - 6 * S);
+                if (profTab == 0)
+                {
+                    Basarim.B b = Basarim.All[i];
+                    bool has = Basarim.Has(b.id);
+                    RoundBox(row, has ? new Color(1f, 0.7f, 0.2f, 0.22f) : new Color(1, 1, 1, 0.05f));
+                    Shadow(new Rect(row.x + 10 * S, row.y + 2 * S, row.width - 130 * S, 28 * S), (has ? "★ " : "☆ ") + Loc.T(b.name), St(sLeft, 17, -1, -1, 0), has ? new Color(1f, 0.85f, 0.4f) : Color.white);
+                    Shadow(new Rect(row.x + 10 * S, row.y + 30 * S, row.width - 130 * S, 24 * S), Loc.T(b.desc), St(sLeft, 13, -1, (int)FontStyle.Normal, 0), new Color(1, 1, 1, 0.6f));
+                    float pr = Mathf.Clamp01(Basarim.Value(b.key) / b.need);
+                    Shadow(new Rect(row.xMax - 120 * S, row.y, 110 * S, row.height), has ? Loc.T("TAMAM") : "%" + Mathf.FloorToInt(pr * 100), St(sCenter, 15), has ? new Color(0.5f, 1f, 0.6f) : new Color(1, 1, 1, 0.6f));
+                }
+                else
+                {
+                    SuperAv.Av av = SuperAv.Avlar[i];
+                    bool f = SuperAv.Found(av.def.model);
+                    RoundBox(row, f ? new Color(0.3f, 0.9f, 0.4f, 0.2f) : new Color(1, 1, 1, 0.05f));
+                    Shadow(new Rect(row.x + 10 * S, row.y + 2 * S, row.width - 20 * S, 28 * S), f ? av.def.name : "? ? ?", St(sLeft, 17, -1, -1, 0), f ? new Color(0.6f, 1f, 0.7f) : Color.white);
+                    Shadow(new Rect(row.x + 10 * S, row.y + 30 * S, row.width - 20 * S, 24 * S), f ? Loc.T("Bulundu! Garajında.") : Loc.T(av.hint), St(sLeft, 13, -1, (int)FontStyle.Normal, 0), new Color(1, 1, 1, 0.65f));
+                }
             }
             GUI.EndScrollView();
         }

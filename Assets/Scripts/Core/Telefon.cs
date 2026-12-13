@@ -126,6 +126,7 @@ namespace Kirvana
             }
             PlayerPrefs.Save();
             AddSm(GetConv(toId, name, true), true, Kufur.Temizle(text));
+            Basarim.Add("sms", 1);
             return null;
         }
 

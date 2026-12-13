@@ -27,6 +27,7 @@ namespace Kirvana
         public string anaAraba = "";   // en son binilen kendi araba (oyun acilinca o gelir)
         public int banka, gunlukSon = -10, gunlukSeri, sigortaBitis, faizGun;
         public float zipSn; public int zipSms; public string zipSinirsiz = "0", uygulamalar = "";
+        public string basarim = "", bolumler = "", avlar = "";
     }
 
     /// <summary>
@@ -441,6 +442,11 @@ namespace Kirvana
             System.Text.StringBuilder ub = new System.Text.StringBuilder();
             foreach (ZipMarket.App ap in ZipMarket.Apps) { if (ZipMarket.Installed(ap.id)) ub.Append(ap.id).Append(','); if (PlayerPrefs.GetInt("app_" + ap.id + "_olu", 0) == 1) ub.Append('!').Append(ap.id).Append(','); }
             d.uygulamalar = ub.ToString();
+            d.basarim = Basarim.Export();
+            System.Text.StringBuilder bb = new System.Text.StringBuilder();
+            for (int c = 0; c < Bolumler.Cats.Length; c++) for (int l = 0; l < Bolumler.Counts[c]; l++) { int st = Bolumler.Stars(c, l); if (st > 0) bb.Append(c).Append('_').Append(l).Append('=').Append(st).Append(';'); }
+            d.bolumler = bb.ToString();
+            d.avlar = SuperAv.Export();
             return d;
         }
 
@@ -467,6 +473,16 @@ namespace Kirvana
             PlayerPrefs.SetFloat("zip_sn", d.zipSn);
             PlayerPrefs.SetInt("zip_sms", d.zipSms);
             if (!string.IsNullOrEmpty(d.zipSinirsiz)) PlayerPrefs.SetString("zip_sinirsiz", d.zipSinirsiz);
+            Basarim.Import(d.basarim);
+            SuperAv.Import(d.avlar);
+            if (!string.IsNullOrEmpty(d.bolumler))
+                foreach (string bp in d.bolumler.Split(';'))
+                {
+                    int e = bp.IndexOf('=');
+                    if (e <= 0) continue;
+                    int st; int.TryParse(bp.Substring(e + 1), out st);
+                    if (st > PlayerPrefs.GetInt("bolum_" + bp.Substring(0, e), 0)) PlayerPrefs.SetInt("bolum_" + bp.Substring(0, e), st);
+                }
             if (d.uygulamalar != null)
                 foreach (string u in d.uygulamalar.Split(','))
                 {

@@ -159,6 +159,7 @@ namespace Kirvana
         {
             n = Mathf.Max(10, n);
             g.money += n; earned += n; done++;
+            Basarim.Add("is", 1); Basarim.AddXp(15);
             g.Message(Loc.T(why) + "  +" + Util.Money(n), 2.5f);
             Sfx.UI(Sfx.cash, 0.7f);
             if (Account.I != null) Account.I.MarkDirty();

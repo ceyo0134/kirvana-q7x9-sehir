@@ -2052,8 +2052,8 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
             string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA",
-                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER", "İŞLER" };
-            int pg = Mathf.Clamp(phonePage, 0, 21);
+                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER", "İŞLER", "PROFİL" };
+            int pg = Mathf.Clamp(phonePage, 0, 22);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0 && titles[pg] != "")
             {
