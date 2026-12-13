@@ -143,6 +143,7 @@ namespace Kirvana
             l.Add(new PhoneApp { id = "harita", label = "Harita", glyph = "H", c = new Color(0.2f, 0.7f, 0.35f), page = -1, open = () => g.SetState(GameState.Map) });
             l.Add(new PhoneApp { id = "arkadas", label = "Arkadaşlar", glyph = "☺", c = new Color(0.2f, 0.6f, 0.95f), page = 11 });
             l.Add(new PhoneApp { id = "banka", label = "Banka", glyph = "B", c = new Color(0.15f, 0.45f, 0.8f), page = 10, open = () => { if (Economy.I != null) Economy.I.atmOpen = false; } });
+            l.Add(new PhoneApp { id = "etkinlik", label = "Etkinlik", glyph = "♫", c = new Color(0.9f, 0.3f, 0.55f), page = 23 });
             l.Add(new PhoneApp { id = "profil", label = "Profil", glyph = "★", c = new Color(0.85f, 0.55f, 0.15f), page = 22 });
             l.Add(new PhoneApp { id = "isler", label = "İşler", glyph = "₺", c = new Color(0.35f, 0.7f, 0.3f), page = 21 });
             l.Add(new PhoneApp { id = "ziphat", label = "ZıpHat", glyph = "Z", c = new Color(0.95f, 0.45f, 0.2f), page = 14 });

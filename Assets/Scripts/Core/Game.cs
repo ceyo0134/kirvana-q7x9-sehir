@@ -146,6 +146,9 @@ namespace Kirvana
             gameObject.AddComponent<Bolumler>();
             gameObject.AddComponent<SuperAv>();
             gameObject.AddComponent<Galerici>();
+            gameObject.AddComponent<Beta>();
+            gameObject.AddComponent<Otopilot>();
+            gameObject.AddComponent<OnlineSosyal>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();

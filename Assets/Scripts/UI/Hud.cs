@@ -168,7 +168,7 @@ namespace Kirvana
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p) || Atolye.airBtns.Contains(p)) return true;
+            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p) || Atolye.airBtns.Contains(p) || Beta.trailerBtn.Contains(p) || Otopilot.btnRect.Contains(p)) return true;
             if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
@@ -2054,8 +2054,8 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
             string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA",
-                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER", "İŞLER", "PROFİL" };
-            int pg = Mathf.Clamp(phonePage, 0, 22);
+                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER", "İŞLER", "PROFİL", "ETKİNLİK" };
+            int pg = Mathf.Clamp(phonePage, 0, 23);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0 && titles[pg] != "")
             {
@@ -2900,16 +2900,39 @@ namespace Kirvana
             GUI.EndScrollView();
         }
 
+        string bugText = "";
+
+        /// <summary>BETA ozellikler: sadece offline. Hata bildirimi kurucuya gider.</summary>
+        void BetaPage(Rect a)
+        {
+            float y = a.y;
+            Shadow(new Rect(a.x, y, a.width, 50 * S), "Bu özellikler deneme aşamasında: bozuk olabilir! Sadece OFFLINE çalışır, online odaya girince kendiliğinden kapanır.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.75f, 0.35f));
+            y += 56 * S;
+            ToggleRow(a, ref y, "Kokpit kamerası", PlayerPrefs.GetInt("beta_kokpit", 0) == 1, () => Beta.Toggle("beta_kokpit"));
+            ToggleRow(a, ref y, "Ragdoll (sert kazada fırlama)", PlayerPrefs.GetInt("beta_ragdoll", 0) == 1, () => Beta.Toggle("beta_ragdoll"));
+            ToggleRow(a, ref y, "Su fiziği (denize girebilme)", PlayerPrefs.GetInt("beta_su", 0) == 1, () => Beta.Toggle("beta_su"));
+            ToggleRow(a, ref y, "Römork", PlayerPrefs.GetInt("beta_romork", 0) == 1, () => Beta.Toggle("beta_romork"));
+            y += 6 * S;
+            bugText = GUI.TextField(new Rect(a.x, y, a.width - 250 * S, 52 * S), bugText ?? "", 300, new GUIStyle(GUI.skin.textField) { fontSize = (int)(18 * S), alignment = TextAnchor.MiddleLeft });
+            if (Btn(new Rect(a.xMax - 240 * S, y, 240 * S, 52 * S), "HATA BİLDİR", St(sBtn, 18)) && Kurucu.I != null)
+            {
+                Kurucu.I.Write("[BETA HATA] " + bugText);
+                bugText = "";
+            }
+            y += 58 * S;
+            if (Kurucu.I != null && !string.IsNullOrEmpty(Kurucu.I.status)) Shadow(new Rect(a.x, y, a.width, 30 * S), Kurucu.I.status, St(sLeft, 16, -1, (int)FontStyle.Normal), new Color(1f, 0.85f, 0.35f));
+        }
+
         void SettingsPage(Game g)
         {
             Rect p = new Rect(W * 0.5f - 520 * S, 24 * S, 1040 * S, H - 48 * S);
             Box(p, new Color(0.05f, 0.06f, 0.08f, 0.96f));
             Shadow(new Rect(p.x + 24 * S, p.y + 10 * S, 400 * S, 50 * S), "AYARLAR", St(sLeft, 34), new Color(1f, 0.82f, 0.2f));
-            string[] tabs = { "GRAFİK", "KAMERA", "SES & DİL", "ERİŞİM" };
-            float tw = 150 * S;
-            for (int i = 0; i < 4; i++)
+            string[] tabs = { "GRAFİK", "KAMERA", "SES & DİL", "ERİŞİM", "BETA" };
+            float tw = 128 * S;
+            for (int i = 0; i < 5; i++)
             {
-                Rect tr = new Rect(p.xMax - (4 - i) * (tw + 8 * S) - 16 * S, p.y + 12 * S, tw, 52 * S);
+                Rect tr = new Rect(p.xMax - (5 - i) * (tw + 8 * S) - 16 * S, p.y + 12 * S, tw, 52 * S);
                 if (i == setTab) Box(new Rect(tr.x - 3 * S, tr.y - 3 * S, tr.width + 6 * S, tr.height + 6 * S), new Color(1f, 0.82f, 0.2f, 0.9f));
                 if (Btn(tr, tabs[i], St(sBtn, 20))) setTab = i;
             }
@@ -2951,6 +2974,7 @@ namespace Kirvana
                 if (Btn(new Rect(a.x, y + 6 * S, 320 * S, 56 * S), "VARSAYILAN", St(sBtn, 21))) Ayarlar.ResetCamera();
             }
             else if (setTab == 3) AccessPage(a);
+            else if (setTab == 4) BetaPage(a);
             else
             {
                 SettingRow(a, ref y, "Ses düzeyi", "%" + Mathf.RoundToInt(Ayarlar.volume * 100f), () => Ayarlar.volume -= 0.1f, () => Ayarlar.volume += 0.1f);

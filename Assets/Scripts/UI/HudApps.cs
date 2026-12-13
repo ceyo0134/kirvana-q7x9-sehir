@@ -87,6 +87,7 @@ namespace Kirvana
                 case 20: CenoxPage(g, x, y, w, a); break;
                 case 21: JobsPage(g, x, y, w, a); break;
                 case 22: ProfilePage(g, x, y, w, a); break;
+                case 23: EventPage(g, x, y, w, a); break;
             }
         }
 
@@ -191,7 +192,8 @@ namespace Kirvana
                 float hw = (m.width - 42 * S) / 3f;
                 if (Btn(new Rect(m.x + 14 * S, m.y + 50 * S, hw, 80 * S), "ARKADAŞLIKTAN\nÇIKAR", St(sBtn, 13))) { ak.Remove(friendMenuId); friendMenuId = ""; }
                 if (Btn(new Rect(m.x + 21 * S + hw, m.y + 50 * S, hw, 80 * S), "ENGELLE", St(sBtn, 15))) { ak.Block(friendMenuId); friendMenuId = ""; }
-                if (Btn(new Rect(m.x + 28 * S + hw * 2, m.y + 50 * S, hw, 80 * S), "VAZGEÇ", St(sBtn, 15))) friendMenuId = "";
+                if (Btn(new Rect(m.x + 28 * S + hw * 2, m.y + 50 * S, hw, 38 * S), "GARAJ", St(sBtn, 14)) && OnlineSosyal.I != null) { OnlineSosyal.I.VisitGarage(friendMenuId, friendMenuName); friendMenuId = ""; phonePage = 23; evTab = 3; }
+                if (Btn(new Rect(m.x + 28 * S + hw * 2, m.y + 92 * S, hw, 38 * S), "VAZGEÇ", St(sBtn, 14))) friendMenuId = "";
             }
         }
 
@@ -559,6 +561,79 @@ namespace Kirvana
                 }
             }
             GUI.EndScrollView();
+        }
+
+        // ---------------------------------------------------------------- Etkinlik (online sosyal)
+        int evTab, aucIdx, aucPrice = 10000;
+
+        void EventPage(Game g, float x, float y, float w, Rect a)
+        {
+            OnlineSosyal o = OnlineSosyal.I;
+            if (o == null) return;
+            string[] tabs = { "KONVOY", "YARIŞMA", "BAHİS/MÜZ.", "GARAJ" };
+            float tw = w / 4f;
+            for (int i = 0; i < 4; i++)
+            {
+                Rect tr = new Rect(x + i * tw + 2 * S, y, tw - 4 * S, 40 * S);
+                if (evTab == i) RoundBox(new Rect(tr.x - 2 * S, tr.y - 2 * S, tr.width + 4 * S, tr.height + 4 * S), new Color(0.9f, 0.3f, 0.55f));
+                if (Btn(tr, tabs[i], St(sBtn, 12))) evTab = i;
+            }
+            y += 50 * S;
+            GUIStyle info = St(sLeft, 15, -1, (int)FontStyle.Normal, 1);
+            if (evTab != 3 && !Online.InRoom) { Shadow(new Rect(x, y, w, 60 * S), "Bu etkinlikler için bir online odaya gir.", info, new Color(1, 1, 1, 0.8f)); return; }
+            if (evTab == 0)
+            {
+                Shadow(new Rect(x, y, w, 70 * S), "Konvoy kur, odadakiler katılsın. Liderin 90 m yakınında birlikte sürdükçe her dakika Cenox kazanırsınız.", info, new Color(1, 1, 1, 0.75f)); y += 76 * S;
+                if (o.convoyLeader == "") { if (Btn(new Rect(x, y, w, 60 * S), "KONVOY KUR", St(sBtn, 20))) o.StartConvoy(); }
+                else
+                {
+                    Shadow(new Rect(x, y, w, 30 * S), o.convoyLeader == Account.I.playerId ? Loc.T("Lider sensin. Üye:") + " " + o.convoyMembers.Count : Loc.T("Lider:") + " " + o.convoyLeaderName, St(sLeft, 18), Color.white); y += 40 * S;
+                    if (Btn(new Rect(x, y, w, 60 * S), o.convoyLeader == Account.I.playerId ? "KONVOYU DAĞIT" : "KONVOYDAN AYRIL", St(sBtn, 18))) o.LeaveConvoy();
+                }
+            }
+            else if (evTab == 1)
+            {
+                Shadow(new Rect(x, y, w, 70 * S), "Araba güzellik yarışması: herkes buluşma alanına gelsin, 75 saniye boyunca arabalara 1-5 yıldız verin. Kazanan 2.000 Cenox alır.", info, new Color(1, 1, 1, 0.75f)); y += 76 * S;
+                if (!o.votingOpen && Btn(new Rect(x, y, w, 60 * S), "YARIŞMAYI BAŞLAT", St(sBtn, 20))) { o.StartContest(); g.SetState(GameState.Playing); return; }
+                if (o.votingOpen) Shadow(new Rect(x, y, w, 30 * S), Loc.T("Oylama sürüyor:") + " " + Mathf.CeilToInt(o.voteT) + " sn", St(sLeft, 18), new Color(1f, 0.8f, 0.4f));
+                y += 70 * S;
+                if (!string.IsNullOrEmpty(o.lastResult)) Shadow(new Rect(x, y, w, 120 * S), o.lastResult, info, Color.white);
+            }
+            else if (evTab == 2)
+            {
+                Shadow(new Rect(x, y, w, 30 * S), Loc.T("Yarış bahsi · Havuz:") + " " + Util.Money(o.pot), St(sLeft, 18), Color.white); y += 34 * S;
+                Shadow(new Rect(x, y, w, 40 * S), "Online yarışın geri sayımında bahis yap; yarışı kazanan havuzu alır.", info, new Color(1, 1, 1, 0.7f)); y += 44 * S;
+                int[] bets = { 1000, 5000, 20000 };
+                float bw2 = (w - 20 * S) / 3f;
+                for (int i = 0; i < 3; i++) if (Btn(new Rect(x + i * (bw2 + 10 * S), y, bw2, 50 * S), Util.Money(bets[i]).Replace(" Cenox", ""), St(sBtn, 16))) Msg(o.Bet(bets[i]));
+                y += 66 * S;
+                Shadow(new Rect(x, y, w, 30 * S), "Müzayede (arabanı sat)", St(sLeft, 18), Color.white); y += 34 * S;
+                List<CarDef> own = Shops.OwnedCars();
+                own.RemoveAll(d => SuperAv.Is(d.model));
+                if (own.Count == 0) { Shadow(new Rect(x, y, w, 30 * S), "Satacak araban yok.", info, Color.white); return; }
+                aucIdx = Mathf.Clamp(aucIdx, 0, own.Count - 1);
+                if (Btn(new Rect(x, y, 60 * S, 46 * S), "<", St(sBtn, 18))) aucIdx = (aucIdx - 1 + own.Count) % own.Count;
+                Shadow(new Rect(x + 66 * S, y, w - 132 * S, 46 * S), own[aucIdx].name, St(sCenter, 16), Color.white);
+                if (Btn(new Rect(x + w - 60 * S, y, 60 * S, 46 * S), ">", St(sBtn, 18))) aucIdx = (aucIdx + 1) % own.Count;
+                y += 52 * S;
+                if (Btn(new Rect(x, y, 60 * S, 46 * S), "−", St(sBtn, 18))) aucPrice = Mathf.Max(1000, aucPrice - 5000);
+                Shadow(new Rect(x + 66 * S, y, w - 132 * S, 46 * S), Loc.T("Başlangıç:") + " " + Util.Money(aucPrice), St(sCenter, 16), new Color(1f, 0.85f, 0.4f));
+                if (Btn(new Rect(x + w - 60 * S, y, 60 * S, 46 * S), "+", St(sBtn, 18))) aucPrice += 5000;
+                y += 52 * S;
+                if (Btn(new Rect(x, y, w, 56 * S), "MÜZAYEDEYİ BAŞLAT", St(sBtn, 18))) { string r = o.StartAuction(own[aucIdx].model, aucPrice); Msg(r ?? Loc.T("Müzayede başladı! 60 saniye.")); }
+            }
+            else
+            {
+                Shadow(new Rect(x, y, w, 30 * S), string.IsNullOrEmpty(o.visitName) ? Loc.T("Arkadaşlar > ⋯ > GARAJ ile bir arkadaşının garajını aç.") : o.visitName + " " + Loc.T("garajı"), St(sLeft, 18, -1, -1, 1), Color.white); y += 40 * S;
+                if (!string.IsNullOrEmpty(o.visitStatus)) { Shadow(new Rect(x, y, w, 40 * S), o.visitStatus, info, new Color(1f, 0.8f, 0.4f)); y += 44 * S; }
+                foreach (string c in o.visitCars)
+                {
+                    if (y > Bottom(a) - 40 * S) break;
+                    RoundBox(new Rect(x, y, w, 40 * S), new Color(1, 1, 1, 0.07f));
+                    Shadow(new Rect(x + 12 * S, y, w - 24 * S, 40 * S), c, St(sLeft, 15, (int)TextAnchor.MiddleLeft, -1, 0), Color.white);
+                    y += 46 * S;
+                }
+            }
         }
 
         // ---------------------------------------------------------------- Isler

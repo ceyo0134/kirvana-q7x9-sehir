@@ -203,6 +203,7 @@ namespace Kirvana
         {
             for (int i = 0; i < results.Count; i++) if (results[i].Key == who) return;
             results.Add(new KeyValuePair<string, float>(who, t));
+            if (online && results.Count == 1 && OnlineSosyal.I != null) OnlineSosyal.I.OnRaceWinner(who);
             results.Sort((a, b) => a.Value.CompareTo(b.Value));
             if (online && Online.I != null) Online.I.AddChat("[YARIŞ] " + results.Count + ". " + who + "  " + Fmt(t));
             if (state == 3) doneT = Mathf.Max(doneT, 12f);
