@@ -1,0 +1,26 @@
+name: Cloud Code yukle
+
+# Kurucu yonetimi ve "Kurucuya Yaz" sunucu betiklerini yukler (Unity Cloud Code).
+# kurucu_id: oyundaki Kurucu panelinde gorunen ID (bir kez girilir).
+on:
+  workflow_dispatch:
+    inputs:
+      kurucu_id:
+        description: "Kurucu oyuncu ID (bos = degistirme)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ["tools/cloudcode/**"]
+
+jobs:
+  yukle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yukle
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          KURUCU_ID: ${{ github.event.inputs.kurucu_id }}
+        run: bash .github/scripts/cloud-code.sh
