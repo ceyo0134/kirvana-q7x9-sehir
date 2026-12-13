@@ -1,1 +1,1 @@
-{"id":106,"actions":[{"click":"a:has-text(\"Credentials\")"},{"wait":10000}]}
+{"id":107,"actions":[{"goto":"https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a/environments/72238b4d-5da3-410a-8e57-bb6dd508e258/comms-safety/setup-guide"},{"wait":8000},{"click_xy":[325,196]},{"wait":10000}]}
