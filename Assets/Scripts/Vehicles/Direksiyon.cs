@@ -57,7 +57,7 @@ namespace Kirvana
             float z = v.body.center.z + v.length * 0.10f;
             rt.localPosition = new Vector3(x, y, z);
             rt.localRotation = Quaternion.Euler(-22f, 0f, 0f);     // kullaniciya dogru egik
-            float k = Mathf.Clamp(v.width / 1.9f, 0.85f, 1.3f);
+            float k = Mathf.Clamp(v.width / 1.9f, 0.85f, 1.3f) * 0.8f;
             rt.localScale = Vector3.one * k;
             Material dark = Mats.Color(new Color(0.06f, 0.06f, 0.07f), 0f, 0.35f);
             Material trim = Mats.Color(new Color(0.18f, 0.18f, 0.2f), 0.3f, 0.5f);

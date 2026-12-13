@@ -47,7 +47,7 @@ namespace Kirvana
                 Vector2 lk = Hud.look;
                 if (lk.sqrMagnitude > 0.0001f) { inYaw = Mathf.Clamp(inYaw + lk.x * 0.22f * Ayarlar.sens, -120f, 120f); inPitch = Mathf.Clamp(inPitch - lk.y * 0.18f * Ayarlar.sens, -45f, 40f); lookIdle = 0f; }
                 else { lookIdle += dt; if (lookIdle > 1.2f) { inYaw = Mathf.MoveTowards(inYaw, 0f, dt * 160f); inPitch = Mathf.MoveTowards(inPitch, 0f, dt * 80f); } }
-                Vector3 eye = new Vector3(-cv.width * 0.21f, Mathf.Clamp(cv.roofY * 0.66f, 0.7f, 1.35f) + 0.30f, cv.body.center.z + cv.length * 0.10f - 0.42f);
+                Vector3 eye = new Vector3(-cv.width * 0.21f, Mathf.Clamp(cv.roofY * 0.66f, 0.7f, 1.35f) + 0.34f, cv.body.center.z + cv.length * 0.10f - 0.6f);
                 cam.transform.position = cv.transform.TransformPoint(eye);
                 cam.transform.rotation = cv.transform.rotation * Quaternion.Euler(inPitch, inYaw, 0f);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov + 8f, dt * 4f);

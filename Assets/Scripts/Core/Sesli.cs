@@ -33,9 +33,10 @@ namespace Kirvana
             working = true;
             try
             {
-                if (UnityServices.State == ServicesInitializationState.Uninitialized) await UnityServices.InitializeAsync();
+                if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync();
                 if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
-                if (VivoxService.Instance == null) throw new Exception("Vivox servisi yok (kayit edilmedi)");
+                for (int w = 0; w < 20 && VivoxService.Instance == null; w++) await Task.Delay(250);
+                if (VivoxService.Instance == null) throw new Exception("Vivox servisi yok (durum " + UnityServices.State + ")"); if (false) throw new Exception("Vivox servisi yok (kayit edilmedi)");
                 if (!inited) { await VivoxService.Instance.InitializeAsync(); inited = true; }
                 if (!VivoxService.Instance.IsLoggedIn)
                     await VivoxService.Instance.LoginAsync(new LoginOptions { DisplayName = Account.I != null ? Account.I.username : "oyuncu" });
