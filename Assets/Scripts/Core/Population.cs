@@ -54,6 +54,13 @@ namespace Kirvana
             if (cam == null) return;
             int q = Game.QualityLevel();
             int K = q == 0 ? 0 : (q == 1 ? 2 : (q == 2 ? 3 : 5));
+            // oyuncunun arabasi: DUSUK/ORTA/YUKSEK'te sade model (250 bin ucgenlik kahraman arabalar telefonu 16 FPS'e dusuruyordu)
+            Game gg = Game.I;
+            if (gg != null && gg.inCar && gg.car != null && !gg.car.lodPinned && gg.car.lodGroup != null)
+            {
+                int pw = (q <= 2 && !CameraRig.inside && gg.state == GameState.Playing) ? 1 : -1;
+                if (gg.car.lodForced != pw) { gg.car.lodGroup.ForceLOD(pw); gg.car.lodForced = pw; }
+            }
             Vector3 cp = cam.transform.position;
             lodTmp.Clear();
             for (int i = 0; i < Vehicle.All.Count; i++)
