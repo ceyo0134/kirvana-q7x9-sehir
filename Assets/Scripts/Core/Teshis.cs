@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 
 namespace Kirvana
 {
@@ -14,6 +15,7 @@ namespace Kirvana
         public static bool running;
         readonly List<string> names = new List<string>();
         readonly List<float> fps = new List<float>();
+        readonly List<string> info = new List<string>();
         string status = "";
         bool done;
 
@@ -34,18 +36,30 @@ namespace Kirvana
             while (Time.realtimeSinceStartup - t0 < 2.5f) { c++; yield return null; }
             t = Time.realtimeSinceStartup - t0;
             names.Add(n); fps.Add(c / Mathf.Max(0.01f, t));
+            info.Add(Stat());
+        }
+
+        ProfilerRecorder rBatch, rSet, rTri;
+        string Stat()
+        {
+            try
+            {
+                if (!rBatch.Valid) { rBatch = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Batches Count"); rSet = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count"); rTri = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count"); return ""; }
+                return " [" + rBatch.LastValue + " batch, " + rSet.LastValue + " setpass, " + (rTri.LastValue / 1000) + "k ucgen]";
+            }
+            catch (System.Exception) { return ""; }
         }
 
         IEnumerator Run()
         {
-            running = true; done = false; names.Clear(); fps.Clear();
+            running = true; done = false; names.Clear(); fps.Clear(); info.Clear();
             Game g = Game.I;
             Hud.menuPage = 0;
             g.SetState(GameState.Playing);
             Application.targetFrameRate = 240; QualitySettings.vSyncCount = 0;
             int q = Game.QualityLevel();
             yield return new WaitForSecondsRealtime(1f);
-
+            Stat(); yield return new WaitForSecondsRealtime(0.5f);
             yield return Measure("1) Mevcut ayar");
             QualitySettings.shadows = ShadowQuality.Disable; yield return Measure("2) Golge kapali");
             g.ApplyQuality(q);
@@ -83,14 +97,14 @@ namespace Kirvana
             GUI.depth = -100;
             GUIStyle st = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(24 * S), fontStyle = FontStyle.Bold };
             st.normal.textColor = Color.white;
-            Rect r = new Rect(Screen.width * 0.5f - 330 * S, 20 * S, 660 * S, 60 * S + 36 * S * (names.Count + 2));
+            Rect r = new Rect(Screen.width * 0.5f - 420 * S, 20 * S, 840 * S, 60 * S + 36 * S * (names.Count + 2));
             GUI.color = new Color(0, 0, 0, 0.8f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
             float y = r.y + 8 * S;
             GUI.Label(new Rect(r.x + 12 * S, y, r.width, 36 * S), "PERFORMANS TESHISI  (kalite " + Game.QualityLevel() + ")", st); y += 40 * S;
             for (int i = 0; i < names.Count; i++)
             {
                 st.normal.textColor = i == 0 ? Color.yellow : (fps[i] > fps[0] * 1.3f ? Color.green : Color.white);
-                GUI.Label(new Rect(r.x + 12 * S, y, r.width, 36 * S), names[i] + ":  " + fps[i].ToString("0") + " FPS", st); y += 34 * S;
+                GUI.Label(new Rect(r.x + 12 * S, y, r.width, 36 * S), names[i] + ":  " + fps[i].ToString("0") + " FPS" + (i < info.Count ? info[i] : ""), st); y += 34 * S;
             }
             st.normal.textColor = Color.cyan;
             if (!done) GUI.Label(new Rect(r.x + 12 * S, y, r.width, 36 * S), status, st);
