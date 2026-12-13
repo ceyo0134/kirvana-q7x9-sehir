@@ -26,7 +26,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           for J in $(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id'); do
-            gh api "repos/$REPO/actions/jobs/$J/logs" > log.txt
+            gh api "repos/$REPO/actions/jobs/$J/logs" > log.txt 2> gh.txt || curl -sSfL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPO/actions/jobs/$J/logs" -o log.txt 2>> gh.txt || { echo "::error::Log indirilemedi: $(tr "\n" " " < gh.txt)"; exit 1; }
             grep -E 'error CS|Error|Exception|BuildFailed|FAILURE|What went wrong' log.txt | cut -c30-330 | awk '!s[$0]++' | head -30 > err.txt || true
             [ -s err.txt ] || tail -30 log.txt | cut -c30-330 > err.txt
             cat err.txt
