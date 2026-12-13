@@ -727,6 +727,7 @@ namespace Kirvana
         {
             if (exploded || remote) return;
             if (isPlayer && Game.I != null && Game.I.state == GameState.Replay) return;   // kayit izlerken arabana bir sey olmasin
+            if (isPlayer && Game.I != null && Game.I.NoDamage) return;   // yarista hasar yok
             if (bornT < 0f) bornT = Time.time;
             if (Time.time - bornT < 2.5f && !byPlayer) return;
             health -= dmg;
@@ -881,6 +882,7 @@ namespace Kirvana
             if (col.rigidbody != null && col.rigidbody.mass < 200f) dmg *= 0.2f;           // hafif nesneler
             if (Time.time - lastHitTime < 0.25f) dmg *= 0.3f;                               // ayni carpismanin tekrarlari
             if (imp > 3f) Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 14f));
+            if (isPlayer && Game.I != null && (Game.I.NoDamage || Game.I.state == GameState.Replay)) dmg = 0f;   // yarista motor bozulmaz
             if (dmg > 0f && !remote && (bornT < 0f || Time.time - bornT > 2.5f))
             {
                 health -= dmg;

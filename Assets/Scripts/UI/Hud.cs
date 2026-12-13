@@ -677,7 +677,7 @@ namespace Kirvana
             if (sh != null)
                 for (int i = 0; i < sh.pos.Count; i++) MiniBlip(sh.pos[i], pp, k, Shops.Colors[(int)sh.kinds[i]], 13, false, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
             if (m != null && !m.external && !m.Busy)
-                foreach (Vector3 s in m.startPoints) MiniBlip(s, pp, k, new Color(1f, 0.8f, 0.1f), 11, false, "$");
+                foreach (Vector3 s in m.startPoints) MiniBlip(s, pp, k, new Color(1f, 0.8f, 0.1f), 11, false, "C");
             Story st = Story.I;
             if (st != null && st.giverVisible) MiniBlip(st.giverPos, pp, k, st.giverColor, 17, true, st.giverLetter);
             if (m != null && m.raceCps != null)
@@ -809,7 +809,7 @@ namespace Kirvana
                 for (int i = 0; i < sh.pos.Count; i++) Blip(r, P(sh.pos[i]), Shops.Colors[(int)sh.kinds[i]], 20, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
             Missions m = Missions.I;
             if (m != null && !m.external && !m.Busy)
-                foreach (Vector3 s in m.startPoints) Blip(r, P(s), new Color(1f, 0.8f, 0.1f), 18, "$");
+                foreach (Vector3 s in m.startPoints) Blip(r, P(s), new Color(1f, 0.8f, 0.1f), 18, "C");
             Blip(r, P(g.city.policeSpawn), new Color(0.3f, 0.5f, 1f), 16, "P");
             Blip(r, P(g.city.hospitalSpawn), new Color(1f, 0.35f, 0.35f), 16, "+");
             foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) Blip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
@@ -872,7 +872,7 @@ namespace Kirvana
                 LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
             }
             else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
-            LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "$", "Yan görevler (taksi, teslimat, yarış)", ls);
+            LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "C", "Yan görevler (taksi, teslimat, yarış)", ls);
             for (int i = 0; i < Shops.Names.Length; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
             LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
             LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);

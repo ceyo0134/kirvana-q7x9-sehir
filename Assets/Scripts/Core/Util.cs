@@ -360,7 +360,7 @@ namespace Kirvana
 
         public static string Money(int m)
         {
-            return "$" + m.ToString("N0").Replace(",", ".");
+            return m.ToString("N0").Replace(",", ".") + " Cenox";   // oyunun para birimi: Cenox
         }
     }
 }

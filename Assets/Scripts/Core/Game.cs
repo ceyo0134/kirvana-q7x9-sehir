@@ -752,6 +752,7 @@ namespace Kirvana
         public void HurtPlayer(float dmg)
         {
             if (state != GameState.Playing) return;
+            if (NoDamage) return;   // yarista olmezsin
             if (armor > 0f)
             {
                 float a = Mathf.Min(armor, dmg * 0.7f);
@@ -854,6 +855,17 @@ namespace Kirvana
             Story.I.OnPlayerDown();
             if (hasGun && ammo > 0) { ammo = 0; Message("Ceza: " + Util.Money(fee) + "\nSilahına el konuldu, mermilerin gitti.", 4f); }
             if (inCar) ExitCar(true);
+        }
+
+        /// <summary>Yaris ve yaris benzeri etkinliklerde arabana hasar islemez, patlamazsin (pist, dag, online yaris, drift kapismasi).</summary>
+        public bool NoDamage
+        {
+            get
+            {
+                if (Race.I != null && Race.I.Active) return true;
+                if (Online.InRoom && Online.I != null && Online.I.partyKind == Online.PartyDrift) return true;
+                return false;
+            }
         }
 
         float fallT;
