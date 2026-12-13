@@ -3,14 +3,6 @@ name: Uzak Tarayici
 on:
   workflow_dispatch:
     inputs:
-      email:
-        description: giris e-postasi
-        required: false
-        default: ''
-      sifre:
-        description: giris sifresi
-        required: false
-        default: ''
       sure:
         description: dakika
         required: false
@@ -24,16 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Gizli bilgileri maskele
-        run: |
-          echo "::add-mask::${{ inputs.email }}"
-          echo "::add-mask::${{ inputs.sifre }}"
       - uses: actions/checkout@v4
       - run: pip install -U playwright && python3 -m playwright install --with-deps chromium
       - name: Tarayiciyi calistir
         env:
-          U_EMAIL: ${{ inputs.email }}
-          U_PASS: ${{ inputs.sifre }}
+          U_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          U_PASS: ${{ secrets.UNITY_PASSWORD }}
           SURE_DK: ${{ inputs.sure }}
           REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: xvfb-run -a -s "-screen 0 1366x900x24" python3 tools/uzak_tarayici.py

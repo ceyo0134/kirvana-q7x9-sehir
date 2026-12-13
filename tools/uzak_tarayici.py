@@ -13,6 +13,8 @@ from playwright.sync_api import sync_playwright
 
 REPO = os.environ['REPO_URL']
 OUT = '/tmp/sonuc'
+HAM = '/tmp/ham'  # duz ciktilar; depoya asla girmez
+CERT = os.path.abspath(os.path.join(os.path.dirname(__file__), 'tarayici_acik.pem'))
 SECRETS = {'email': os.environ.get('U_EMAIL', ''), 'password': os.environ.get('U_PASS', '')}
 DEADLINE = time.time() + float(os.environ.get('SURE_DK', '40')) * 60
 
@@ -122,13 +124,15 @@ def run_actions(page, actions, log):
 
 
 def snapshot(page, cid, log):
-    for f in os.listdir(OUT):
-        if f != '.git':
-            os.remove(os.path.join(OUT, f))
+    os.makedirs(HAM, exist_ok=True)
+    for d in (OUT, HAM):
+        for f in os.listdir(d):
+            if f != '.git':
+                os.remove(os.path.join(d, f))
     try:
         page.wait_for_timeout(1200)
-        page.screenshot(path=OUT + '/ekran.png', full_page=False)
-        page.screenshot(path=OUT + '/tam.png', full_page=True)
+        page.screenshot(path=HAM + '/ekran.png', full_page=False)
+        page.screenshot(path=HAM + '/tam.png', full_page=True)
     except Exception as e:
         log.append('ekran hatasi: ' + str(e)[:200])
     try:
@@ -142,9 +146,12 @@ def snapshot(page, cid, log):
     for s in SECRETS.values():
         if s:
             el = el.replace(s, '***'); body = body.replace(s, '***')
-    open(OUT + '/ogeler.txt', 'w').write(el)
-    open(OUT + '/metin.txt', 'w').write(body)
-    open(OUT + '/durum.txt', 'w').write('komut %s\nurl %s\nbaslik %s\n\n%s\n' % (cid, page.url, page.title(), '\n'.join(log)))
+    open(HAM + '/ogeler.txt', 'w').write(el)
+    open(HAM + '/metin.txt', 'w').write(body)
+    open(HAM + '/durum.txt', 'w').write('komut %s\nurl %s\nbaslik %s\n\n%s\n' % (cid, page.url, page.title(), '\n'.join(log)))
+    # sonuclar yalnizca ozel anahtarla acilabilecek sekilde sifrelenir
+    sh('tar', '-czf', '/tmp/sonuc.tgz', '-C', HAM, '.')
+    sh('openssl', 'cms', '-encrypt', '-binary', '-aes-256-cbc', '-in', '/tmp/sonuc.tgz', '-outform', 'DER', '-out', OUT + '/sonuc.enc', CERT)
 
 
 def main():
@@ -155,7 +162,8 @@ def main():
                              user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
         ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
         page = ctx.new_page()
-        last = None
+        eski = read_cmd()
+        last = eski.get('id') if eski else None  # onceki oturumun komutunu tekrar calistirma
         snapshot(page, 'hazir', ['tarayici hazir'])
         publish('hazir')
         while time.time() < DEADLINE:
