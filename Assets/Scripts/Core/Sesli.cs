@@ -1,5 +1,7 @@
 using System;
 using System.Threading.Tasks;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
 using Unity.Services.Vivox;
 using UnityEngine;
 
@@ -31,6 +33,8 @@ namespace Kirvana
             working = true;
             try
             {
+                if (UnityServices.State == ServicesInitializationState.Uninitialized) await UnityServices.InitializeAsync();
+                if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
                 if (!inited) { await VivoxService.Instance.InitializeAsync(); inited = true; }
                 if (!VivoxService.Instance.IsLoggedIn)
                     await VivoxService.Instance.LoginAsync(new LoginOptions { DisplayName = Account.I != null ? Account.I.username : "oyuncu" });
@@ -39,7 +43,8 @@ namespace Kirvana
             }
             catch (Exception e)
             {
-                error = "Sesli arama şu an kullanılamıyor.";
+                string m = e.Message ?? ""; if (m.Length > 70) m = m.Substring(0, 70);
+                error = "Sesli arama kullanılamıyor: " + m;
                 Debug.Log("Vivox: " + e.Message);
             }
             working = false;
