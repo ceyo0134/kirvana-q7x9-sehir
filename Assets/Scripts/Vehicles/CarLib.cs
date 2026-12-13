@@ -94,8 +94,22 @@ namespace Kirvana
             return Civil[Mathf.Clamp(i, 0, n - 1)];
         }
 
+        /// <summary>Galeride satilanlar: siradan + super + motosiklet/scooter/bisiklet/tir/cekici.</summary>
+        public static CarDef[] ForSale()
+        {
+            CarDef[] all = new CarDef[Civil.Length + Heroes.Length + OzelArac.All.Length];
+            Civil.CopyTo(all, 0);
+            Heroes.CopyTo(all, Civil.Length);
+            OzelArac.All.CopyTo(all, Civil.Length + Heroes.Length);
+            return all;
+        }
+
         public static CarDef RandomParked(System.Random r)
         {
+            double pb = r.NextDouble();
+            if (pb < 0.05) return OzelArac.Scooter;
+            if (pb < 0.08) return OzelArac.Bisiklet;
+            if (pb < 0.1) return OzelArac.Motor;
             if (r.NextDouble() < 0.05) return Heroes[r.Next(Heroes.Length)];
             return Civil[r.Next(Civil.Length)];
         }
@@ -106,6 +120,7 @@ namespace Kirvana
             foreach (CarDef d in Civil) if (d.model == model) return d;
             foreach (CarDef d in PoliceCars) if (d.model == model) return d;
             if (Taxi.model == model) return Taxi;
+            foreach (CarDef d in OzelArac.All) if (d.model == model) return d;
             if (Bus.model == model) return Bus;
             return null;
         }
@@ -123,13 +138,15 @@ namespace Kirvana
 
         public static Vehicle Spawn(CarDef d, Vector3 pos, float yaw)
         {
-            GameObject prefab = Prefab(d.model);
+            GameObject prefab = OzelArac.Is(d.model) ? null : Prefab(d.model);
             GameObject go;
             if (prefab != null) go = Object.Instantiate(prefab, pos, Quaternion.Euler(0, yaw, 0));
+            else if (OzelArac.Is(d.model)) go = OzelArac.Build(d.model, pos, yaw);
             else go = FallbackCar(pos, yaw);
             go.name = d.name;
             Vehicle v = go.AddComponent<Vehicle>();
             v.Init(d);
+            if (OzelArac.TwoWheel(d.model)) go.AddComponent<IkiTeker>();
             return v;
         }
 

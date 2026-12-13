@@ -31,7 +31,9 @@ namespace Kirvana
         public static bool nitroToggle;        // nitroya basili tutmak yerine dokun-ac/kapat
         public static bool assist;             // surus yardimi (virajda yavaslama)
         public static bool reduceMotion;       // hareketi azalt
-        public static int slow;                // yavas mod (sadece offline): 0 %100, 1 %75, 2 %50
+        public static int slow;
+        public static int gauge;               // gosterge temasi: 0 klasik, 1 neon, 2 spor, 3 retro, 4 sade
+        public static readonly string[] GaugeNames = { "Klasik", "Neon", "Spor", "Retro", "Sade" };                // yavas mod (sadece offline): 0 %100, 1 %75, 2 %50
         public static float TextScale { get { return textSize == 2 ? 1.3f : textSize == 1 ? 1.15f : 1f; } }
         public static float SlowFactor { get { return slow == 2 ? 0.5f : slow == 1 ? 0.75f : 1f; } }
         public static bool CalmCamera { get { return epi || reduceMotion; } }
@@ -86,6 +88,7 @@ namespace Kirvana
             assist = PlayerPrefs.GetInt("e_yardim", 0) == 1;
             reduceMotion = PlayerPrefs.GetInt("e_hareket", 0) == 1;
             slow = PlayerPrefs.GetInt("e_yavas", 0);
+            gauge = PlayerPrefs.GetInt("a_gosterge", 0);
             AudioListener.volume = volume;
         }
 
@@ -124,6 +127,8 @@ namespace Kirvana
             PlayerPrefs.SetInt("e_yardim", assist ? 1 : 0);
             PlayerPrefs.SetInt("e_hareket", reduceMotion ? 1 : 0);
             PlayerPrefs.SetInt("e_yavas", slow);
+            gauge = (gauge % GaugeNames.Length + GaugeNames.Length) % GaugeNames.Length;
+            PlayerPrefs.SetInt("a_gosterge", gauge);
             PlayerPrefs.Save();
             AudioListener.volume = volume;
         }

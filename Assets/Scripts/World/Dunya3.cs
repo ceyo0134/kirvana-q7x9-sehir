@@ -47,6 +47,7 @@ namespace Kirvana
             reserved.Add(Rect.MinMaxRect(46f, CinemaC.z - 100f, CinemaC.x + 110f, CinemaC.z + 100f));
             reserved.Add(Rect.MinMaxRect(ThruC.x - 60f, ThruC.z - 50f, 32f, ThruC.z + 50f));
             reserved.Add(Rect.MinMaxRect(-32f, WashC.z - 40f, WashC.x + 50f, WashC.z + 40f));
+            reserved.Add(Rect.MinMaxRect(40f, 525f, 85f, 572f));   // dyno
             reserved.Add(Rect.MinMaxRect(1000f, BEACH_Z0 - 20f, 1400f, BEACH_Z1 + 20f));
         }
 

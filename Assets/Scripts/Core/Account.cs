@@ -421,6 +421,7 @@ namespace Kirvana
             d.missions = g != null ? g.missionsDone : 0;
             foreach (CarDef c in CarLib.Heroes) Collect(d, c.model);
             foreach (CarDef c in CarLib.Civil) Collect(d, c.model);
+            foreach (CarDef c in OzelArac.All) Collect(d, c.model);
             for (int i = 0; i < Garages.Names.Length; i++)
             {
                 d.garajAl.Add(PlayerPrefs.GetInt("garaj_al_" + i, 0));
@@ -474,6 +475,7 @@ namespace Kirvana
                 }
             foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
+            foreach (CarDef c in OzelArac.All) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);
             for (int i = 0; i < Garages.Names.Length; i++)
             {

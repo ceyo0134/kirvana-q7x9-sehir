@@ -210,7 +210,8 @@ namespace Kirvana
             System.Text.StringBuilder b = new System.Text.StringBuilder();
             foreach (char c in s)
                 if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '-') { if (b.Length < 8) b.Append(c); }
-            return b.ToString();
+            string res = b.ToString();
+            return Kufur.Var(res) ? "" : res;   // uygunsuz plaka kabul edilmez
         }
 
         static void DrawText(Color32[] px, int w, int h, string text, int x0, int y0, int sc, Color32 col)
@@ -1717,7 +1718,7 @@ namespace Kirvana
                 flameL = Prims.Part(PrimitiveType.Cube, transform, new Vector3(-0.35f, 0.36f, z), new Vector3(0.11f, 0.11f, 0.3f), fm).transform;
                 flameR = Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.35f, 0.36f, z), new Vector3(0.11f, 0.11f, 0.3f), fm).transform;
             }
-            popT = 0.07f + UnityEngine.Random.value * 0.05f;
+            popT = Erisim.AllowFlash() ? 0.07f + UnityEngine.Random.value * 0.05f : 0f;   // epilepsi guvenli: alev yok, sadece ses
             if (popClip == null) popClip = MakePop();
             if (popSrc == null)
             {

@@ -141,6 +141,8 @@ namespace Kirvana
             gameObject.AddComponent<Gece>();
             gameObject.AddComponent<Hava>();
             gameObject.AddComponent<Radyo>();
+            gameObject.AddComponent<Isler>();
+            gameObject.AddComponent<Atolye>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();

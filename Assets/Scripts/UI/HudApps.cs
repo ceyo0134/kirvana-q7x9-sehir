@@ -85,6 +85,7 @@ namespace Kirvana
                 case 18: LetterPage(g, x, y, w, a); break;
                 case 19: RecentPage(g, x, y, w, a); break;
                 case 20: CenoxPage(g, x, y, w, a); break;
+                case 21: JobsPage(g, x, y, w, a); break;
             }
         }
 
@@ -493,6 +494,37 @@ namespace Kirvana
                 Shadow(new Rect(row.x + 10 * S, row.y + 46 * S, row.width - 20 * S, 40 * S), string.IsNullOrEmpty(m.cevap) ? Loc.T("Cevap bekleniyor...") : Loc.T("Kurucu:") + " " + m.cevap, St(sLeft, 14, -1, -1, 1), string.IsNullOrEmpty(m.cevap) ? new Color(1, 1, 1, 0.5f) : new Color(1f, 0.85f, 0.35f));
             }
             GUI.EndScrollView();
+        }
+
+        // ---------------------------------------------------------------- Isler
+        void JobsPage(Game g, float x, float y, float w, Rect a)
+        {
+            Isler j = Isler.I;
+            if (j == null) return;
+            if (j.job != Isler.Job.None)
+            {
+                Shadow(new Rect(x, y, w, 34 * S), Isler.Names[(int)j.job], St(sLeft, 24), new Color(1f, 0.85f, 0.35f)); y += 40 * S;
+                Shadow(new Rect(x, y, w, 30 * S), Loc.T("Tamamlanan:") + " " + j.done + "    " + Loc.T("Kazanç:") + " " + Util.Money(j.earned), St(sLeft, 18), Color.white); y += 40 * S;
+                Shadow(new Rect(x, y, w, 60 * S), Missions.I != null ? Missions.I.objective : "", St(sLeft, 16, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.8f)); y += 70 * S;
+                if (Btn(new Rect(x, y, w, 60 * S), "İŞİ BIRAK", St(sBtn, 20))) j.Quit();
+                return;
+            }
+            Shadow(new Rect(x, y, w, 50 * S), "Bir meslek seç: iş aracı yanına gelir, hedefler haritada görünür.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f));
+            y += 54 * S;
+            for (int i = 1; i < Isler.Names.Length; i++)
+            {
+                Rect r = new Rect(x, y, w, 108 * S);
+                RoundBox(r, new Color(0.35f, 0.7f, 0.3f, 0.18f));
+                Shadow(new Rect(r.x + 12 * S, r.y + 4 * S, r.width - 150 * S, 30 * S), Isler.Names[i], St(sLeft, 20), Color.white);
+                Shadow(new Rect(r.x + 12 * S, r.y + 36 * S, r.width - 150 * S, 68 * S), Isler.Descs[i], St(sLeft, 14, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f));
+                if (Btn(new Rect(r.xMax - 130 * S, r.y + 24 * S, 120 * S, 60 * S), "BAŞLA", St(sBtn, 18)))
+                {
+                    string res = j.Start_((Isler.Job)i);
+                    if (res != null) Msg(res); else { g.SetState(GameState.Playing); return; }
+                }
+                y += 116 * S;
+                if (y > Bottom(a) - 110 * S) break;
+            }
         }
 
         // ---------------------------------------------------------------- Cenox gonder

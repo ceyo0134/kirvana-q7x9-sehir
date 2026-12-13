@@ -168,7 +168,7 @@ namespace Kirvana
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p)) return true;
+            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p) || Atolye.airBtns.Contains(p)) return true;
             if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
@@ -559,14 +559,61 @@ namespace Kirvana
         void CarInfo(Vehicle v)
         {
             int kmh = Mathf.RoundToInt((v.Drifting ? v.Speed : Mathf.Abs(v.ForwardSpeed)) * 3.6f);   // driftte yana kayarken de gercek hiz
-            Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", St(sCenter, 40), Color.white);
-            Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, St(sCenter, 19), new Color(1, 1, 1, 0.85f));
+            Gauge(v, kmh);
             Bar(new Rect(W * 0.5f - 85 * S, H - 22 * S, 80 * S, 9 * S), v.health / 1000f, new Color(0.95f, 0.6f, 0.15f));
             Bar(new Rect(W * 0.5f + 5 * S, H - 22 * S, 80 * S, 9 * S), v.nitro, new Color(0.3f, 0.6f, 1f));
             if (v.driftScore > 12f)
                 Shadow(new Rect(W * 0.5f - 200 * S, H * 0.62f, 400 * S, 50 * S), "DRİFT  " + Mathf.RoundToInt(v.driftScore), St(sCenter, 34), new Color(1f, 0.85f, 0.25f));
             if (v.airT > 0.6f)
                 Shadow(new Rect(W * 0.5f - 200 * S, H * 0.55f, 400 * S, 50 * S), "HAVADA! " + v.airT.ToString("0.0") + " sn", St(sCenter, 30), Color.white);
+        }
+
+        /// <summary>Hiz gostergesi: 5 tema (Ayarlar > Grafik).</summary>
+        void Gauge(Vehicle v, int kmh)
+        {
+            float ratio = Mathf.Clamp01(Mathf.Abs(v.ForwardSpeed) / Mathf.Max(1f, v.def.maxSpeed));
+            switch (Ayarlar.gauge)
+            {
+                case 1:   // neon: yay seklinde noktalar
+                    {
+                        Vector2 c = new Vector2(W * 0.5f, H - 40 * S);
+                        for (int i = 0; i < 24; i++)
+                        {
+                            float u = i / 23f, ang = Mathf.Lerp(200f, -20f, u) * Mathf.Deg2Rad;
+                            Vector2 p = c + new Vector2(Mathf.Cos(ang), -Mathf.Sin(ang)) * 92 * S;
+                            GUI.color = u <= ratio ? Color.Lerp(new Color(0.1f, 1f, 0.95f), new Color(1f, 0.2f, 0.9f), u) : new Color(1, 1, 1, 0.15f);
+                            GUI.DrawTexture(new Rect(p.x - 6 * S, p.y - 6 * S, 12 * S, 12 * S), tDisc);
+                        }
+                        GUI.color = Color.white;
+                        Shadow(new Rect(W * 0.5f - 120 * S, H - 100 * S, 240 * S, 50 * S), kmh.ToString(), St(sCenter, 44), new Color(0.5f, 1f, 1f));
+                        Shadow(new Rect(W * 0.5f - 120 * S, H - 56 * S, 240 * S, 24 * S), "km/h", St(sCenter, 16), new Color(1f, 0.5f, 1f));
+                        break;
+                    }
+                case 2:   // spor: buyuk rakam + devir cubugu
+                    {
+                        Rect bar = new Rect(W * 0.5f - 160 * S, H - 112 * S, 320 * S, 12 * S);
+                        Box(bar, new Color(0, 0, 0, 0.5f));
+                        float rpm = Mathf.Repeat(ratio * 5.5f, 1f) * 0.85f + 0.15f;
+                        Box(new Rect(bar.x, bar.y, bar.width * rpm, bar.height), rpm > 0.85f ? new Color(1f, 0.15f, 0.1f) : new Color(1f, 0.75f, 0.1f));
+                        Shadow(new Rect(W * 0.5f - 160 * S, H - 98 * S, 320 * S, 56 * S), kmh.ToString(), St(sCenter, 50), new Color(1f, 0.25f, 0.2f));
+                        Shadow(new Rect(W * 0.5f + 70 * S, H - 66 * S, 100 * S, 24 * S), "KM/H", St(sLeft, 15), Color.white);
+                        break;
+                    }
+                case 3:   // retro: amber dijital
+                    {
+                        Rect r = new Rect(W * 0.5f - 110 * S, H - 100 * S, 220 * S, 62 * S);
+                        Box(r, new Color(0.08f, 0.04f, 0f, 0.85f));
+                        Shadow(r, kmh.ToString("000") + " km/h", St(sCenter, 36), new Color(1f, 0.65f, 0.1f));
+                        break;
+                    }
+                case 4:   // sade
+                    Shadow(new Rect(W * 0.5f - 100 * S, H - 74 * S, 200 * S, 30 * S), kmh + " km/h", St(sCenter, 24), new Color(1, 1, 1, 0.85f));
+                    return;
+                default:
+                    Shadow(new Rect(W * 0.5f - 160 * S, H - 96 * S, 320 * S, 50 * S), kmh + " km/h", St(sCenter, 40), Color.white);
+                    break;
+            }
+            Shadow(new Rect(W * 0.5f - 220 * S, H - 52 * S, 440 * S, 28 * S), v.def.name, St(sCenter, 19), new Color(1, 1, 1, 0.85f));
         }
 
         void Objective(Game g)
@@ -859,6 +906,8 @@ namespace Kirvana
                 Blip(r, P(City.CinemaC), new Color(0.7f, 0.3f, 0.9f), 16, "S");
                 Blip(r, P(City.ThruC), new Color(0.95f, 0.35f, 0.2f), 16, "Y");
                 Blip(r, P(City.WashC), new Color(0.2f, 0.7f, 0.95f), 16, "W");
+                Blip(r, P(Atolye.DynoC), new Color(0.95f, 0.3f, 0.1f), 16, "D");
+                Blip(r, P(Atolye.KursC), new Color(0.2f, 0.6f, 1f), 16, "E");
             }
             Shops sh = Shops.I;
             if (sh != null)
@@ -923,6 +972,7 @@ namespace Kirvana
                 LegendRow(lx, ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası (F: feribot)", ls0);
                 LegendRow(lx, ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı · O: otopark", ls0);
                 LegendRow(lx, ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema · Y: burger · W: yıkama", ls0);
+                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.3f, 0.1f), "D", "Dyno · E: ehliyet kursu", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls0);
             }
@@ -971,9 +1021,7 @@ namespace Kirvana
                 sh.galUserPitch = Mathf.Clamp(sh.galUserPitch + ev.delta.y * 0.15f, -8f, 45f);
                 ev.Use();
             }
-            CarDef[] all = new CarDef[CarLib.Heroes.Length + CarLib.Civil.Length];
-            CarLib.Civil.CopyTo(all, 0);
-            CarLib.Heroes.CopyTo(all, CarLib.Civil.Length);
+            CarDef[] all = CarLib.ForSale();
             System.Array.Sort(all, (a, b) => a.price.CompareTo(b.price));
             if (sh.galCar == null) sh.GalleryShow(all[0]);
             CarDef cur = sh.galDef ?? all[0];
@@ -1189,9 +1237,7 @@ namespace Kirvana
             if (k == ShopKind.Galeri)
             {
                 Rect view = new Rect(x, y, w, panel.yMax - y - 110 * S);
-                CarDef[] all = new CarDef[CarLib.Heroes.Length + CarLib.Civil.Length];
-                CarLib.Civil.CopyTo(all, 0);
-                CarLib.Heroes.CopyTo(all, CarLib.Civil.Length);
+                CarDef[] all = CarLib.ForSale();
                 System.Array.Sort(all, (a, b) => a.price.CompareTo(b.price));
                 float rowH = 64 * S;
                 Rect content = new Rect(0, 0, w - 30 * S, all.Length * rowH);
@@ -2006,8 +2052,8 @@ namespace Kirvana
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
             string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA",
-                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER" };
-            int pg = Mathf.Clamp(phonePage, 0, 20);
+                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER", "İŞLER" };
+            int pg = Mathf.Clamp(phonePage, 0, 21);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
             if (pg > 0 && titles[pg] != "")
             {
@@ -2916,6 +2962,7 @@ namespace Kirvana
                 SettingRow(a, ref y, "FPS sınırı", fps.ToString(), () => g.ApplyFps(fps == 120 ? 90 : 60), () => g.ApplyFps(fps == 60 ? 90 : 120));
                 ToggleRow(a, ref y, "FPS sayacı", showFps, () => { showFps = !showFps; PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0); });
                 ToggleRow(a, ref y, "Drift dumanı", Ayarlar.smoke, () => Ayarlar.smoke = !Ayarlar.smoke);
+                SettingRow(a, ref y, "Gösterge teması", Ayarlar.GaugeNames[Ayarlar.gauge], () => Ayarlar.gauge--, () => Ayarlar.gauge++);
             }
             else if (setTab == 1)
             {

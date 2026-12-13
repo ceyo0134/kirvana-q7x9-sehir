@@ -186,6 +186,7 @@ namespace Kirvana
             List<CarDef> l = new List<CarDef>();
             foreach (CarDef d in CarLib.Heroes) if (Owned(d.model)) l.Add(d);
             foreach (CarDef d in CarLib.Civil) if (Owned(d.model)) l.Add(d);
+            foreach (CarDef d in OzelArac.All) if (Owned(d.model)) l.Add(d);
             l.Sort((a, b) => b.price.CompareTo(a.price));
             return l;
         }
