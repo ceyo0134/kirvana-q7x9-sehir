@@ -19,10 +19,12 @@ namespace Kirvana
         bool lampsBuilt;
         float baseExposure = -1f;
 
+        public static int forceMin = -1;   // test turu icin
         public static int Minutes
         {
             get
             {
+                if (forceMin >= 0) return forceMin;
                 long s = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 return (int)((s + 9 * 60) % 1440);   // acilista sabah olmasin diye kucuk kayma
             }

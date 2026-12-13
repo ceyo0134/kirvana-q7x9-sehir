@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -55,6 +55,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-spoyler") >= 0) t.spoilerOnly = true;
             if (System.Array.IndexOf(a, "-kit") >= 0) t.kitOnly = true;
             if (System.Array.IndexOf(a, "-logo") >= 0) t.logoOnly = true;
+            if (System.Array.IndexOf(a, "-yeni") >= 0) t.newOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1071,6 +1072,96 @@ namespace Kirvana
         }
 
         /// <summary>Marka logosu kontrolu: her araba (ve ozel kiti) tam onden ve tam arkadan yakin fotograf.</summary>
+        /// <summary>54 yeni ozelligin ekran goruntusu turu (sesli arama haric).</summary>
+        IEnumerator NewFeatureTest()
+        {
+            Game g = Game.I;
+            int errs = 0;
+            Application.logMessageReceived += (c, st, tp) => { if (tp == LogType.Exception || tp == LogType.Error) { errs++; if (errs < 40) L("HATA: " + c + " | " + (st.Length > 300 ? st.Substring(0, 300) : st)); } };
+            Ayarlar.epiAsked = true;
+            yield return W(3f);
+            yield return Shot("n01_ana_menu");
+            Hud.menuPage = 6; yield return W(0.6f); yield return Shot("n02_bolumler");
+            Hud.menuPage = 7; yield return W(0.6f); yield return Shot("n03_garaj");
+            Hud.menuPage = 0;
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            // telefon
+            Hud.phonePage = 0; g.SetState(GameState.Phone); yield return W(0.6f); yield return Shot("n04_telefon");
+            int[] pages = { 14, 15, 21, 22, 23, 10, 11, 12, 13, 18 };
+            foreach (int pg in pages) { Hud.phonePage = pg; yield return W(0.4f); yield return Shot("n05_tel_" + pg); }
+            Bildirim.Push("mesaj", "Test", "Bildirim perdesi denemesi", 12);
+            Hud.phonePage = 0; yield return W(0.3f);
+            g.SetState(GameState.Playing); yield return W(0.5f); yield return Shot("n06_bildirim_afis");
+            // harita
+            g.SetState(GameState.Map); yield return W(0.6f); yield return Shot("n07_harita"); g.SetState(GameState.Playing);
+            // mekanlar
+            Vector3[] spots = { City.IslandC + new Vector3(0, 60, -200), City.BeachC + new Vector3(-60, 25, 0), City.GarageC + new Vector3(50, 35, 50), City.MeetC + new Vector3(0, 40, -60), City.CinemaC + new Vector3(-90, 20, 0), City.ThruC + new Vector3(60, 25, 50), City.WashC + new Vector3(40, 20, -40), Atolye.DynoC + new Vector3(30, 15, -30), Akrobasi.C + new Vector3(0, 60, -150), City.FerryMain + new Vector3(-40, 30, -40) };
+            Vector3[] looks = { City.IslandC, City.BeachC, City.GarageC, City.MeetC, City.CinemaScreen, City.ThruC, City.WashC, Atolye.DynoC, Akrobasi.C, City.FerryMain + new Vector3(80, 0, 0) };
+            string[] names = { "ada", "plaj", "otopark", "bulusma", "sinema", "burger", "yikama", "dyno", "akrobasi", "feribot" };
+            Hud.hideAll = true;
+            for (int i = 0; i < spots.Length; i++)
+            {
+                g.player.Teleport(looks[i] + Vector3.up * 0.5f, 0f);
+                yield return W(1.2f);
+                Cam(spots[i], looks[i]);
+                yield return W(0.4f);
+                yield return Shot("n08_" + names[i]);
+            }
+            Hud.hideAll = false;
+            // gece + yagmur + sis
+            g.player.Teleport(new Vector3(City.BC(3) - 3f, City.CURB + 0.1f, City.BC(3) - 30.5f), 90f);
+            yield return W(1f);
+            Gece.forceMin = 23 * 60; yield return W(2.5f); g.rig.SnapBehind(); yield return W(0.5f); yield return Shot("n09_gece");
+            Gece.forceMin = 13 * 60; Hava.forceState = 2; yield return W(2.5f); yield return Shot("n10_yagmur");
+            Hava.forceState = 3; yield return W(2.5f); yield return Shot("n11_sis");
+            Hava.forceState = 0; yield return W(1.5f);
+            // araclar
+            foreach (CarDef d in OzelArac.All)
+            {
+                Vector3 sp; float yaw;
+                if (!Roads.FreeLaneSpot(g.PlayerPos + Vector3.forward * 20f, 100f, Vector3.zero, out sp, out yaw)) continue;
+                Vehicle v = CarLib.Spawn(d, sp, yaw);
+                if (g.inCar) g.ExitCar(true);
+                g.EnterCar(v);
+                Hud.gas = true; Hud.steer = 0.4f;
+                for (int k = 0; k < 40; k++) { Hud.gas = true; Hud.steer = 0.4f; yield return null; }
+                yield return W(1.5f);
+                yield return Shot("n12_arac_" + d.model);
+                L(d.model + " hiz=" + v.Speed.ToString("0.0") + " egim=" + Vector3.Angle(v.transform.up, Vector3.up).ToString("0"));
+                g.ExitCar(true);
+                Destroy(v.gameObject);
+            }
+            // gosterge temalari
+            Vehicle tc = CarLib.Spawn(CarLib.Starter, g.PlayerPos + Vector3.forward * 6f, 0f);
+            g.EnterCar(tc);
+            for (int i = 0; i < 5; i++) { Ayarlar.gauge = i; yield return W(0.3f); yield return Shot("n13_gosterge_" + i); }
+            Ayarlar.gauge = 0;
+            // meslek
+            g.ExitCar(true);
+            string jr = Isler.I.Start_(Isler.Job.Taksi);
+            L("taksi isi: " + (jr ?? "basladi"));
+            yield return W(2f); yield return Shot("n14_taksi_isi");
+            Isler.I.Quit();
+            // bolum
+            yield return W(1f);
+            string br = Bolumler.I.Begin(0, 0);
+            L("bolum: " + (br ?? "basladi"));
+            yield return W(2.5f); yield return Shot("n15_bolum_park");
+            Bolumler.I.Quit();
+            // ayarlar
+            g.SetState(GameState.Paused); Hud.menuPage = 1;
+            for (int i = 0; i < 5; i++) { Hud.setTab = i; yield return W(0.4f); yield return Shot("n16_ayar_" + i); }
+            Hud.menuPage = 0; g.SetState(GameState.Playing);
+            // galerici
+            yield return W(1f);
+            string gr = Galerici.I.Enter();
+            L("galerici: " + (gr ?? "acildi"));
+            yield return W(2f); yield return Shot("n17_galerici");
+            L("yeni ozellik testi bitti, hata sayisi: " + errs);
+        }
+
         IEnumerator LogoTest()
         {
             Game g = Game.I;
@@ -1242,6 +1333,7 @@ namespace Kirvana
             if (spoilerOnly) { yield return SpoilerTest(); Application.Quit(); yield break; }
             if (kitOnly) { yield return KitTest(); Application.Quit(); yield break; }
             if (logoOnly) { yield return LogoTest(); Application.Quit(); yield break; }
+            if (newOnly) { yield return NewFeatureTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);

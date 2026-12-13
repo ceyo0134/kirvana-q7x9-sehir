@@ -12,6 +12,7 @@ namespace Kirvana
         public static Hava I;
         public static float Rain, Fog, Cloud;       // 0..1 yumusak gecisli
         public static int State;                    // 0 acik, 1 bulutlu, 2 yagmur, 3 sis
+        public static int forceState = -1;          // test turu icin
         public static readonly string[] Names = { "Güneşli", "Bulutlu", "Yağmurlu", "Sisli" };
         ParticleSystem ps;
         AudioSource rainSnd;
@@ -78,8 +79,8 @@ namespace Kirvana
         {
             Game g = Game.I;
             if (g == null || g.city == null) return;
-            State = StateAt(System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            float dt = Time.unscaledDeltaTime * 0.05f;   // ~20 sn'de gecis
+            State = forceState >= 0 ? forceState : StateAt(System.DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            float dt = Time.unscaledDeltaTime * (forceState >= 0 ? 2f : 0.05f);   // ~20 sn'de gecis
             Rain = Mathf.MoveTowards(Rain, State == 2 ? 1f : 0f, dt);
             Fog = Mathf.MoveTowards(Fog, State == 3 ? 1f : 0f, dt);
             Cloud = Mathf.MoveTowards(Cloud, State == 1 ? 0.6f : State == 2 ? 1f : State == 3 ? 0.7f : 0f, dt);
