@@ -1,0 +1,35 @@
+name: Log izleyici
+
+on:
+  workflow_run:
+    workflows: ["APK Derle"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: APK Derle calistirma numarasi
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  oku:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hata satirlarini cikar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id || github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          for J in $(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id'); do
+            gh api "repos/$REPO/actions/jobs/$J/logs" > log.txt
+            grep -E 'error CS|Error|Exception|BuildFailed|FAILURE|What went wrong' log.txt | cut -c30-330 | awk '!s[$0]++' | head -30 > err.txt || true
+            [ -s err.txt ] || tail -30 log.txt | cut -c30-330 > err.txt
+            cat err.txt
+            M=$(head -c 3500 err.txt | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A",$0}')
+            echo "::error title=Derleme hatasi::$M"
+          done
