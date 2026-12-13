@@ -155,12 +155,13 @@ namespace Kirvana
         {
             MeshBuilder mb = new MeshBuilder(1);
             mb.Flat(0, -1400, -1400, 1400, 1400, -0.03f, 1f / 8f);
+            mb.Flat(0, 1400, -1400, WORLD_E + 20f, 1400, -0.03f, 1f / 8f);
             mb.Make("zemin", Static(), new[] { Mats.Tex("grass", new Color(0.85f, 0.9f, 0.8f)) }, false);
             GameObject col = new GameObject("zemin_col");
             col.transform.SetParent(root, false);
             BoxCollider bc = col.AddComponent<BoxCollider>();
-            bc.center = new Vector3(0, -0.5f, 0);
-            bc.size = new Vector3(2800, 1f, 2800);
+            bc.center = new Vector3((WORLD_E - 1400f) * 0.5f, -0.5f, 0);
+            bc.size = new Vector3(WORLD_E + 1400f + 40f, 1f, 2800);
         }
 
         void BuildRoads()
@@ -593,7 +594,7 @@ namespace Kirvana
 
         void BuildWalls()
         {
-            float e = WORLD;
+            float e = WORLD, xm = (WORLD_E - WORLD) * 0.5f, xw = WORLD_E + WORLD + 4f;
             for (int s = 0; s < 4; s++)
             {
                 GameObject w = new GameObject("duvar");
@@ -602,22 +603,23 @@ namespace Kirvana
                 bool alongX = s < 2;
                 float sg = s % 2 == 0 ? 1 : -1;
                 // dag arazisi kenarda 250 m'ye kadar yukseliyor: duvar onu da kapatmali (eskiden 30 m'de bitiyor, dagdan disari dusuluyordu)
-                bc.center = alongX ? new Vector3(0, 190, sg * e) : new Vector3(sg * e, 190, 0);
-                bc.size = alongX ? new Vector3(2 * e + 4, 420, 2) : new Vector3(2, 420, 2 * e + 4);
+                // dogu siniri denizde (ada icin) daha uzakta
+                bc.center = alongX ? new Vector3(xm, 190, sg * e) : new Vector3(sg > 0 ? WORLD_E : -e, 190, 0);
+                bc.size = alongX ? new Vector3(xw, 420, 2) : new Vector3(2, 420, 2 * e + 4);
             }
         }
 
         // ---------------- harita dokusu ----------------
-        public const float MAP_RANGE = 1400f;
+        public const float MAP_RANGE = 1850f, MAP_CX = 460f;   // harita dokusu: x -1390..2310, z -1850..1850
 
         public static Vector2 MapUV(Vector3 p)
         {
-            return new Vector2((p.x + MAP_RANGE) / (2 * MAP_RANGE), (p.z + MAP_RANGE) / (2 * MAP_RANGE));
+            return new Vector2((p.x - MAP_CX + MAP_RANGE) / (2 * MAP_RANGE), (p.z + MAP_RANGE) / (2 * MAP_RANGE));
         }
 
         void MakeMap()
         {
-            int S = 2048;
+            int S = 2560;
             float k = S / (2 * MAP_RANGE);
             Color32[] px = new Color32[S * S];
             Color32 outside = new Color32(56, 84, 52, 255), road = new Color32(60, 63, 70, 255), walk = new Color32(150, 150, 146, 255),
@@ -625,9 +627,10 @@ namespace Kirvana
                 pol = new Color32(60, 90, 200, 255), hos = new Color32(220, 80, 80, 255);
             for (int i = 0; i < px.Length; i++) px[i] = outside;
             PaintOutskirts(px, S, k, MAP_RANGE);
+            PaintExtras(px, S, k, MAP_RANGE);
             System.Action<float, float, float, float, Color32> fill = (x0, z0, x1, z1, c) =>
             {
-                int a0 = Mathf.Clamp((int)((x0 + MAP_RANGE) * k), 0, S - 1), a1 = Mathf.Clamp((int)((x1 + MAP_RANGE) * k), 0, S - 1);
+                int a0 = Mathf.Clamp((int)((x0 - MAP_CX + MAP_RANGE) * k), 0, S - 1), a1 = Mathf.Clamp((int)((x1 - MAP_CX + MAP_RANGE) * k), 0, S - 1);
                 int b0 = Mathf.Clamp((int)((z0 + MAP_RANGE) * k), 0, S - 1), b1 = Mathf.Clamp((int)((z1 + MAP_RANGE) * k), 0, S - 1);
                 for (int y = b0; y <= b1; y++)
                     for (int x = a0; x <= a1; x++) px[y * S + x] = c;

@@ -42,8 +42,8 @@ namespace Kirvana
         bool bloomSoft;
         /// <summary>Epilepsi guvenli modda bloom (parlama) yumusatilir.</summary>
         /// <summary>Oyun saati (dakika). Gece-gunduz dongusu eklenince ona baglanir.</summary>
-        public int ClockMinutes() { return 14 * 60 + (int)Time.time; }
-        public string WeatherText() { return Loc.T("Güneşli"); }
+        public int ClockMinutes() { return Gece.Minutes; }
+        public string WeatherText() { return Hava.Text; }
 
         public void SoftBloom()
         {
@@ -137,6 +137,10 @@ namespace Kirvana
             gameObject.AddComponent<Arkadas>();
             gameObject.AddComponent<Telefon>();
             gameObject.AddComponent<Kurucu>();
+            gameObject.AddComponent<Mekanlar>();
+            gameObject.AddComponent<Gece>();
+            gameObject.AddComponent<Hava>();
+            gameObject.AddComponent<Radyo>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -807,8 +811,28 @@ namespace Kirvana
         bool rideMoved;
 
         /// <summary>Bedava taksi: ekran kararir, oyuncu hedefe birakilir. Hata varsa mesaji dondurur.</summary>
+        public bool rideKeepCar;
+        public string rideTitle = "TAKSİ YOLDA...";
+        Quaternion rideRot = Quaternion.identity;
+
+        /// <summary>Feribot: araba (ya da yaya) karsi iskeleye gecer.</summary>
+        public string StartFerry(Vector3 dest, Vector3 faceDir, string name, int price)
+        {
+            if (state != GameState.Playing) return "Şimdi olmaz.";
+            if (Wanted.I != null && Wanted.I.stars > 0) return "Polis seni arıyor, feribota binemezsin!";
+            if (money < price) return Loc.T("Yetersiz Cenox!") + " (" + Util.Money(price) + ")";
+            money -= price;
+            rideDest = dest; rideName = name; rideDur = 7f; rideT = 0f; rideMoved = false;
+            rideKeepCar = true; rideTitle = "FERİBOT YOLDA...";
+            rideRot = Quaternion.LookRotation(faceDir);
+            SetState(GameState.Taxi);
+            Sfx.UI(Sfx.pickup, 0.6f);
+            return null;
+        }
+
         public string StartTaxi(Vector3 dest, string name)
         {
+            rideKeepCar = false; rideTitle = "TAKSİ YOLDA...";
             if (state != GameState.Phone && state != GameState.Playing) return "Şimdi olmaz.";
             if (Wanted.I != null && Wanted.I.stars > 0) return "Polis seni arıyor, taksi gelmez! Önce onları atlat.";
             if (Util.FlatDist(PlayerPos, dest) < 30f) return "Zaten oradasın.";
@@ -840,6 +864,19 @@ namespace Kirvana
             if (!rideMoved && rideT >= rideDur * 0.5f)
             {
                 rideMoved = true;
+                if (rideKeepCar && inCar && car != null)
+                {
+                    car.Teleport(rideDest + Vector3.up * 0.5f, rideRot);
+                    if (car.rb != null) { car.rb.velocity = Vector3.zero; car.rb.angularVelocity = Vector3.zero; }
+                    rig.SnapBehind();
+                    return;
+                }
+                if (rideKeepCar)
+                {
+                    player.Teleport(rideDest, rideRot.eulerAngles.y);
+                    rig.SnapBehind();
+                    return;
+                }
                 if (inCar && car != null) ExitCar(true);
                 Vector3 look = Vector3.zero - rideDest;
                 player.Teleport(rideDest, Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg);
@@ -848,7 +885,9 @@ namespace Kirvana
             if (rideT >= rideDur)
             {
                 SetState(GameState.Playing);
-                Message("Taksi seni bıraktı: " + rideName + "\n(Ücretsiz)", 3.5f);
+                if (rideKeepCar) Message(Loc.T("Feribot vardı:") + " " + rideName, 3f);
+                else Message("Taksi seni bıraktı: " + rideName + "\n(Ücretsiz)", 3.5f);
+                rideKeepCar = false;
             }
         }
 
@@ -903,7 +942,7 @@ namespace Kirvana
             if (Riding || city == null) return;
             Vector3 p = PlayerPos;
             float gh = City.GroundHeight(p.x, p.z);
-            bool outside = Mathf.Abs(p.x) > City.WORLD + 4f || Mathf.Abs(p.z) > City.WORLD + 4f;
+            bool outside = !City.InWorld(p);
             bool under = p.y < gh - 4f || p.y < -6f;
             if (outside || under) fallT += dt; else fallT = 0f;
             if (fallT > 0.25f) { fallT = 0f; Rescue("Dünyadan düştün! Seni en yakın yola getirdim."); }
@@ -914,7 +953,7 @@ namespace Kirvana
         {
             Vector3 p = PlayerPos;
             float lim = City.WORLD - 40f;
-            p.x = Mathf.Clamp(p.x, -lim, lim); p.z = Mathf.Clamp(p.z, -lim, lim);
+            p.x = Mathf.Clamp(p.x, -lim, City.WORLD_E - 40f); p.z = Mathf.Clamp(p.z, -lim, lim);
             Vector3 pos, dir; float hw;
             if (!Roads.Nearest(p, 6000f, out pos, out dir, out hw, true)) { pos = city.hospitalSpawn; dir = Vector3.forward; hw = 0f; }
             Vector3 right = new Vector3(dir.z, 0f, -dir.x);

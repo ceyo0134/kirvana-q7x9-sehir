@@ -223,6 +223,7 @@ namespace Kirvana
             float townW = townCenter.x - 1.5f * TOWN_PITCH - TOWN_ROAD;
             AddRoad("Liman yolu", Line(new Vector3(hwOut, 0, 39f), new Vector3(townW, 0, 39f), 6f), LINK_HALF, false);
             AddRoad("Pist yolu", Line(new Vector3(39f, 0, -hwOut), new Vector3(39f, 0, -792f), 6f), LINK_HALF, false);
+            AddCoastRoads();
 
             // 2) dag arazisi + dag yolu
             BuildMountain(hwOut);
@@ -318,6 +319,7 @@ namespace Kirvana
             BuildTown();
             BuildTrackside();
             BuildRoadside(hw);
+            BuildExtras();
         }
 
         static List<Vector3> ShiftPath(List<Vector3> p, float d)
@@ -570,11 +572,20 @@ namespace Kirvana
             GameObject sw = new GameObject("deniz_duvari");
             sw.transform.SetParent(root, false);
             BoxCollider swc = sw.AddComponent<BoxCollider>();
-            swc.center = new Vector3(sea + 1f, 10f, (-WORLD + TER_Z0) / 2f);
-            swc.size = new Vector3(2f, 40f, TER_Z0 + WORLD);
+            swc.center = new Vector3(sea + 1f, 10f, (BEACH_Z1 + TER_Z0) / 2f);
+            swc.size = new Vector3(2f, 40f, TER_Z0 - BEACH_Z1);
+            Col(sw, new Vector3(sea, -10f, -WORLD), new Vector3(sea + 2f, 30f, BEACH_Z0));
+            Col(sw, new Vector3(BEACH_X1, -10f, BEACH_Z0), new Vector3(BEACH_X1 + 2f, 30f, BEACH_Z1));
+            Col(sw, new Vector3(sea, -10f, BEACH_Z0 - 2f), new Vector3(BEACH_X1 + 2f, 30f, BEACH_Z0));
+            Col(sw, new Vector3(sea, -10f, BEACH_Z1), new Vector3(BEACH_X1 + 2f, 30f, BEACH_Z1 + 2f));
             mb.Attach(go, BlockMats());
             MeshBuilder wb = new MeshBuilder(1);
-            wb.Flat(0, sea, -WORLD, WORLD + 40f, WORLD, 0.1f, 1f / 20f);
+            // deniz: dogu sinirina kadar, adanin alti bos
+            float ix0 = IslandC.x - ISL_HX, ix1 = IslandC.x + ISL_HX, iz0 = IslandC.z - ISL_HZ, iz1 = IslandC.z + ISL_HZ;
+            wb.Flat(0, sea, -WORLD, ix0, WORLD, 0.1f, 1f / 20f);
+            wb.Flat(0, ix1, -WORLD, WORLD_E + 40f, WORLD, 0.1f, 1f / 20f);
+            wb.Flat(0, ix0, -WORLD, ix1, iz0, 0.1f, 1f / 20f);
+            wb.Flat(0, ix0, iz1, ix1, WORLD, 0.1f, 1f / 20f);
             wb.Make("deniz", Static(), new[] { Mats.Color(new Color(0.12f, 0.36f, 0.55f), 0.1f, 0.85f) }, false);
             // kasaba sokaklarinda park halindeki arabalar (eskiden sadece sehirde vardi)
             for (int i = 0; i < 4; i++)
@@ -645,6 +656,7 @@ namespace Kirvana
                     if (rnd.NextDouble() < 0.45) continue;
                     Vector3 q = p[i] + s * side * Rf(22f, 40f);
                     if (Mathf.Abs(q.x) < 300f && Mathf.Abs(q.z) < 300f) continue;
+                    if (Reserved(q)) continue;
                     if (NearAnyRoad(q, 12f)) continue;
                     if (q.z > 690f) continue;
                     Tree(mb, q, Rf(1.1f, 1.7f));
@@ -660,7 +672,7 @@ namespace Kirvana
                 if (q.z < -740f && q.z > -1330f && Mathf.Abs(q.x) < 500f) continue;
                 if (Util.FlatDist(q, Shops.Showroom) < 45f) continue;   // galeri vitrini
                 if (Mathf.Abs(q.x - LotCenter.x) < 45f && q.z > 40f && q.z < LotCenter.z + 30f) continue;   // oto pazari
-                if (NearAnyRoad(q, 16f)) continue;
+                if (NearAnyRoad(q, 16f) || Reserved(q)) continue;
                 if (k % 9 == 0)
                 {
                     float w = Rf(5f, 8f), d = Rf(6f, 9f), h = Rf(4f, 6f);
@@ -698,7 +710,7 @@ namespace Kirvana
                     if (wz < TER_Z0 || wz > TER_Z1) continue;
                     for (int x = 0; x < S; x++)
                     {
-                        float wx = x / k - range;
+                        float wx = x / k - range + MAP_CX;
                         float h = GroundHeight(wx, wz);
                         if (h < 1f) continue;
                         float t = Mathf.Clamp01(h / 190f);
@@ -710,7 +722,7 @@ namespace Kirvana
             float sea = TownR(3) + TOWN_ROAD + 18f;
             Color32 water = new Color32(40, 92, 140, 255);
             for (int y = 0; y < S; y++)
-                for (int x = Mathf.Max(0, (int)((sea + range) * k)); x < S; x++) px[y * S + x] = water;
+                for (int x = Mathf.Max(0, (int)((sea - MAP_CX + range) * k)); x < S; x++) px[y * S + x] = water;
             // yollar
             Color32 road = new Color32(60, 63, 70, 255), hwc = new Color32(230, 190, 70, 255), trk = new Color32(40, 40, 44, 255);
             foreach (RoadPath r in outRoads)
@@ -726,7 +738,7 @@ namespace Kirvana
                     for (int s = 0; s <= st; s++)
                     {
                         Vector3 q = Vector3.Lerp(a, b, s / (float)st);
-                        Disc(px, S, (q.x + range) * k, (q.z + range) * k, rad, c);
+                        Disc(px, S, (q.x - MAP_CX + range) * k, (q.z + range) * k, rad, c);
                     }
                 }
             }
@@ -752,7 +764,7 @@ namespace Kirvana
 
         static void FillMap(Color32[] px, int S, float k, float range, float x0, float z0, float x1, float z1, Color32 c)
         {
-            int a0 = Mathf.Clamp((int)((x0 + range) * k), 0, S - 1), a1 = Mathf.Clamp((int)((x1 + range) * k), 0, S - 1);
+            int a0 = Mathf.Clamp((int)((x0 - MAP_CX + range) * k), 0, S - 1), a1 = Mathf.Clamp((int)((x1 - MAP_CX + range) * k), 0, S - 1);
             int b0 = Mathf.Clamp((int)((z0 + range) * k), 0, S - 1), b1 = Mathf.Clamp((int)((z1 + range) * k), 0, S - 1);
             for (int y = b0; y <= b1; y++)
                 for (int x = a0; x <= a1; x++) px[y * S + x] = c;

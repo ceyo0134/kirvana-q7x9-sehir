@@ -25,6 +25,7 @@ namespace Kirvana
         // girdiler
         public float throttle, brake, steer, handbrake;
         public float sirenOn;
+        public float dirt, dirtShown = -1f;   // kirlenme 0..1 (oto yikamada temizlenir)
         public float nitro = 1f;
         public bool nitroIn, exploded;
         [System.NonSerialized] public bool remote;   // online: baska oyuncunun arabasi / ortak trafik (binilmez, hasar almaz)

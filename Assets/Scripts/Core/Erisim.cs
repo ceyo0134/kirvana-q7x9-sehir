@@ -61,9 +61,14 @@ namespace Kirvana
 #endif
         string lastSpoken; float lastSpokenT;
 
-        public static void Speak(string text)
+        /// <summary>Ayar ne olursa olsun sesli oku (radyo haberleri).</summary>
+        public static void SayAlways(string text) { SpeakImpl(text, true); }
+
+        public static void Speak(string text) { SpeakImpl(text, false); }
+
+        static void SpeakImpl(string text, bool force)
         {
-            if (!Ayarlar.reader || I == null || string.IsNullOrEmpty(text)) return;
+            if ((!Ayarlar.reader && !force) || I == null || string.IsNullOrEmpty(text)) return;
             text = text.Replace("\n", " ");
             if (text == I.lastSpoken && Time.unscaledTime - I.lastSpokenT < 1.2f) return;
             I.lastSpoken = text; I.lastSpokenT = Time.unscaledTime;

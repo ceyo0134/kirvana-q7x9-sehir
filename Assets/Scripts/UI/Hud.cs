@@ -168,7 +168,7 @@ namespace Kirvana
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p)) return true;
+            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p)) return true;
             if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
@@ -838,8 +838,10 @@ namespace Kirvana
             Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
             float MR = bigZoom ? 330f : City.MAP_RANGE;
             float tw = MR / City.MAP_RANGE;
-            GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(0.5f - tw / 2f, 0.5f - tw / 2f, tw, tw));
-            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
+            float mcx = bigZoom ? 0f : City.MAP_CX;
+            Vector2 muv = City.MapUV(new Vector3(mcx, 0f, 0f));
+            GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(muv.x - tw / 2f, muv.y - tw / 2f, tw, tw));
+            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x - mcx + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
             if (!bigZoom)
             {
                 Blip(r, P(City.townCenter), new Color(0.3f, 0.75f, 1f), 22, "L");
@@ -849,6 +851,14 @@ namespace Kirvana
                 foreach (City.MtnSite ms in City.mtnSites) Blip(r, P(ms.c), MtnColor(ms.kind), 18, MtnLetter(ms.kind));
                 if (Economy.I != null) foreach (Vector3 am in Economy.I.Atms) Blip(r, P(am), new Color(0.2f, 0.6f, 1f), 16, "B");
                 if (City.mtnGrid.Count > 0) Blip(r, P(City.mtnGrid[0]), new Color(1f, 0.85f, 0.15f), 18, "Y");
+                Blip(r, P(City.IslandC), new Color(0.95f, 0.85f, 0.5f), 20, "A");
+                Blip(r, P(City.FerryMain), new Color(1f, 1f, 1f), 16, "F");
+                Blip(r, P(City.FerryIsland), new Color(1f, 1f, 1f), 16, "F");
+                Blip(r, P(City.GarageC), new Color(0.6f, 0.62f, 0.7f), 16, "O");
+                Blip(r, P(City.MeetC), new Color(1f, 0.5f, 0.1f), 16, "M");
+                Blip(r, P(City.CinemaC), new Color(0.7f, 0.3f, 0.9f), 16, "S");
+                Blip(r, P(City.ThruC), new Color(0.95f, 0.35f, 0.2f), 16, "Y");
+                Blip(r, P(City.WashC), new Color(0.2f, 0.7f, 0.95f), 16, "W");
             }
             Shops sh = Shops.I;
             if (sh != null)
@@ -891,7 +901,7 @@ namespace Kirvana
             if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
             {
                 float u = (e.mousePosition.x - r.x) / r.width, v = 1f - (e.mousePosition.y - r.y) / r.height;
-                g.waypoint = new Vector3(u * 2 * MR - MR, 0f, v * 2 * MR - MR);
+                g.waypoint = new Vector3(u * 2 * MR - MR + mcx, 0f, v * 2 * MR - MR);
                 g.hasWaypoint = true;
                 e.Use();
             }
@@ -910,6 +920,9 @@ namespace Kirvana
                 LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls0);
                 LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls0);
                 LegendRow(lx, ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM (banka)", ls0);
+                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası (F: feribot)", ls0);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı · O: otopark", ls0);
+                LegendRow(lx, ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema · Y: burger · W: yıkama", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls0);
                 LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls0);
             }
@@ -1953,6 +1966,14 @@ namespace Kirvana
             l.Add(new Dest { name = "CEYO RING YARIŞ PİSTİ", pos = new Vector3(-150f, 0f, -786f) });
             l.Add(new Dest { name = "LİMAN KASABASI", pos = new Vector3(City.TownR(1) + 8f, 0f, City.TownZ(1) + 9f) });
             l.Add(new Dest { name = "DAĞ ZİRVESİ", pos = City.summit + Vector3.up * 0.5f });
+            l.Add(new Dest { name = "ZIP ADASI (feribot iskelesi)", pos = City.FerryIsland + new Vector3(30f, 0f, 0f) });
+            l.Add(new Dest { name = "CEYO PLAJI", pos = new Vector3(1100f, 0.2f, -440f) });
+            l.Add(new Dest { name = "FERİBOT (liman)", pos = City.FerryMain + new Vector3(-8f, 0f, 0f) });
+            l.Add(new Dest { name = "ÇOK KATLI OTOPARK", pos = City.GarageC + new Vector3(0f, 0f, 34f) });
+            l.Add(new Dest { name = "ARABA BULUŞMA ALANI", pos = City.MeetC });
+            l.Add(new Dest { name = "ARABALI SİNEMA", pos = City.CinemaC + new Vector3(-50f, 0f, 0f) });
+            l.Add(new Dest { name = "CEYO BURGER (drive-thru)", pos = City.ThruC + new Vector3(40f, 0f, 30f) });
+            l.Add(new Dest { name = "OTO YIKAMA", pos = City.WashC + new Vector3(0f, 0f, -24f) });
             l.Add(new Dest { name = "HASTANE", pos = g.city.hospitalSpawn });
             l.Add(new Dest { name = "POLİS KARAKOLU", pos = g.city.policeSpawn });
             Missions m = Missions.I;
@@ -2629,7 +2650,7 @@ namespace Kirvana
             float u = g.rideDur > 0f ? Mathf.Clamp01(g.rideT / g.rideDur) : 1f;
             float a = Mathf.Clamp01(Mathf.Min(u, 1f - u) * 6f);
             Box(new Rect(0, 0, W, H), new Color(0, 0, 0, a));
-            Shadow(new Rect(0, H * 0.4f, W, 80 * S), "TAKSİ YOLDA...", St(sBig, 48), new Color(1f, 0.85f, 0.2f, a));
+            Shadow(new Rect(0, H * 0.4f, W, 80 * S), g.rideTitle, St(sBig, 48), new Color(1f, 0.85f, 0.2f, a));
             Shadow(new Rect(0, H * 0.4f + 80 * S, W, 50 * S), "Hedef: " + g.rideName, sCenter, new Color(1, 1, 1, a));
         }
 
