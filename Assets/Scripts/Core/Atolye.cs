@@ -302,7 +302,7 @@ namespace Kirvana
                 }
                 return;
             }
-            if (kursStage == 0 && Util.FlatDist(pp, KursC) < 8f)
+            if (kursStage == 0 && Util.FlatDist(pp, KursC) < 14f)
             {
                 if (GUI.Button(br, Licensed ? Loc.T("EHLİYET SINAVINI TEKRARLA") : Loc.T("EHLİYET KURSU (bedava)"), bs)) { string r = StartKurs(); if (r != null) g.Message(r, 2.5f); }
             }

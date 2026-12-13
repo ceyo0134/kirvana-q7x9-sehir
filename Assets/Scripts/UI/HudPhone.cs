@@ -112,6 +112,7 @@ namespace Kirvana
             if (nb > 0) Shadow(new Rect(scr.x + 76 * S, scr.y + 3 * S, 60 * S, 24 * S), "● " + nb, St(sLeft, 14, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold), new Color(1f, 0.6f, 0.2f));
             // sag: ZipHat + sinyal + pil
             Shadow(new Rect(scr.xMax - 230 * S, scr.y + 3 * S, 110 * S, 24 * S), "ZıpHat", St(sLeft, 15, (int)TextAnchor.MiddleRight, (int)FontStyle.Bold), new Color(1f, 0.75f, 0.4f));
+            if (!shadeOpen && GUI.Button(new Rect(scr.xMax - 235 * S, scr.y, 150 * S, 30 * S), "", GUIStyle.none)) { phonePage = 14; scrollP = Vector2.zero; Erisim.Speak("ZıpHat"); }
             ZipBars(new Rect(scr.xMax - 112 * S, scr.y + 8 * S, 26 * S, 15 * S), Online.InRoom || Account.SignedIn ? 4 : 2, false);
             Rect bat = new Rect(scr.xMax - 74 * S, scr.y + 10 * S, 26 * S, 12 * S);
             Box(bat, new Color(1, 1, 1, 0.85f));

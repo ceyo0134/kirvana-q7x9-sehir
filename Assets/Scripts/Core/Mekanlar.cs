@@ -22,6 +22,8 @@ namespace Kirvana
         public static readonly int[] MenuHeal = { 35, 50, 30, 15, 8 };
 
         void Awake() { I = this; }
+        public bool Washing { get { return washT >= 0f; } }
+        public void TestWash() { washT = 0f; }
 
         void Start()
         {
@@ -199,7 +201,7 @@ namespace Kirvana
                 return;
             }
             // oto yikama
-            if (g.inCar && slow && washT < 0f && Util.FlatDist(pp, City.WashIn - Vector3.forward * 10f) < 8f)
+            if (g.inCar && slow && washT < 0f && Util.FlatDist(pp, City.WashIn - Vector3.forward * 10f) < 14f)
             {
                 if (GUI.Button(br, Loc.T("YIKAT") + "  " + Util.Money(WashPrice), bs))
                 {

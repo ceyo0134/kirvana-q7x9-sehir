@@ -1094,6 +1094,29 @@ namespace Kirvana
             Bildirim.Push("mesaj", "Test", "Bildirim perdesi denemesi", 12);
             Hud.phonePage = 0; yield return W(0.3f);
             g.SetState(GameState.Playing); yield return W(0.5f); yield return Shot("n06_bildirim_afis");
+            // ehliyet kursu + yikama islevsel test
+            g.player.Teleport(Atolye.KursC + new Vector3(3f, 0.5f, 0f), 0f); yield return W(1.5f);
+            string kr = Atolye.I.StartKurs();
+            L("kurs: baslat=" + (kr ?? "ok") + " stage=" + Atolye.I.kursStage + " inCar=" + g.inCar);
+            yield return W(1.5f);
+            L("kurs: 1.5sn sonra stage=" + Atolye.I.kursStage + " inCar=" + g.inCar + " poz=" + g.PlayerPos);
+            yield return Shot("n20_kurs");
+            if (g.inCar) g.ExitCar(true);
+            yield return W(0.5f);
+            {
+                Vector3 sp2 = City.WashIn - Vector3.forward * 10f;
+                Vehicle wc = CarLib.Spawn(CarLib.Civil[0], sp2 + Vector3.up * 0.5f, 0f);
+                if (g.inCar) g.ExitCar(true);
+                g.EnterCar(wc); yield return W(1f);
+                wc.dirt = 1f;
+                Mekanlar.I.TestWash();
+                L("yikama: basladi dirt=" + wc.dirt.ToString("0.00"));
+                yield return W(2f); yield return Shot("n21_yikama_ici");
+                yield return W(4.5f);
+                L("yikama: bitti washing=" + Mekanlar.I.Washing + " dirt=" + wc.dirt.ToString("0.00") + " poz=" + g.PlayerPos);
+                yield return Shot("n22_yikama_sonra");
+                g.ExitCar(true); Destroy(wc.gameObject);
+            }
             // harita
             g.SetState(GameState.Map); yield return W(0.6f); yield return Shot("n07_harita"); g.SetState(GameState.Playing);
             // mekanlar

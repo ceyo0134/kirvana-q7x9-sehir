@@ -352,7 +352,8 @@ namespace Kirvana
             go.transform.SetParent(Static(), false);
             MeshBuilder mb = new MeshBuilder(17);
             float cx = WashC.x, cz = WashC.z;
-            mb.Flat(3, -32f, cz - 36f, cx + 40f, cz + 36f, 0.03f, 1f / 10f);
+            mb.Flat(1, -32f, cz - 36f, cx + 40f, cz + 36f, 0.03f, 1f);
+            mb.Flat(9, cx - 5f, cz - 12f, cx + 5f, cz + 12f, 0.05f, 1f);
             // tunel: kuzey-guney (girisi guneyde)
             mb.Box(new Vector3(cx - 5.5f, 0f, cz - 12f), new Vector3(cx - 5f, 4.6f, cz + 12f), 14, 14, 1f, 1f, 1f);
             mb.Box(new Vector3(cx + 5f, 0f, cz - 12f), new Vector3(cx + 5.5f, 4.6f, cz + 12f), 14, 14, 1f, 1f, 1f);
@@ -360,7 +361,9 @@ namespace Kirvana
             Col(go, new Vector3(cx - 5.5f, 0f, cz - 12f), new Vector3(cx - 5f, 4.6f, cz + 12f));
             Col(go, new Vector3(cx + 5f, 0f, cz - 12f), new Vector3(cx + 5.5f, 4.6f, cz + 12f));
             Col(go, new Vector3(cx - 5.5f, 4.6f, cz - 12f), new Vector3(cx + 5.5f, 5.2f, cz + 12f));
-            mb.Box(new Vector3(cx - 4f, 5.2f, cz - 12.4f), new Vector3(cx + 4f, 7f, cz - 12f), 15, 15, 1f, 1f, 1f);
+            mb.Box(new Vector3(cx - 5.5f, 4.6f, cz - 12.5f), new Vector3(cx + 5.5f, 5.2f, cz - 12f), 14, 14, 1f, 1f, 1f);
+            mb.Box(new Vector3(cx - 4.5f, 5.3f, cz - 12.6f), new Vector3(cx + 4.5f, 7.6f, cz - 12f), 15, 15, 1f, 1f, 1f);
+            for (int li = 0; li < 4; li++) mb.Box(new Vector3(cx - 0.3f, 4.5f, cz - 8f + li * 6f), new Vector3(cx + 0.3f, 4.6f, cz - 7.4f + li * 6f), 16, 16, 1f, 1f, 1f);
             mb.Attach(go, bm);
             // donen fircalar
             washBrushes = new Transform[2];
