@@ -23,14 +23,14 @@ namespace Kirvana
         bool setup;
         public float total;                 // toplam gocme (oyun mantigi/istatistik icin)
 
-        const float MaxDisp = 0.32f;        // bir nokta en fazla bu kadar iceri girer
+        const float MaxDisp = 0.5f;        // bir nokta en fazla bu kadar iceri girer
 
         public static bool Has(Vehicle v) { return v != null && v.GetComponent<CarDents>() != null; }
 
         /// <summary>Carpma: dunya koordinatinda nokta, carpma normali (arabaya dogru), siddet (impuls/kutle).</summary>
         public static void Hit(Vehicle v, Vector3 worldPt, Vector3 worldNormal, float imp, bool send)
         {
-            if (v == null || imp < 4.5f) return;
+            if (v == null || imp < 2.5f) return;
             Camera cam = Game.I != null ? Game.I.cam : null;
             if (!v.isPlayer && !v.remote && cam != null && (cam.transform.position - worldPt).sqrMagnitude > 90f * 90f) return;
             CarDents d = v.GetComponent<CarDents>();
@@ -71,8 +71,8 @@ namespace Kirvana
         {
             if (!setup) Setup();
             // siddete gore yaricap ve derinlik: surtunme kucuk, kafa kafaya buyuk
-            float radius = Mathf.Clamp(0.35f + s * 0.045f, 0.35f, 1.35f);
-            float depth = Mathf.Clamp((s - 4f) * 0.016f, 0f, 0.26f);
+            float radius = Mathf.Clamp(0.4f + s * 0.06f, 0.4f, 1.6f);
+            float depth = Mathf.Clamp((s - 2f) * 0.032f, 0f, 0.42f);
             if (depth <= 0f) return;
             total += depth;
             foreach (Part p in parts)

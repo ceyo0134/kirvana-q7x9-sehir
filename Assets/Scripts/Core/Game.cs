@@ -812,6 +812,7 @@ namespace Kirvana
         {
             if (state != GameState.Playing) return;
             if (NoDamage) return;   // yarista olmezsin
+            if (Ayarlar.GodHealth) return;
             if (armor > 0f)
             {
                 float a = Mathf.Min(armor, dmg * 0.7f);

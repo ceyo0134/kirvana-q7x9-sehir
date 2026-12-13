@@ -320,13 +320,30 @@ namespace Kirvana
             if (g.money < price) return "Yetersiz para!";
             g.AddMoney(-price);
             g.car.health = 1000f;
-            CarDents.Repair(g.car, true);
             g.car.engineOn = true;
             g.car.nitro = 1f;
             Wanted.I.Clear();
             Sfx.UI(Sfx.cash, 0.9f);
             Close();
-            g.Message("Araba tamir edildi" + (price > 250 ? ", polis seni artık aramıyor!" : "."), 2.5f);
+            g.Message("Motor tamir edildi" + (price > 250 ? ", polis seni artık aramıyor!" : "."), 2.5f);
+            return null;
+        }
+
+        // kaporta: sadece dis ezilmeler, motor tamirinden ayri
+        public static float Dent(Vehicle v) { CarDents d = v != null ? v.GetComponent<CarDents>() : null; return d != null ? d.total : 0f; }
+        public int BodyPrice(Vehicle v) { return 100 + Mathf.Min(40, Mathf.RoundToInt(Dent(v) * 10f)) * 50; }
+
+        public string RepairBody(Vehicle v)
+        {
+            Game g = Game.I;
+            if (v == null) return "Araç yok";
+            if (Dent(v) < 0.01f) return "Kaportada ezik yok.";
+            int price = BodyPrice(v);
+            if (g.money < price) return "Yetersiz para! (" + Util.Money(price) + ")";
+            g.AddMoney(-price);
+            CarDents.Repair(v, v.isPlayer);
+            Sfx.UI(Sfx.cash, 0.9f);
+            g.Message("Kaporta düzeltildi! (-" + Util.Money(price) + ")", 2.5f);
             return null;
         }
 
@@ -359,11 +376,10 @@ namespace Kirvana
             if (g.money < price) return "Yetersiz para! (" + Util.Money(price) + ")";
             g.AddMoney(-price);
             v.health = 1000f;
-            CarDents.Repair(v, v.isPlayer);
             v.engineOn = true;
             Sfx.UI(Sfx.cash, 0.9f);
             g.SetState(GameState.Playing);
-            g.Message("Gezici tamirci geldi, araban tamir edildi! (-" + Util.Money(price) + ")", 3f);
+            g.Message("Gezici tamirci geldi, motor tamir edildi! (-" + Util.Money(price) + ")", 3f);
             return null;
         }
 

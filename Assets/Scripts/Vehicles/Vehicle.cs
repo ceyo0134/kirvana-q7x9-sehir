@@ -740,6 +740,7 @@ namespace Kirvana
             if (exploded || remote) return;
             if (isPlayer && Game.I != null && Game.I.state == GameState.Replay) return;   // kayit izlerken arabana bir sey olmasin
             if (isPlayer && Game.I != null && Game.I.NoDamage) return;   // yarista hasar yok
+            if (isPlayer && Ayarlar.GodCar) return;
             if (bornT < 0f) bornT = Time.time;
             if (Time.time - bornT < 2.5f && !byPlayer) return;
             health -= dmg;
@@ -899,6 +900,7 @@ namespace Kirvana
             // gorsel gocme (surusu etkilemez); uzak oyuncunun arabasi gocuklerini agdan alir
             if (!remote && Mathf.Abs(nrm.y) < 0.8f && (col.rigidbody == null || col.rigidbody.mass >= 200f)) CarDents.Hit(this, p, nrm, imp, true);
             if (isPlayer && Game.I != null && (Game.I.NoDamage || Game.I.state == GameState.Replay)) dmg = 0f;   // yarista motor bozulmaz
+            if (isPlayer && Ayarlar.GodCar) dmg = 0f;
             if (dmg > 0f && !remote && (bornT < 0f || Time.time - bornT > 2.5f))
             {
                 health -= dmg;

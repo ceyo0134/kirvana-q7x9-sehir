@@ -32,6 +32,10 @@ namespace Kirvana
         public static bool assist;             // surus yardimi (virajda yavaslama)
         public static bool reduceMotion;       // hareketi azalt
         public static int slow;
+        public static bool godHealth;          // can gitmesin (sadece offline)
+        public static bool godCar;             // araba bozulmasin / patlamasin, gorsel ezilme kalir (sadece offline)
+        public static bool GodHealth { get { return godHealth && !Online.InRoom; } }
+        public static bool GodCar { get { return godCar && !Online.InRoom; } }
         public static int gauge;               // gosterge temasi: 0 klasik, 1 neon, 2 spor, 3 retro, 4 sade
         public static readonly string[] GaugeNames = { "Klasik", "Neon", "Spor", "Retro", "Sade" };                // yavas mod (sadece offline): 0 %100, 1 %75, 2 %50
         public static float TextScale { get { return textSize == 2 ? 1.3f : textSize == 1 ? 1.15f : 1f; } }
@@ -89,6 +93,8 @@ namespace Kirvana
             reduceMotion = PlayerPrefs.GetInt("e_hareket", 0) == 1;
             slow = PlayerPrefs.GetInt("e_yavas", 0);
             gauge = PlayerPrefs.GetInt("a_gosterge", 0);
+            godHealth = PlayerPrefs.GetInt("o_can", 0) == 1;
+            godCar = PlayerPrefs.GetInt("o_araba", 0) == 1;
             AudioListener.volume = volume;
         }
 
@@ -129,6 +135,8 @@ namespace Kirvana
             PlayerPrefs.SetInt("e_yavas", slow);
             gauge = (gauge % GaugeNames.Length + GaugeNames.Length) % GaugeNames.Length;
             PlayerPrefs.SetInt("a_gosterge", gauge);
+            PlayerPrefs.SetInt("o_can", godHealth ? 1 : 0);
+            PlayerPrefs.SetInt("o_araba", godCar ? 1 : 0);
             PlayerPrefs.Save();
             AudioListener.volume = volume;
         }

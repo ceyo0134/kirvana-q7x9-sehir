@@ -1272,11 +1272,13 @@ namespace Kirvana
             else if (k == ShopKind.Tamirci)
             {
                 Vehicle v = g.car;
-                Shadow(new Rect(x, y, w, 40 * S), "Araç: " + (v != null ? v.def.name : "-") + "   Durum: %" + (v != null ? Mathf.RoundToInt(Mathf.Clamp01(v.health / 1000f) * 100f) : 0), info, Color.white);
+                Shadow(new Rect(x, y, w, 40 * S), "Araç: " + (v != null ? v.def.name : "-") + "   Motor: %" + (v != null ? Mathf.RoundToInt(Mathf.Clamp01(v.health / 1000f) * 100f) : 0) + "   Kaporta ezik: %" + (v != null ? Mathf.RoundToInt(Mathf.Clamp01(Shops.Dent(v) / 3f) * 100f) : 0), info, Color.white);
                 y += 44 * S;
                 Shadow(new Rect(x, y, w, 70 * S), Wanted.I.stars > 0 ? "Boya + tamir: polis seni tanıyamaz, aranma sıfırlanır." : "Tam tamir, nitro dolumu.", info, new Color(1, 1, 1, 0.8f));
                 y += 80 * S;
-                if (Btn(new Rect(x, y, w, bh), "TAMİR ET" + (Wanted.I.stars > 0 ? " + BOYA" : "") + "  (" + Util.Money(sh.RepairPrice()) + ")", sBtn)) Msg(sh.Repair());
+                if (Btn(new Rect(x, y, w, bh), "MOTOR TAMİR" + (Wanted.I.stars > 0 ? " + BOYA" : "") + "  (" + Util.Money(sh.RepairPrice()) + ")", sBtn)) Msg(sh.Repair());
+                y += bh + 14 * S;
+                if (v != null && Btn(new Rect(x, y, w, bh), "KAPORTA DÜZELT  (" + Util.Money(sh.BodyPrice(v)) + ")", sBtn)) Msg(sh.RepairBody(v));
             }
             else if (k == ShopKind.Silahci)
             {
@@ -2116,7 +2118,9 @@ namespace Kirvana
                     Box(new Rect(x, y, w * hp, 18 * S), Color.Lerp(new Color(0.9f, 0.2f, 0.2f), new Color(0.3f, 0.9f, 0.4f), hp)); y += 30 * S;
                     Shadow(new Rect(x, y, w, 60 * S), "Gezici tamirci bulunduğun yere gelir, arabayı anında tamir eder. Polis aramasını silmez (onun için tamirci dükkanına git).", St(sLeft, 16, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f)); y += 70 * S;
                     int pr = Shops.I.PhoneRepairPrice(rv);
-                    if (Btn(new Rect(x, y, w, 64 * S), "TAMİR ET  " + Util.Money(pr), St(sBtn, 22))) { res = Shops.I.PhoneRepair(); if (res == null) return; }
+                    if (Btn(new Rect(x, y, w, 64 * S), "MOTOR TAMİR  " + Util.Money(pr), St(sBtn, 22))) { res = Shops.I.PhoneRepair(); if (res == null) return; }
+                    y += 72 * S;
+                    if (Btn(new Rect(x, y, w, 64 * S), "KAPORTA DÜZELT  " + Util.Money(Shops.I.BodyPrice(rv)), St(sBtn, 22))) { res = Shops.I.RepairBody(rv); if (res == null) return; }
                 }
             }
             else
@@ -2896,6 +2900,8 @@ namespace Kirvana
             ToggleRow(c2, ref y, "Sürüş yardımı", Ayarlar.assist, () => Ayarlar.assist = !Ayarlar.assist);
             ToggleRow(c2, ref y, "Hareketi azalt", Ayarlar.reduceMotion, () => Ayarlar.reduceMotion = !Ayarlar.reduceMotion);
             SettingRow(c2, ref y, "Yavaş mod (offline)", slowNames[Ayarlar.slow], () => Ayarlar.slow = Mathf.Max(0, Ayarlar.slow - 1), () => Ayarlar.slow = Mathf.Min(2, Ayarlar.slow + 1));
+            ToggleRow(c2, ref y, "Canım gitmesin (offline)", Ayarlar.godHealth, () => Ayarlar.godHealth = !Ayarlar.godHealth);
+            ToggleRow(c2, ref y, "Araba bozulmasın (offline)", Ayarlar.godCar, () => Ayarlar.godCar = !Ayarlar.godCar);
             if (Btn(new Rect(c2.x, y + 6 * S, c2.width, 56 * S), "DÜĞMELERİ DÜZENLE", St(sBtn, 21))) Erisim.editing = true;
             GUI.EndScrollView();
         }
