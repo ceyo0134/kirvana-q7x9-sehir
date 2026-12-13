@@ -88,6 +88,7 @@ namespace Kirvana
                 case 21: JobsPage(g, x, y, w, a); break;
                 case 22: ProfilePage(g, x, y, w, a); break;
                 case 23: EventPage(g, x, y, w, a); break;
+                case 24: YeniPage(g, x, y, w, a); break;
             }
         }
 

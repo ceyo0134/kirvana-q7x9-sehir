@@ -144,6 +144,9 @@ namespace Kirvana
             gameObject.AddComponent<Hava>();
             gameObject.AddComponent<Radyo>();
             gameObject.AddComponent<Muzik>();
+            gameObject.AddComponent<YeniMekanik>();
+            gameObject.AddComponent<YeniHarita>();
+            gameObject.AddComponent<YeniOnline>();
             gameObject.AddComponent<Isler>();
             gameObject.AddComponent<Atolye>();
             gameObject.AddComponent<Bolumler>();
@@ -1074,6 +1077,7 @@ namespace Kirvana
             Sfx.UI(Sfx.cash, 0.5f);
             if (Story.I != null) Story.I.OnDrift(score);
             if (Online.I != null) Online.I.OnDrift(score);
+            if (YeniMekanik.I != null) YeniMekanik.I.OnDrift(score);
         }
 
         public void Message(string m, float t)

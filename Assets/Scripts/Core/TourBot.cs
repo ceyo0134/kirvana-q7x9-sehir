@@ -1117,6 +1117,70 @@ namespace Kirvana
                 yield return Shot("n22_yikama_sonra");
                 g.ExitCar(true); Destroy(wc.gameObject);
             }
+            // ---- 90 yeni ozellik
+            {
+                YeniHarita yh = YeniHarita.I;
+                if (yh != null && !yh.built) yh.Build();
+                L("yeni harita: " + (yh != null ? yh.pois.Count : -1) + " nokta");
+                if (yh != null)
+                {
+                    System.Collections.Generic.Dictionary<string, int> cnt = new System.Collections.Generic.Dictionary<string, int>();
+                    foreach (YeniHarita.Poi po in yh.pois) { string k = po.kind.ToString(); int c0; cnt.TryGetValue(k, out c0); cnt[k] = c0 + 1; }
+                    string sl = ""; foreach (var kv in cnt) sl += kv.Key + "=" + kv.Value + " ";
+                    L("yeni harita turleri: " + sl);
+                }
+                for (int t = 0; t < 3; t++) { Hud.yTab = t; Hud.phonePage = 24; g.SetState(GameState.Phone); yield return W(0.6f); yield return Shot("n40_yenilik_" + t); }
+                g.SetState(GameState.Playing);
+                Yeni.SetFlag("panel", true); Yeni.SetFlag("yakit", true); Yeni.SetFlag("isinma", true);
+                Vehicle yc = CarLib.Spawn(CarLib.Civil[0], g.PlayerPos + Vector3.up * 0.5f + Vector3.forward * 6f, 0f);
+                if (g.inCar) g.ExitCar(true);
+                g.EnterCar(yc); yield return W(1f);
+                YeniMekanik.I.ToggleCruise(); YeniMekanik.I.CycleLimit(); YeniMekanik.I.Hop(); yield return W(0.5f);
+                YeniMekanik.I.SlowMo(); yield return W(1f); YeniMekanik.I.Flip(); YeniMekanik.I.OnDrift(500f); YeniMekanik.I.OnDrift(800f);
+                yield return Shot("n41_yeni_panel");
+                YeniMekanik.I.Cinematic(); yield return W(2f); yield return Shot("n42_sinematik"); yield return W(6.5f);
+                Yeni.SetFlag("panel", false); Yeni.SetFlag("yakit", false); Yeni.SetFlag("isinma", false);
+                YeniMekanik.I.CycleLimit(); YeniMekanik.I.CycleLimit(); YeniMekanik.I.CycleLimit(); YeniMekanik.I.CycleLimit();
+                if (yh != null)
+                {
+                    YeniHarita.K[] look = { YeniHarita.K.Benzin, YeniHarita.K.Dolap, YeniHarita.K.Harf, YeniHarita.K.Fener, YeniHarita.K.MegaRampa, YeniHarita.K.Turbin, YeniHarita.K.Durak, YeniHarita.K.Drift };
+                    foreach (YeniHarita.K k in look)
+                    {
+                        System.Collections.Generic.List<YeniHarita.Poi> l = yh.Of(k);
+                        if (l.Count == 0) { L("yeni harita YOK: " + k); continue; }
+                        YeniHarita.Poi po = l[0];
+                        Yeni.Teleport(po.pos - Quaternion.Euler(0, po.yaw, 0) * Vector3.forward * (po.radius + 14f), po.yaw);
+                        yield return W(1.2f);
+                        g.rig.manual = true;
+                        g.cam.transform.position = po.pos + new Vector3(0f, 14f + po.radius, -22f - po.radius);
+                        g.cam.transform.LookAt(po.pos + Vector3.up * 3f);
+                        yield return W(0.5f); yield return Shot("n43_poi_" + k);
+                        g.rig.manual = false;
+                        if (k == YeniHarita.K.Benzin) { yh.Act(po); L("benzin act ok, yakit=" + YeniMekanik.I.fuel); }
+                        if (k == YeniHarita.K.Durak) { yh.Act(po); yield return W(0.5f); L("durak act: poz=" + g.PlayerPos); }
+                    }
+                    YeniHarita.Poi sp0 = yh.Of(YeniHarita.K.Sprint).Count > 0 ? yh.Of(YeniHarita.K.Sprint)[0] : null;
+                    if (sp0 != null)
+                    {
+                        if (!g.inCar) { Vehicle c2 = CarLib.Spawn(CarLib.Civil[0], g.PlayerPos + Vector3.up * 0.5f, 0f); g.EnterCar(c2); yield return W(0.5f); }
+                        Yeni.Teleport(sp0.pos, 0f); yield return W(0.8f);
+                        yh.Act(sp0); yield return W(1f); yield return Shot("n44_sprint"); yh.StopSprint();
+                    }
+                    yh.StartTreasure(); L("hazine: " + yh.TreasureHint()); yh.treasureOn = false;
+                }
+                // online mesaj islemcisi (oda olmadan, sahte mesajlarla)
+                YeniOnline yo = YeniOnline.I;
+                string[] ts = { "y_emote", "y_zar", "y_yazi", "y_takim", "y_stat", "y_duyuru", "y_kural", "y_bulus", "y_sonuc", "y_ses", "y_begen", "y_ping", "y_topla", "y_cagir", "y_hediye" };
+                foreach (string tt in ts) yo.TestMsg(new ZMsg { t = tt, a = "test", b = "1|2|3|1|0", n = 1, from = "testpid", name = "Testci" });
+                yo.TestMsg(new ZMsg { t = "y_duel", a = "basla", n = 4, from = "testpid", name = "Testci" });
+                yo.TestMsg(new ZMsg { t = "y_bayrak", a = "yeni", b = "10;0;10", n = 1, from = "testpid", name = "Testci" });
+                yo.TestMsg(new ZMsg { t = "y_pot", a = "basla", from = "testpid", name = "Testci" });
+                yo.TestMsg(new ZMsg { t = "y_oy", a = "sonuc", n = 1, from = "testpid", name = "Testci" });
+                yield return W(0.5f);
+                L("online test: duel=" + yo.duel + " bayrak=" + yo.flagOn + " pot=" + yo.potOn + " sonuc=" + yo.lastResult);
+                Gece.forceMin = -1; yo.duel = 0; yo.flagOn = false; yo.potOn = false;
+                if (g.inCar) g.ExitCar(true);
+            }
             // sesli arama altyapisi: Vivox girisi (mikrofon/arama yok, sadece baslatma)
             Sesli.Prepare(); yield return W(12f);
             L("vivox: hata='" + Sesli.error + "'");
