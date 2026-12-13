@@ -59,10 +59,10 @@ namespace Kirvana
                     Vector3 dirv = (sp > 3f && Vector3.Dot(vel, f) > 0f) ? vel : f;
                     if (v.ForwardSpeed < -2f) dirv = f;
                     float targetYaw = Mathf.Atan2(dirv.x, dirv.z) * Mathf.Rad2Deg;
-                    yaw = Mathf.LerpAngle(yaw, targetYaw, dt * (1.5f + sp * 0.08f));
+                    yaw = Mathf.LerpAngle(yaw, targetYaw, dt * (Ayarlar.CalmCamera ? 0.9f + sp * 0.03f : 1.5f + sp * 0.08f));
                     pitch = Mathf.Lerp(pitch, 11f - Ayarlar.camHeight * 2f, dt * 1.5f);
                 }
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov + (Ayarlar.speedFov ? Mathf.Clamp(sp * 0.25f, 0f, 14f) : 0f), dt * 2f);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov + (Ayarlar.speedFov && !Ayarlar.CalmCamera ? Mathf.Clamp(sp * 0.25f, 0f, 14f) : 0f), dt * (Ayarlar.CalmCamera ? 0.8f : 2f));
             }
             else
             {
@@ -77,7 +77,7 @@ namespace Kirvana
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov - 2f, dt * 2f);
             }
             if (!init) { smoothPivot = pivot; dist = wantDist; init = true; }
-            smoothPivot = Vector3.Lerp(smoothPivot, pivot, 1f - Mathf.Exp(-dt * 18f));
+            smoothPivot = Vector3.Lerp(smoothPivot, pivot, 1f - Mathf.Exp(-dt * (Ayarlar.CalmCamera ? 9f : 18f)));
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 back = rot * Vector3.back;
             // carpisma kontrolu

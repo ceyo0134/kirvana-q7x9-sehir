@@ -38,6 +38,15 @@ namespace Kirvana
         PostProcessLayer ppLayer;
         AmbientOcclusion ppAO;
         Bloom ppBloom;
+        float bloomBase = -1f;
+        bool bloomSoft;
+        /// <summary>Epilepsi guvenli modda bloom (parlama) yumusatilir.</summary>
+        public void SoftBloom()
+        {
+            if (ppBloom == null || bloomBase < 0f || bloomSoft == Ayarlar.epi) return;
+            bloomSoft = Ayarlar.epi;
+            ppBloom.intensity.value = Ayarlar.epi ? bloomBase * 0.35f : bloomBase;
+        }
         public const int CarLayer = City.LayerCar;
         Vector3 probePos = new Vector3(0f, -999f, 0f);
         float probeT;
@@ -120,6 +129,7 @@ namespace Kirvana
             gameObject.AddComponent<PhotoMode>();
             gameObject.AddComponent<Replay>();
             gameObject.AddComponent<Economy>();
+            gameObject.AddComponent<Erisim>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
@@ -445,7 +455,7 @@ namespace Kirvana
             // model kademesi: DUSUK'te arabalar hep sade (LOD1) model, digerlerinde yakinda tam model
             QualitySettings.maximumLODLevel = q == 0 ? 1 : 0;
             CarTextureTier(q);
-            if (ppBloom != null) ppBloom.fastMode.value = true;
+            if (ppBloom != null) { ppBloom.fastMode.value = true; bloomBase = ppBloom.intensity.value; }
             probeRes = q == 3 ? 256 : (q == 2 ? 128 : 64);
             if (probe != null)
             {
@@ -607,7 +617,17 @@ namespace Kirvana
                 car.steer = Hud.steer;
                 car.nitroIn = Hud.nitro;
                 float fwd = car.ForwardSpeed;
-                if (Hud.gas) { car.throttle = 1f; car.brake = 0f; }
+                bool gasIn = Hud.gas || ((Ayarlar.autoGas || Ayarlar.oneHand) && !Hud.brake && state == GameState.Playing);
+                if (gasIn)
+                {
+                    car.throttle = 1f; car.brake = 0f;
+                    // surus yardimi: hizliyken keskin donuste gazi kes, gerekirse hafif fren
+                    if (Ayarlar.assist && Mathf.Abs(Hud.steer) > 0.5f && !Hud.handbrake)
+                    {
+                        if (fwd > 30f) { car.throttle = 0f; car.brake = 0.35f; }
+                        else if (fwd > 22f) car.throttle = 0.25f;
+                    }
+                }
                 else if (Hud.brake)
                 {
                     if (fwd > 1f) { car.throttle = 0f; car.brake = 1f; }

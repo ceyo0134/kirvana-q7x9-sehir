@@ -127,6 +127,21 @@ namespace Kirvana
             bHand = new Vector3(W - 130 * S, H - 330 * S, 56 * S);
             bNitro = new Vector3(W - 290 * S, H - 260 * S, 54 * S);
             bHorn = new Vector3(W - 440 * S, H - 90 * S, 44 * S);
+            if (Ayarlar.oneHand)
+            {
+                // tek el: her sey sagda, gaz otomatik
+                bRight = new Vector3(W - 130 * S, H - 140 * S, 78 * S);
+                bLeft = new Vector3(W - 320 * S, H - 140 * S, 78 * S);
+                bBrake = new Vector3(W - 225 * S, H - 300 * S, 62 * S);
+                bHand = new Vector3(W - 395 * S, H - 300 * S, 54 * S);
+                bNitro = new Vector3(W - 80 * S, H - 300 * S, 50 * S);
+                bHorn = new Vector3(W - 480 * S, H - 90 * S, 40 * S);
+                bGas = new Vector3(W - 600 * S, H - 90 * S, 0f);
+            }
+            float bs = Mathf.Clamp(Ayarlar.btnScale, 0.8f, 1.4f);
+            bLeft = Adj(bLeft, 0, bs); bRight = Adj(bRight, 1, bs); bGas = Adj(bGas, 2, bs); bBrake = Adj(bBrake, 3, bs);
+            bHand = Adj(bHand, 4, bs); bNitro = Adj(bNitro, 5, bs); bHorn = Adj(bHorn, 6, bs);
+            carBtns[0] = bLeft; carBtns[1] = bRight; carBtns[2] = bGas; carBtns[3] = bBrake; carBtns[4] = bHand; carBtns[5] = bNitro; carBtns[6] = bHorn;
             bJump = new Vector3(W - 130 * S, H - 145 * S, 72 * S);
             bPunch = new Vector3(W - 300 * S, H - 100 * S, 62 * S);
             bFire = new Vector3(W - 290 * S, H - 260 * S, 62 * S);
@@ -136,6 +151,18 @@ namespace Kirvana
             bPhone = new Vector3(W - 55 * S, 150 * S, 34 * S);
             miniRect = new Rect(18 * S, 18 * S, 230 * S, 230 * S);
         }
+
+        static readonly Vector3[] carBtns = new Vector3[7];
+        /// <summary>Araba dugmeleri (duzenleme ekrani icin): sol, sag, gaz, fren, el freni, nitro, korna.</summary>
+        public static Vector3[] CarButtons() { return carBtns; }
+
+        Vector3 Adj(Vector3 b, int i, float scale)
+        {
+            Vector2 o = Erisim.Offset(i) * H;
+            return new Vector3(Mathf.Clamp(b.x + o.x, 40 * S, W - 40 * S), Mathf.Clamp(b.y + o.y, 40 * S, H - 40 * S), b.z * scale);
+        }
+
+        static bool nitroLatch;
 
         static bool In(Vector2 p, Vector3 b) { return (p - new Vector2(b.x, b.y)).sqrMagnitude <= b.z * b.z * 1.3f; }
 
@@ -217,7 +244,11 @@ namespace Kirvana
                             if (In(p, bBrake)) brake = true;
                             if (In(p, bHand)) handbrake = true;
                             if (In(p, bHorn)) horn = true;
-                            if (In(p, bNitro)) nitro = true;
+                            if (In(p, bNitro))
+                            {
+                                if (!Ayarlar.nitroToggle) nitro = true;
+                                else if (t.phase == TouchPhase.Began) nitroLatch = !nitroLatch;
+                            }
                             if (In(p, bLeft)) left = true;
                             if (In(p, bRight)) right = true;
                         }
@@ -255,6 +286,8 @@ namespace Kirvana
             move = km.sqrMagnitude > 0 ? km : jm;
             if (forceWalk) move = new Vector2(0f, 1f);
             steer = (right || kr ? 1f : 0f) - (left || kl ? 1f : 0f);
+            if (!car) nitroLatch = false;
+            else if (Ayarlar.nitroToggle && nitroLatch) nitro = true;
             if (playing)
             {
                 if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.E)) enterTap = true;
@@ -291,7 +324,7 @@ namespace Kirvana
         /// <summary>Onbellekli stil: her karede yeni GUIStyle uretip cop toplayiciyi yormamak icin.</summary>
         GUIStyle St(GUIStyle b, float size, int align = -1, int fstyle = -1, int wrap = -1)
         {
-            int fs = Mathf.Max(1, (int)(size * S));
+            int fs = Mathf.Max(1, (int)(size * S * Ayarlar.TextScale));
             long k = ((((long)b.GetHashCode() * 397L + fs) * 31L + align) * 31L + fstyle) * 31L + wrap;
             GUIStyle st;
             if (stCache.TryGetValue(k, out st)) return st;
@@ -305,9 +338,9 @@ namespace Kirvana
 
         void Styles()
         {
-            if (sLabel != null && sLabel.fontSize == (int)(24 * S)) return;
+            if (sLabel != null && sLabel.fontSize == (int)(24 * S * Ayarlar.TextScale)) return;
             stCache.Clear();
-            sLabel = new GUIStyle(GUI.skin.label) { fontSize = (int)(24 * S), fontStyle = FontStyle.Bold };
+            sLabel = new GUIStyle(GUI.skin.label) { fontSize = (int)(24 * S * Ayarlar.TextScale), fontStyle = FontStyle.Bold };
             sLabel.normal.textColor = Color.white;
             sSmall = St(sLabel, 17);
             sBig = St(sLabel, 60, (int)TextAnchor.MiddleCenter);
@@ -316,12 +349,13 @@ namespace Kirvana
             sCenter = new GUIStyle(sLabel) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             sLeft = new GUIStyle(sLabel) { alignment = TextAnchor.UpperLeft, wordWrap = true };
             sMoney = St(sLabel, 34, (int)TextAnchor.UpperRight);
-            sBtn = new GUIStyle(GUI.skin.button) { fontSize = (int)(26 * S), fontStyle = FontStyle.Bold };
+            sBtn = new GUIStyle(GUI.skin.button) { fontSize = (int)(26 * S * Ayarlar.TextScale), fontStyle = FontStyle.Bold };
         }
 
         void Shadow(Rect r, string text, GUIStyle st, Color c)
         {
             text = Loc.T(text);
+            if (Ayarlar.contrast) c = new Color(Mathf.Max(c.r, 0.15f), Mathf.Max(c.g, 0.15f), Mathf.Max(c.b, 0.15f), c.a > 0.05f ? 1f : c.a);
             Color old = st.normal.textColor;
             st.normal.textColor = new Color(0, 0, 0, c.a * 0.85f);
             GUI.Label(new Rect(r.x + 2 * S, r.y + 2 * S, r.width, r.height), text, st);
@@ -330,10 +364,16 @@ namespace Kirvana
             st.normal.textColor = old;
         }
 
-        static bool Btn(Rect r, string t, GUIStyle st) { return GUI.Button(r, Loc.T(t), st); }
+        static bool Btn(Rect r, string t, GUIStyle st)
+        {
+            bool b = GUI.Button(r, Loc.T(t), st);
+            if (b) Erisim.Speak(Loc.T(t));
+            return b;
+        }
 
         void Box(Rect r, Color c)
         {
+            if (Ayarlar.contrast && c.a > 0.3f && c.r + c.g + c.b < 0.6f) c = new Color(0f, 0f, 0f, 1f);
             GUI.color = c;
             GUI.DrawTexture(r, tWhite);
             GUI.color = Color.white;
@@ -371,6 +411,7 @@ namespace Kirvana
 
         void Blip(Rect r, Vector2 p, Color c, float size, string letter = null)
         {
+            c = Ayarlar.CB(c);
             float s = size * S;
             GUI.color = new Color(0, 0, 0, 0.85f);
             GUI.DrawTexture(new Rect(p.x - s / 2 - 2 * S, p.y - s / 2 - 2 * S, s + 4 * S, s + 4 * S), tDisc);
@@ -395,6 +436,7 @@ namespace Kirvana
             if (g == null || g.city == null) return;
             Layout();
             Styles();
+            if (Erisim.editing) return;   // dugme duzenleme ekrani ustte; alttaki dugmeler dokunma almasin
             Event ev = Event.current;
             // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
             if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
@@ -502,7 +544,7 @@ namespace Kirvana
             {
                 Rect sr = new Rect(W - 90 * S - (5 - i) * 46 * S, y + 4 * S, 40 * S, 40 * S);
                 bool on = i < Wanted.I.stars;
-                bool flash = on && !Wanted.I.seen && Mathf.Repeat(Time.time * 2f, 1f) < 0.5f;
+                bool flash = on && !Wanted.I.seen && !Ayarlar.epi && Mathf.Repeat(Time.time * 2f, 1f) < 0.5f;
                 GUI.color = new Color(0, 0, 0, 0.6f);
                 GUI.DrawTexture(new Rect(sr.x + 2 * S, sr.y + 2 * S, sr.width, sr.height), tStar);
                 GUI.color = on ? (flash ? new Color(1f, 1f, 1f, 0.5f) : new Color(1f, 0.85f, 0.2f)) : new Color(1f, 1f, 1f, 0.22f);
@@ -624,6 +666,7 @@ namespace Kirvana
 
         void MiniBlip(Vector3 w, Vector3 pp, float k, Color c, float size, bool clamp, string letter = null)
         {
+            c = Ayarlar.CB(c);
             Vector2 p = ToMini(w, pp, k);
             float s = size * S;
             if (!miniRect.Contains(p))
@@ -2817,16 +2860,51 @@ namespace Kirvana
             y += rh;
         }
 
+        static readonly string[] cbNames = { "KAPALI", "KIRMIZI-YEŞİL", "MAVİ-SARI" };
+        static readonly string[] tsNames = { "NORMAL", "BÜYÜK", "ÇOK BÜYÜK" };
+        static readonly string[] slowNames = { "%100", "%75", "%50" };
+        Vector2 accScroll;
+
+        /// <summary>Erisilebilirlik ayarlari: iki sutun, kaydirilabilir.</summary>
+        void AccessPage(Rect a)
+        {
+            float colW = (a.width - 20 * S) / 2f;
+            float rows = 9;
+            Rect view = new Rect(0, 0, a.width - 24 * S, rows * 58 * S + 80 * S);
+            accScroll = GUI.BeginScrollView(a, accScroll, view);
+            Rect c1 = new Rect(0, 0, colW, view.height), c2 = new Rect(colW + 20 * S, 0, colW - 24 * S, view.height);
+            float y = 0;
+            ToggleRow(c1, ref y, "Epilepsi güvenli modu", Ayarlar.epi, () => Ayarlar.epi = !Ayarlar.epi);
+            SettingRow(c1, ref y, "Renk körlüğü", cbNames[Ayarlar.colorBlind], () => Ayarlar.colorBlind = (Ayarlar.colorBlind + 2) % 3, () => Ayarlar.colorBlind = (Ayarlar.colorBlind + 1) % 3);
+            SettingRow(c1, ref y, "Yazı boyutu", tsNames[Ayarlar.textSize], () => Ayarlar.textSize = Mathf.Max(0, Ayarlar.textSize - 1), () => Ayarlar.textSize = Mathf.Min(2, Ayarlar.textSize + 1));
+            ToggleRow(c1, ref y, "Yüksek kontrast", Ayarlar.contrast, () => Ayarlar.contrast = !Ayarlar.contrast);
+            ToggleRow(c1, ref y, "Sesli menü", Ayarlar.reader, () => Ayarlar.reader = !Ayarlar.reader);
+            ToggleRow(c1, ref y, "Ses göstergeleri", Ayarlar.soundInd, () => Ayarlar.soundInd = !Ayarlar.soundInd);
+            ToggleRow(c1, ref y, "Altyazı", Ayarlar.subs, () => Ayarlar.subs = !Ayarlar.subs);
+            ToggleRow(c1, ref y, "Titreşim", Ayarlar.vibrate, () => Ayarlar.vibrate = !Ayarlar.vibrate);
+            ToggleRow(c1, ref y, "Mono ses", Ayarlar.mono, () => Ayarlar.mono = !Ayarlar.mono);
+            y = 0;
+            ToggleRow(c2, ref y, "Tek el modu", Ayarlar.oneHand, () => Ayarlar.oneHand = !Ayarlar.oneHand);
+            SettingRow(c2, ref y, "Düğme boyutu", "%" + Mathf.RoundToInt(Ayarlar.btnScale * 100f), () => Ayarlar.btnScale -= 0.1f, () => Ayarlar.btnScale += 0.1f);
+            ToggleRow(c2, ref y, "Otomatik gaz", Ayarlar.autoGas, () => Ayarlar.autoGas = !Ayarlar.autoGas);
+            ToggleRow(c2, ref y, "Nitro: dokun aç/kapat", Ayarlar.nitroToggle, () => Ayarlar.nitroToggle = !Ayarlar.nitroToggle);
+            ToggleRow(c2, ref y, "Sürüş yardımı", Ayarlar.assist, () => Ayarlar.assist = !Ayarlar.assist);
+            ToggleRow(c2, ref y, "Hareketi azalt", Ayarlar.reduceMotion, () => Ayarlar.reduceMotion = !Ayarlar.reduceMotion);
+            SettingRow(c2, ref y, "Yavaş mod (offline)", slowNames[Ayarlar.slow], () => Ayarlar.slow = Mathf.Max(0, Ayarlar.slow - 1), () => Ayarlar.slow = Mathf.Min(2, Ayarlar.slow + 1));
+            if (Btn(new Rect(c2.x, y + 6 * S, c2.width, 56 * S), "DÜĞMELERİ DÜZENLE", St(sBtn, 21))) Erisim.editing = true;
+            GUI.EndScrollView();
+        }
+
         void SettingsPage(Game g)
         {
             Rect p = new Rect(W * 0.5f - 520 * S, 24 * S, 1040 * S, H - 48 * S);
             Box(p, new Color(0.05f, 0.06f, 0.08f, 0.96f));
             Shadow(new Rect(p.x + 24 * S, p.y + 10 * S, 400 * S, 50 * S), "AYARLAR", St(sLeft, 34), new Color(1f, 0.82f, 0.2f));
-            string[] tabs = { "GRAFİK", "KAMERA", "SES & DİL" };
-            float tw = 210 * S;
-            for (int i = 0; i < 3; i++)
+            string[] tabs = { "GRAFİK", "KAMERA", "SES & DİL", "ERİŞİM" };
+            float tw = 150 * S;
+            for (int i = 0; i < 4; i++)
             {
-                Rect tr = new Rect(p.xMax - (3 - i) * (tw + 8 * S) - 16 * S, p.y + 12 * S, tw, 52 * S);
+                Rect tr = new Rect(p.xMax - (4 - i) * (tw + 8 * S) - 16 * S, p.y + 12 * S, tw, 52 * S);
                 if (i == setTab) Box(new Rect(tr.x - 3 * S, tr.y - 3 * S, tr.width + 6 * S, tr.height + 6 * S), new Color(1f, 0.82f, 0.2f, 0.9f));
                 if (Btn(tr, tabs[i], St(sBtn, 20))) setTab = i;
             }
@@ -2866,6 +2944,7 @@ namespace Kirvana
                 ToggleRow(a, ref y, "Hızlanınca görüş açısı genişlesin", Ayarlar.speedFov, () => Ayarlar.speedFov = !Ayarlar.speedFov);
                 if (Btn(new Rect(a.x, y + 6 * S, 320 * S, 56 * S), "VARSAYILAN", St(sBtn, 21))) Ayarlar.ResetCamera();
             }
+            else if (setTab == 3) AccessPage(a);
             else
             {
                 SettingRow(a, ref y, "Ses düzeyi", "%" + Mathf.RoundToInt(Ayarlar.volume * 100f), () => Ayarlar.volume -= 0.1f, () => Ayarlar.volume += 0.1f);

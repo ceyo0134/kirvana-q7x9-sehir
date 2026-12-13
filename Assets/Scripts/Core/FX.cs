@@ -39,6 +39,7 @@ namespace Kirvana
 
         public static void Flash(Vector3 p)
         {
+            if (!Erisim.AllowFlash()) return;
             Make(PrimitiveType.Sphere, p, Vector3.one * 0.18f, Mats.Emit(new Color(1f, 0.75f, 0.3f), 3f), 0.05f);
         }
 
@@ -49,8 +50,16 @@ namespace Kirvana
 
         public static void Explosion(Vector3 p)
         {
-            Make(PrimitiveType.Sphere, p + Vector3.up, Vector3.one * 1.5f, Mats.Emit(new Color(1f, 0.55f, 0.1f), 3f), 0.45f, 14f);
-            Make(PrimitiveType.Sphere, p + Vector3.up * 1.5f, Vector3.one * 1f, Mats.Emit(new Color(1f, 0.85f, 0.3f), 3f), 0.3f, 10f);
+            if (Erisim.AllowFlash())
+            {
+                Make(PrimitiveType.Sphere, p + Vector3.up, Vector3.one * 1.5f, Mats.Emit(new Color(1f, 0.55f, 0.1f), 3f), 0.45f, 14f);
+                Make(PrimitiveType.Sphere, p + Vector3.up * 1.5f, Vector3.one * 1f, Mats.Emit(new Color(1f, 0.85f, 0.3f), 3f), 0.3f, 10f);
+            }
+            else
+            {
+                // epilepsi guvenli / flas siniri: parlama yok, yavas buyuyen koyu turuncu bulut
+                Make(PrimitiveType.Sphere, p + Vector3.up, Vector3.one * 1.2f, Mats.Fade(new Color(0.55f, 0.28f, 0.1f, 0.5f)), 1.4f, 2.5f, 3f);
+            }
             Material smoke = Mats.Color(new Color(0.12f, 0.12f, 0.13f), 0f, 0f);
             for (int i = 0; i < 6; i++)
             {

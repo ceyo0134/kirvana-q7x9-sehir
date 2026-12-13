@@ -173,12 +173,14 @@ namespace Kirvana
             if (c == null) return;
             Camera cam = Game.I != null ? Game.I.cam : null;
             if (cam != null && Vector3.Distance(cam.transform.position, pos) > 80f) return;
+            Erisim.Sound(c, pos);
             AudioSource.PlayClipAtPoint(c, pos, vol);
         }
 
         public static void UI(AudioClip c, float vol = 1f)
         {
             if (c != null && ui != null) ui.PlayOneShot(c, vol);
+            if (c == ring && Game.I != null && Game.I.cam != null) Erisim.Sound(c, Game.I.cam.transform.position + Game.I.cam.transform.forward);
         }
     }
 }

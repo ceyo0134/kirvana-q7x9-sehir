@@ -673,9 +673,19 @@ namespace Kirvana
             }
             if (isPolice && sirenOn > 0f && lightA != null)
             {
-                bool ph = Mathf.Repeat(Time.time * 3.2f, 1f) < 0.5f;
-                lightA.SetColor("_EmissionColor", ph ? new Color(3f, 0.2f, 0.2f) : new Color(0.15f, 0f, 0f));
-                lightB.SetColor("_EmissionColor", ph ? new Color(0f, 0.05f, 0.15f) : new Color(0.3f, 0.8f, 4f));
+                if (Ayarlar.epi)
+                {
+                    // epilepsi guvenli: yanip sonme yok, sabit ve yumusak isik
+                    lightA.SetColor("_EmissionColor", new Color(1.2f, 0.1f, 0.1f));
+                    lightB.SetColor("_EmissionColor", new Color(0.1f, 0.3f, 1.4f));
+                }
+                else
+                {
+                    // saniyede 1.6 yanip sonme (3 flas/sn sinirinin altinda)
+                    bool ph = Mathf.Repeat(Time.time * 1.6f, 1f) < 0.5f;
+                    lightA.SetColor("_EmissionColor", ph ? new Color(3f, 0.2f, 0.2f) : new Color(0.15f, 0f, 0f));
+                    lightB.SetColor("_EmissionColor", ph ? new Color(0f, 0.05f, 0.15f) : new Color(0.3f, 0.8f, 4f));
+                }
             }
             // ters donme
             if (transform.up.y < 0.35f && Speed < 3f)
@@ -884,6 +894,7 @@ namespace Kirvana
             if (col.rigidbody != null && col.rigidbody.mass < 200f) dmg *= 0.2f;           // hafif nesneler
             if (Time.time - lastHitTime < 0.25f) dmg *= 0.3f;                               // ayni carpismanin tekrarlari
             if (imp > 3f) Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 14f));
+            if (isPlayer && imp > 6f) Erisim.Vibrate();
             // gorsel gocme (surusu etkilemez); uzak oyuncunun arabasi gocuklerini agdan alir
             if (!remote && Mathf.Abs(nrm.y) < 0.8f && (col.rigidbody == null || col.rigidbody.mass >= 200f)) CarDents.Hit(this, p, nrm, imp, true);
             if (isPlayer && Game.I != null && (Game.I.NoDamage || Game.I.state == GameState.Replay)) dmg = 0f;   // yarista motor bozulmaz

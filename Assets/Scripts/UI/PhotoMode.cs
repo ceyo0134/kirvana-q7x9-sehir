@@ -213,7 +213,7 @@ namespace Kirvana
             }
             catch (Exception e) { Debug.Log("Ekran alinamadi: " + e.Message); }
             hideUI = false;
-            flashT = 0.3f;
+            flashT = Ayarlar.epi ? 0f : 0.3f;
             Sfx.UI(Sfx.shutter, 0.9f);
             if (tex != null)
             {

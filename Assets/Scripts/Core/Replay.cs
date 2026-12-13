@@ -951,7 +951,7 @@ namespace Kirvana
                 }
                 float gh = City.GroundHeight(want.x, want.z) + 0.35f;
                 if (want.y < gh) want.y = gh;
-                bool hard = cut || !init;
+                bool hard = !init || (cut && !Ayarlar.CalmCamera);
                 if (hard) { camPos = want; fov = wantFov; init = true; }
                 else
                 {
@@ -979,7 +979,7 @@ namespace Kirvana
                     if (shot != prev) break;
                 }
                 shotT = 0f;
-                shotDur = 3.5f + R() * 3f;
+                shotDur = (3.5f + R() * 3f) * (Ayarlar.CalmCamera ? 1.6f : 1f);
                 side = R() < 0.5f ? 1 : -1;
                 if (shot == 1)
                 {
