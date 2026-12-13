@@ -1,6 +1,0 @@
-komut 17
-url https://cloud.unity.com/organizations/18968522848575/projects/a9a9fe92-8dd1-4bf4-9736-ab8dbd269b3a
-baslik Ceyo City | Project | Unity Dashboard
-
-> click_text "Overview"
-> wait 6000
