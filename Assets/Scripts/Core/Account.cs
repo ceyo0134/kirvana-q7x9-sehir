@@ -160,7 +160,7 @@ namespace Kirvana
             busy = true;
             try
             {
-                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (!ready) { await UnityServices.InitializeAsync(Sesli.Ayar()); ready = true; }
                 if (AuthenticationService.Instance.SessionTokenExists)
                 {
                     if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
@@ -184,7 +184,7 @@ namespace Kirvana
                     for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-profil") prof = a[i + 1];
                     InitializationOptions o = new InitializationOptions();
                     if (!string.IsNullOrEmpty(prof)) o.SetProfile(prof);
-                    await UnityServices.InitializeAsync(o);
+                    await UnityServices.InitializeAsync(Sesli.Ayar(o));
                 }
                 ready = true;
                 if (AuthenticationService.Instance.SessionTokenExists)
@@ -258,7 +258,7 @@ namespace Kirvana
             busy = true; status = "Kayıt olunuyor...";
             try
             {
-                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (!ready) { await UnityServices.InitializeAsync(Sesli.Ayar()); ready = true; }
                 if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true);
                 await AuthenticationService.Instance.SignUpWithUsernamePasswordAsync(user, pass);
                 username = user;
@@ -277,7 +277,7 @@ namespace Kirvana
             busy = true; status = "Giriş yapılıyor...";
             try
             {
-                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (!ready) { await UnityServices.InitializeAsync(Sesli.Ayar()); ready = true; }
                 if (AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true);
                 await AuthenticationService.Instance.SignInWithUsernamePasswordAsync(user, pass);
                 username = user;
@@ -301,7 +301,7 @@ namespace Kirvana
             status = "E-posta giriş sayfası açılıyor...";
             try
             {
-                if (!ready) { await UnityServices.InitializeAsync(); ready = true; }
+                if (!ready) { await UnityServices.InitializeAsync(Sesli.Ayar()); ready = true; }
                 if (!paHooked)
                 {
                     paHooked = true;

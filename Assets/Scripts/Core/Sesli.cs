@@ -17,6 +17,19 @@ namespace Kirvana
         static string current = "";
         public static string error = "";
 
+        /// <summary>
+        /// Vivox sunucu bilgileri (Unity Dashboard > Vivox > Credentials). Gizli anahtar bilerek yok:
+        /// token'i Unity Authentication verir. Her UnityServices.InitializeAsync cagrisinda kullanilmali.
+        /// </summary>
+        public static InitializationOptions Ayar(InitializationOptions o = null)
+        {
+            if (o == null) o = new InitializationOptions();
+            o.SetOption("com.unity.services.vivox.server", "https://unity.vivox.com/appconfig/18968-ceyo_-15304");
+            o.SetOption("com.unity.services.vivox.domain", "mtu1xp.vivox.com");
+            o.SetOption("com.unity.services.vivox.issuer", "18968-ceyo_-15304");
+            return o;
+        }
+
         /// <summary>Arama baslarken: mikrofon izni ve Vivox girisi.</summary>
         public static async void Prepare()
         {
@@ -33,7 +46,7 @@ namespace Kirvana
             working = true;
             try
             {
-                if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync();
+                if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync(Ayar());
                 if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
                 for (int w = 0; w < 20 && VivoxService.Instance == null; w++) await Task.Delay(250);
                 if (VivoxService.Instance == null) throw new Exception("Vivox servisi yok (durum " + UnityServices.State + ")"); if (false) throw new Exception("Vivox servisi yok (kayit edilmedi)");
