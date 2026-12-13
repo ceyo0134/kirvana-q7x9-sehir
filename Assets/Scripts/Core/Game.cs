@@ -143,6 +143,7 @@ namespace Kirvana
             gameObject.AddComponent<Gece>();
             gameObject.AddComponent<Hava>();
             gameObject.AddComponent<Radyo>();
+            gameObject.AddComponent<Muzik>();
             gameObject.AddComponent<Isler>();
             gameObject.AddComponent<Atolye>();
             gameObject.AddComponent<Bolumler>();

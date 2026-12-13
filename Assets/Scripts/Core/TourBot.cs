@@ -1117,6 +1117,19 @@ namespace Kirvana
                 yield return Shot("n22_yikama_sonra");
                 g.ExitCar(true); Destroy(wc.gameObject);
             }
+            // ic kamera + direksiyon
+            for (int ic = 0; ic < 3; ic++)
+            {
+                string[] cn = { "sedan", "suv", "coupe" };
+                int idx = ic == 0 ? 0 : (ic == 1 ? Mathf.Min(3, CarLib.Civil.Length - 1) : Mathf.Min(6, CarLib.Civil.Length - 1));
+                Vehicle ci = CarLib.Spawn(CarLib.Civil[idx], g.PlayerPos + Vector3.up * 0.5f + Vector3.forward * 6f, 0f);
+                if (g.inCar) g.ExitCar(true);
+                g.EnterCar(ci); yield return W(1f);
+                CameraRig.inside = true; yield return W(1.2f); yield return Shot("n30_ic_" + cn[ic] + "_duz");
+                ci.steer = 1f; yield return W(0.6f); ci.steer = 1f; yield return Shot("n30_ic_" + cn[ic] + "_sag");
+                CameraRig.inside = false; yield return W(0.8f);
+                g.ExitCar(true); Destroy(ci.gameObject);
+            }
             // harita
             g.SetState(GameState.Map); yield return W(0.6f); yield return Shot("n07_harita"); g.SetState(GameState.Playing);
             // mekanlar

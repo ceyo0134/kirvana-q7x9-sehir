@@ -19,7 +19,7 @@ namespace Kirvana
         Vector2 joyBase, joyPos;
         Vector3 lastMouse;
         bool mouseLook;
-        Vector3 bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu, bPhone;
+        Vector3 bCam, bGas, bBrake, bHand, bHorn, bNitro, bLeft, bRight, bJump, bPunch, bFire, bSprint, bEnter, bMenu, bPhone;
         Rect miniRect;
         Rect chatBtnRect, chatBarRect;
         bool chatOpen;
@@ -127,6 +127,7 @@ namespace Kirvana
             bHand = new Vector3(W - 130 * S, H - 330 * S, 56 * S);
             bNitro = new Vector3(W - 290 * S, H - 260 * S, 54 * S);
             bHorn = new Vector3(W - 440 * S, H - 90 * S, 44 * S);
+            bCam = new Vector3(W * 0.30f, H - 90 * S, 40 * S);
             if (Ayarlar.oneHand)
             {
                 // tek el: her sey sagda, gaz otomatik
@@ -170,6 +171,7 @@ namespace Kirvana
         {
             if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p) || Radyo.btnRect.Contains(p) || Atolye.airBtns.Contains(p) || Beta.trailerBtn.Contains(p) || Otopilot.btnRect.Contains(p)) return true;
             if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
+            if (car && In(p, bCam)) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
         }
@@ -212,6 +214,7 @@ namespace Kirvana
                     if (t.phase == TouchPhase.Began && playing)
                     {
                         if (In(p, bEnter)) enterTap = true;
+                        else if (car && In(p, bCam)) CameraRig.ToggleInside();
                         else if (In(p, bMenu)) menuTap = true;
                         else if (In(p, bPhone) && !Galerici.Active) phoneTap = true;
                         else if (miniRect.Contains(p)) mapTap = true;
@@ -675,6 +678,7 @@ namespace Kirvana
                 Circle(bHand, new Color(0.95f, 0.7f, 0.15f), "EL\nFRENİ", handbrake);
                 Circle(bNitro, new Color(0.25f, 0.55f, 1f), "NİTRO", nitro);
                 Circle(bHorn, new Color(0.6f, 0.6f, 0.7f), "KORNA", horn);
+                Circle(bCam, new Color(0.45f, 0.65f, 0.8f), CameraRig.inside ? "DIŞ\nKAM" : "İÇ\nKAM", false);
             }
             else
             {
@@ -2984,6 +2988,8 @@ namespace Kirvana
             else
             {
                 SettingRow(a, ref y, "Ses düzeyi", "%" + Mathf.RoundToInt(Ayarlar.volume * 100f), () => Ayarlar.volume -= 0.1f, () => Ayarlar.volume += 0.1f);
+                ToggleRow(a, ref y, "Müzik (menü, oyun, yarış)", Muzik.on, () => { Muzik.on = !Muzik.on; Muzik.Save(); });
+                SettingRow(a, ref y, "Müzik düzeyi", "%" + Mathf.RoundToInt(Muzik.level * 100f), () => { Muzik.level = Mathf.Clamp01(Muzik.level - 0.1f); Muzik.Save(); }, () => { Muzik.level = Mathf.Clamp01(Muzik.level + 0.1f); Muzik.Save(); });
                 y += 12 * S;
                 Shadow(new Rect(a.x, y, a.width, 34 * S), "Dil / Language", St(sLeft, 22), Color.white);
                 y += 40 * S;

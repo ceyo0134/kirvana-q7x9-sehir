@@ -97,6 +97,48 @@ namespace Kirvana
             foreach (Transform t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = City.LayerCar;
         }
 
+
+        // ---- ic kamera: camlari seffaf yap (ic karanlik gorunmesin) ----
+        System.Collections.Generic.Dictionary<MeshRenderer, Material[]> glassOrig;
+        Material glassClear;
+        public void InteriorView(bool on)
+        {
+            if (on)
+            {
+                CarMeta cm = GetComponent<CarMeta>();
+                if (cm == null || cm.glass == null || cm.glass.Length == 0) return;
+                glassOrig = new System.Collections.Generic.Dictionary<MeshRenderer, Material[]>();
+                foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    Material[] ms = r.sharedMaterials;
+                    bool ch = false;
+                    Material[] n = new Material[ms.Length];
+                    for (int i = 0; i < ms.Length; i++)
+                    {
+                        n[i] = ms[i];
+                        if (ms[i] == null) continue;
+                        string nm = ms[i].name.Replace(" (Instance)", "");
+                        if (System.Array.IndexOf(cm.glass, nm) < 0) continue;
+                        if (glassClear == null || glassClear.shader != ms[i].shader)
+                        {
+                            glassClear = new Material(ms[i]);
+                            Color c = glassClear.color; c.a = 0f; glassClear.color = c;
+                            if (glassClear.HasProperty("_Glossiness")) glassClear.SetFloat("_Glossiness", 0f);
+                            if (glassClear.HasProperty("_Metallic")) glassClear.SetFloat("_Metallic", 0f);
+                            glassClear.DisableKeyword("_EMISSION");
+                        }
+                        n[i] = glassClear; ch = true;
+                    }
+                    if (ch) { glassOrig[r] = ms; r.sharedMaterials = n; }
+                }
+            }
+            else if (glassOrig != null)
+            {
+                foreach (var kv in glassOrig) if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
+                glassOrig = null;
+            }
+        }
+
         public void Init(CarDef d)
         {
             bornT = Time.time;

@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Kirvana
+{
+    /// <summary>Logosuz, kodla uretilen direksiyon (halka + 3 kol + govde). Aracin direksiyon acisiyla doner. Ic kamerada gorunur.</summary>
+    public class Direksiyon : MonoBehaviour
+    {
+        static Mesh ringMesh;
+        Vehicle v;
+        Transform wheel;
+        float cur;
+        Renderer[] rs;
+
+        static Mesh Ring(float R, float r, int seg, int sides)
+        {
+            Mesh m = new Mesh { name = "dir_halka" };
+            List<Vector3> V = new List<Vector3>(); List<Vector3> N = new List<Vector3>(); List<int> T = new List<int>();
+            for (int i = 0; i <= seg; i++)
+            {
+                float a = i / (float)seg * Mathf.PI * 2f;
+                Vector3 c = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * R;
+                for (int j = 0; j <= sides; j++)
+                {
+                    float b = j / (float)sides * Mathf.PI * 2f;
+                    Vector3 n = (new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * Mathf.Cos(b)) + new Vector3(0, 0, Mathf.Sin(b));
+                    V.Add(c + n * r); N.Add(n);
+                }
+            }
+            for (int i = 0; i < seg; i++)
+                for (int j = 0; j < sides; j++)
+                {
+                    int a0 = i * (sides + 1) + j, a1 = a0 + sides + 1;
+                    T.Add(a0); T.Add(a1); T.Add(a0 + 1); T.Add(a0 + 1); T.Add(a1); T.Add(a1 + 1);
+                }
+            m.SetVertices(V); m.SetNormals(N); m.SetTriangles(T, 0);
+            m.RecalculateBounds();
+            return m;
+        }
+
+        public static void Ensure(Vehicle car)
+        {
+            if (car == null || car.GetComponent<Direksiyon>() != null) return;
+            car.gameObject.AddComponent<Direksiyon>().Build(car);
+        }
+
+        void Build(Vehicle car)
+        {
+            v = car;
+            if (ringMesh == null) ringMesh = Ring(0.17f, 0.016f, 32, 8);
+            GameObject root = new GameObject("direksiyon");
+            root.layer = City.LayerCar;
+            Transform rt = root.transform;
+            rt.SetParent(transform, false);
+            float x = -v.width * 0.21f;
+            float y = Mathf.Clamp(v.roofY * 0.66f, 0.7f, 1.35f);
+            float z = v.body.center.z + v.length * 0.10f;
+            rt.localPosition = new Vector3(x, y, z);
+            rt.localRotation = Quaternion.Euler(-22f, 0f, 0f);     // kullaniciya dogru egik
+            float k = Mathf.Clamp(v.width / 1.9f, 0.85f, 1.3f);
+            rt.localScale = Vector3.one * k;
+            Material dark = Mats.Color(new Color(0.06f, 0.06f, 0.07f), 0f, 0.35f);
+            Material trim = Mats.Color(new Color(0.18f, 0.18f, 0.2f), 0.3f, 0.5f);
+            // sabit sutun
+            GameObject col = Prims.Part(PrimitiveType.Cylinder, rt, new Vector3(0, -0.12f, 0.2f), new Vector3(0.07f, 0.2f, 0.07f), trim);
+            col.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // donen kisim
+            wheel = new GameObject("direksiyon_don").transform;
+            wheel.SetParent(rt, false);
+            wheel.gameObject.layer = City.LayerCar;
+            GameObject ring = new GameObject("halka");
+            ring.transform.SetParent(wheel, false);
+            ring.AddComponent<MeshFilter>().sharedMesh = ringMesh;
+            ring.AddComponent<MeshRenderer>().sharedMaterial = dark;
+            GameObject hub = Prims.Part(PrimitiveType.Cylinder, wheel, Vector3.zero, new Vector3(0.1f, 0.025f, 0.1f), trim);
+            hub.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                float ang = (i == 0 ? 90f : (i == 1 ? 210f : 330f));
+                GameObject sp = Prims.Part(PrimitiveType.Cube, wheel, Vector3.zero, new Vector3(0.028f, 0.16f, 0.018f), dark);
+                sp.transform.localRotation = Quaternion.Euler(0, 0, ang - 90f);
+                sp.transform.localPosition = new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad), Mathf.Sin(ang * Mathf.Deg2Rad), 0f) * 0.085f;
+            }
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) { t.gameObject.layer = City.LayerCar; Collider c = t.GetComponent<Collider>(); if (c != null) Destroy(c); }
+            rs = root.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer r in rs) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        void LateUpdate()
+        {
+            if (wheel == null || v == null) return;
+            float want = Mathf.Clamp(-v.SteerAngle * 7f, -540f, 540f);   // araba tekeri ~35 derece -> direksiyon ~245
+            cur = Mathf.Lerp(cur, want, 1f - Mathf.Exp(-Time.deltaTime * 14f));
+            wheel.localRotation = Quaternion.Euler(0f, 0f, cur);
+        }
+    }
+}

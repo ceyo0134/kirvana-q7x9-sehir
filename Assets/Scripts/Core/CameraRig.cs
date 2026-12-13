@@ -8,6 +8,10 @@ namespace Kirvana
         public Camera cam;
         public float yaw, pitch = 14f;
         public bool manual;
+        public static bool inside = PlayerPrefs.GetInt("ic_kam", 0) == 1;
+        float inYaw, inPitch;
+        Vehicle glassCar;
+        public static void ToggleInside() { inside = !inside; PlayerPrefs.SetInt("ic_kam", inside ? 1 : 0); }
         float lookIdle = 10f;
         float dist = 5f;
         Vector3 smoothPivot;
@@ -34,6 +38,22 @@ namespace Kirvana
             float dt = Time.deltaTime;
             Vehicle cv = g.inCar && g.car != null ? g.car : g.rideCar;
             bool car = cv != null;
+            if (car) Direksiyon.Ensure(cv);
+            bool wantIn = car && inside && !Galerici.Active;
+            if (glassCar != null && (glassCar != cv || !wantIn)) { glassCar.InteriorView(false); glassCar = null; cam.nearClipPlane = 0.3f; }
+            if (wantIn)
+            {
+                if (glassCar != cv) { cv.InteriorView(true); glassCar = cv; cam.nearClipPlane = 0.06f; }
+                Vector2 lk = Hud.look;
+                if (lk.sqrMagnitude > 0.0001f) { inYaw = Mathf.Clamp(inYaw + lk.x * 0.22f * Ayarlar.sens, -120f, 120f); inPitch = Mathf.Clamp(inPitch - lk.y * 0.18f * Ayarlar.sens, -45f, 40f); lookIdle = 0f; }
+                else { lookIdle += dt; if (lookIdle > 1.2f) { inYaw = Mathf.MoveTowards(inYaw, 0f, dt * 160f); inPitch = Mathf.MoveTowards(inPitch, 0f, dt * 80f); } }
+                Vector3 eye = new Vector3(-cv.width * 0.21f, Mathf.Clamp(cv.roofY * 0.66f, 0.7f, 1.35f) + 0.30f, cv.body.center.z + cv.length * 0.10f - 0.42f);
+                cam.transform.position = cv.transform.TransformPoint(eye);
+                cam.transform.rotation = cv.transform.rotation * Quaternion.Euler(inPitch, inYaw, 0f);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Ayarlar.fov + 8f, dt * 4f);
+                init = false;
+                return;
+            }
             Vector2 look = Hud.look;
             if (look.sqrMagnitude > 0.0001f)
             {
