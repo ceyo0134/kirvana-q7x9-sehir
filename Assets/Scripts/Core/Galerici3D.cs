@@ -306,9 +306,30 @@ namespace Kirvana
                 if (c != null && kv.Value != null) Tag(cam, kv.Value.transform.position + Vector3.up * 2.1f, c.name + "  " + Util.Money(c.ask), new Color(1f, 0.9f, 0.3f), S, 45f);
             }
             foreach (Cust cu in custs) if (cu.go != null && cu.state == 1) Tag(cam, cu.go.transform.position + Vector3.up * 2.2f, "● " + cu.o.who, new Color(0.4f, 1f, 0.5f), S, 30f);
+            Tag(cam, GaleriDunya.Wash + Vector3.up * 7f, Loc.T("YIKAMA"), new Color(0.2f, 0.95f, 0.8f), S, 90f);
+            Tag(cam, GaleriDunya.Body + Vector3.up * 7f, Loc.T("KAPORTA / BOYA"), new Color(1f, 0.6f, 0.25f), S, 90f);
+            Tag(cam, GaleriDunya.Engine + Vector3.up * 7f, Loc.T("MOTOR ATÖLYESİ"), new Color(1f, 0.9f, 0.3f), S, 90f);
+            Tag(cam, GaleriDunya.Pc + Vector3.up * 5f, Loc.T("OFİS"), new Color(0.5f, 0.8f, 1f), S, 70f);
             // sag ust dugmeler
             if (GUI.Button(new Rect(W - 380 * S, 116 * S, 360 * S, 50 * S), Loc.T("GALERİ PANELİ") + (offers.Count > 0 ? "  (" + offers.Count + ")" : ""), bs)) { panel = true; g.SetState(GameState.Paused); }
             if (GUI.Button(new Rect(W - 380 * S, 172 * S, 360 * S, 44 * S), Loc.T("ANA MENÜYE DÖN"), bs)) { Exit(); return; }
+            // istasyon islemi: araba istasyonun icindeyken
+            if (g.inCar && g.car != null)
+            {
+                Vehicle gc = g.car;
+                Car wc = d.stock.Find(x => VehOf(x.id) == gc);
+                if (wc != null && gc.Speed < 3f)
+                {
+                    Vector3 cp = gc.transform.position;
+                    int kind = Util.FlatDist(cp, GaleriDunya.Wash) < 7f ? 0 : Util.FlatDist(cp, GaleriDunya.Body) < 7f ? 1 : Util.FlatDist(cp, GaleriDunya.Engine) < 7f ? 2 : -1;
+                    if (kind >= 0)
+                    {
+                        string[] nm = { "YIKAT", "KAPORTA DÜZELT", "MOTOR TAMİR ET" };
+                        Rect sr = new Rect(W * 0.5f - 230 * S, H * 0.60f - 70 * S, 460 * S, 60 * S);
+                        if (GUI.Button(sr, Loc.T(nm[kind]) + "  " + Util.Money(WorkPrice(wc, kind)), bs)) Work(wc, kind);
+                    }
+                }
+            }
             // yakindaki islemler
             float by = H * 0.60f; float bw = 440 * S, bh = 56 * S;
             Rect br = new Rect(W * 0.5f - bw / 2f, by, bw, bh);
@@ -321,6 +342,24 @@ namespace Kirvana
             if (ac != null && !g.inCar && GUI.Button(br, Loc.T("İLAN:") + " " + ac.name + "  " + Util.Money(ac.ask), bs)) { mini = true; miniKind = 3; miniCarId = ac.id; return; }
             if (ac != null) br.y += bh + 8 * S;
             if (nearPc && !g.inCar && GUI.Button(br, Loc.T("BİLGİSAYAR (ilanlar, vitrin, teklifler)"), bs)) { panel = true; g.SetState(GameState.Paused); }
+        }
+
+        int WorkPrice(Car c, int kind)
+        {
+            int[] price = { 150, Mathf.RoundToInt(Value(c) * 0.08f), Mathf.RoundToInt(Value(c) * 0.12f) };
+            return Mathf.Max(100, price[kind]);
+        }
+
+        void PlaceInStall(Car c, Game g)
+        {
+            Vehicle v = VehOf(c.id);
+            if (v == null) return;
+            if (c.pending) { Deliver(c, v, g); return; }
+            if (g.inCar && g.car == v) g.ExitCar(true);
+            if (c.slot <= 0) c.slot = FreeSlot();
+            v.Teleport(GaleriDunya.Stall(c.slot - 1) + Vector3.up * 0.7f, Quaternion.Euler(0f, 180f, 0f));
+            if (v.rb != null) { v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; }
+            v.isParked = true;
         }
 
         void CloseMini(Game g) { mini = false; miniCust = null; if (g.state == GameState.Paused) g.SetState(GameState.Playing); }
@@ -348,10 +387,10 @@ namespace Kirvana
                 if (GUI.Button(new Rect(x + 320 * S, y, 70 * S, 46 * S), "−", bs)) c.ask = Mathf.Max(500, c.ask - 500);
                 if (GUI.Button(new Rect(x + 400 * S, y, 70 * S, 46 * S), "+", bs)) c.ask += 500;
                 y += 64 * S;
+                GUI.Label(new Rect(x, y, w, 50 * S), Loc.T("Yıkama, kaporta ve motor işleri ayrı istasyonlarda: arabayı sürüp ilgili istasyona götür."), ss); y += 54 * S;
                 bt.y = y;
-                if (GUI.Button(bt, Loc.T("YIKA"), bs)) Work(c, 0);
-                bt.x += bt.width + 10 * S; if (GUI.Button(bt, Loc.T("KAPORTA"), bs)) Work(c, 1);
-                bt.x += bt.width + 10 * S; if (GUI.Button(bt, Loc.T("MOTOR"), bs)) Work(c, 2);
+                if (GUI.Button(bt, Loc.T("ARABAYA BİN"), bs)) { Vehicle bv = VehOf(c.id); if (bv != null && !g.inCar) { bv.isParked = false; g.EnterCar(bv); CloseMini(g); return; } }
+                bt.x += bt.width + 10 * S; if (GUI.Button(bt, Loc.T("VİTRİNE KOY"), bs)) { PlaceInStall(c, g); CloseMini(g); return; }
                 y += 68 * S;
                 if (c.pending)
                 {

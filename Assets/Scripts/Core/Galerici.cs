@@ -293,10 +293,7 @@ namespace Kirvana
                     GUI.Label(new Rect(r.x + 410 * S, r.y + 6 * S, 260 * S, 30 * S), Loc.T("Etiket:") + " " + Util.Money(c.ask), ls);
                     if (GUI.Button(new Rect(r.x + 410 * S, r.y + 44 * S, 60 * S, 40 * S), "−", bs)) c.ask = Mathf.Max(500, c.ask - 500);
                     if (GUI.Button(new Rect(r.x + 476 * S, r.y + 44 * S, 60 * S, 40 * S), "+", bs)) c.ask += 500;
-                    float bx = r.xMax - 3 * 150 * S;
-                    if (GUI.Button(new Rect(bx, r.y + 18 * S, 140 * S, 52 * S), Loc.T("YIKA"), bs)) Work(c, 0);
-                    if (GUI.Button(new Rect(bx + 150 * S, r.y + 18 * S, 140 * S, 52 * S), Loc.T("KAPORTA"), bs)) Work(c, 1);
-                    if (GUI.Button(new Rect(bx + 300 * S, r.y + 18 * S, 140 * S, 52 * S), Loc.T("MOTOR"), bs)) Work(c, 2);
+                    GUI.Label(new Rect(r.xMax - 450 * S, r.y + 10 * S, 440 * S, 70 * S), Loc.T("Yıkama, kaporta ve motor işleri için arabayı ilgili istasyona sür."), ss);
                 }
                 GUI.EndScrollView();
             }

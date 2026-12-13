@@ -213,7 +213,7 @@ namespace Kirvana
                     {
                         if (In(p, bEnter)) enterTap = true;
                         else if (In(p, bMenu)) menuTap = true;
-                        else if (In(p, bPhone)) phoneTap = true;
+                        else if (In(p, bPhone) && !Galerici.Active) phoneTap = true;
                         else if (miniRect.Contains(p)) mapTap = true;
                         else if (!car && In(p, bJump)) jumpTap = true;
                         else if (!car && In(p, bPunch)) punchTap = true;
@@ -456,7 +456,7 @@ namespace Kirvana
                 case GameState.Taxi: TaxiFade(g); return;
             }
             bool car = g.inCar;
-            Minimap(g);
+            if (Galerici.Active) miniRect = new Rect(14 * S, 70 * S, 300 * S, 0f); else Minimap(g);
             GpsHint();
             Names(g);
             Stats(g);
@@ -663,7 +663,7 @@ namespace Kirvana
             {
                 Circle(bEnter, new Color(0.95f, 0.85f, 0.2f), "İN", false);
                 Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
-                Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
+                if (!Galerici.Active) Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
                 return;
             }
             if (car)
@@ -705,7 +705,7 @@ namespace Kirvana
             else if (g.nearRemote != null)
                 Circle(bEnter, new Color(0.3f, 0.8f, 1f), "YOLCU\nBİN", false);
             Circle(bMenu, new Color(0.2f, 0.2f, 0.25f), "II", false);
-            Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
+            if (!Galerici.Active) Circle(bPhone, new Color(0.15f, 0.55f, 0.35f), "TEL", false);
         }
 
         // ---------------------------------------------------------------- mini harita
