@@ -28,7 +28,7 @@ jobs:
           for J in $(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[].id'); do
             gh api "repos/$REPO/actions/jobs/$J/logs" > log.txt 2> gh.txt || curl -sSfL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$REPO/actions/jobs/$J/logs" -o log.txt 2>> gh.txt || { echo "::error::Log indirilemedi: $(tr "\n" " " < gh.txt)"; exit 1; }
             cut -c30-200 log.txt | grep -vE 'Licensing|^[[:space:]]*$|^  |Gtk-CRITICAL|apt-get' > u.txt || true
-            { grep -E 'KirvanaBuild|Scripts have|compilation|Gradle|Fatal|Aborting|Crash|executeMethod|Build Finished|rror building' u.txt | head -12; echo '--- ONCE ---'; grep -B30 -m1 -E 'Build failed, with exit code|#  +Failure' u.txt | cut -c1-110; } > err.txt || true
+            { grep -A10 -m2 'error occurred while resolving packages' log.txt | cut -c30-300; } > err.txt || true
             [ -s err.txt ] || tail -30 log.txt | cut -c30-330 > err.txt
             cat err.txt
             M=$(head -c 3500 err.txt | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A",$0}')
