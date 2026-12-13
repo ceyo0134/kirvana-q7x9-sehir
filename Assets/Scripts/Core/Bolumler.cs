@@ -172,9 +172,7 @@ namespace Kirvana
                         if (longCar) parkW += 0.5f;
                         Vector3 ax = par ? Vector3.right : Vector3.forward, sd = par ? Vector3.forward : Vector3.right;
                         float lane = par ? 3.6f : 0f;
-                        for (int sx = -1; sx <= 1; sx += 2)
-                            for (int lz = -1; lz <= 1; lz++)
-                                Prop(PrimitiveType.Cylinder, parkBox + sd * (sx * parkW) + ax * (lz * L) + Vector3.up * 0.4f, new Vector3(0.4f, 0.4f, 0.4f), new Color(1f, 0.45f, 0.05f));
+                        // turuncu park konileri kaldirildi (istek): sinirlar halka + arabalar
                         if (par)
                         {
                             Prop(PrimitiveType.Cube, parkBox - ax * (L + 3.4f) + Vector3.up * 0.7f, new Vector3(4.4f, 1.4f, 1.8f), new Color(0.3f, 0.3f, 0.35f));
