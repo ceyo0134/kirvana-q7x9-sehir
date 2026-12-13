@@ -1,1 +1,1 @@
-{"id":108,"actions":[{"click_role":["button","Next"]},{"wait":5000},{"click_role":["button","Next"]},{"wait":8000}]}
+{"id":109,"actions":[{"click_role":["button","Next"]},{"wait":10000}]}
