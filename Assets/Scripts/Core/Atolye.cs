@@ -31,6 +31,36 @@ namespace Kirvana
         Vector3 parkBox; float parkYaw;
         Vehicle kursCar;
         bool kursPanel;
+        readonly List<GameObject> decor = new List<GameObject>();
+        readonly List<GameObject[]> gateCones = new List<GameObject[]>();
+        static readonly Color KursCol = new Color(0.3f, 0.7f, 1f);
+
+        GameObject Decor(Vector3 p, Vector3 scale, Material m, float yaw)
+        {
+            GameObject o = Prims.Part(PrimitiveType.Cube, transform, p, scale, m, false);
+            o.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            decor.Add(o);
+            return o;
+        }
+
+        // kapi cifti: siradaki kapi yesil, digerleri turuncu
+        void HighlightGate(int idx)
+        {
+            for (int i = 0; i < gateCones.Count; i++)
+            {
+                Material m = Mats.Color(i == idx ? new Color(0.2f, 0.95f, 0.35f) : i < idx ? new Color(0.5f, 0.5f, 0.5f) : new Color(1f, 0.45f, 0.05f));
+                foreach (GameObject c in gateCones[i]) if (c != null) c.GetComponent<Renderer>().sharedMaterial = m;
+            }
+        }
+
+        // ehliyete ozel hedef + GPS: slalom/park yol agi disinda oldugu icin dogrudan yon oku, hiz sinavi yollarda
+        void KursTarget()
+        {
+            Missions m = Missions.I;
+            if (kursStage == 1) m.SetTarget(gates[gateIdx], 3f, KursCol, true, Loc.T("Ehliyet · Slalom") + " " + (gateIdx + 1) + "/" + gates.Count);
+            else if (kursStage == 2) m.SetTarget(parkBox, 1.6f, KursCol, true, Loc.T("Ehliyet · Park"));
+            else if (kursStage == 3) m.SetTarget(gates[gateIdx], 7f, KursCol, false, Loc.T("Ehliyet · Hız sınavı") + " " + (gateIdx + 1) + "/" + gates.Count);
+        }
 
         void Awake() { I = this; }
 
@@ -116,7 +146,9 @@ namespace Kirvana
         void ClearCones()
         {
             foreach (GameObject c in cones) if (c != null) Destroy(c);
-            cones.Clear(); gates.Clear();
+            cones.Clear(); gates.Clear(); gateCones.Clear();
+            foreach (GameObject d in decor) if (d != null) Destroy(d);
+            decor.Clear();
         }
 
         GameObject Cone(Vector3 p)
@@ -145,13 +177,31 @@ namespace Kirvana
         {
             ClearCones();
             kursStage = 1; kursT = 45f; gateIdx = 0; hits = 0;
+            Material white = Mats.Color(new Color(0.95f, 0.95f, 0.95f)), yel = Mats.Color(new Color(1f, 0.85f, 0.1f));
             for (int i = 0; i < 6; i++)
             {
                 Vector3 c = City.MeetC + new Vector3(-40f + i * 14f, 0f, (i % 2 == 0 ? 4f : 16f));
-                Cone(c + new Vector3(0, 0, -3f)); Cone(c + new Vector3(0, 0, 3f));
+                GameObject a = Cone(c + new Vector3(0, 0, -3f)), b = Cone(c + new Vector3(0, 0, 3f));
+                gateCones.Add(new[] { a, b });
                 gates.Add(c);
+                // kapi sirasini gosteren zemin cizgisi
+                Decor(c + new Vector3(0, 0.05f, 0), new Vector3(0.35f, 0.03f, 6f), yel, 0f);
             }
-            Missions.I.SetTarget(gates[0], 3f);
+            // baslangic cizgisi ve noktali yol cizgisi
+            Vector3 s0 = City.MeetC + new Vector3(-60f, 0.05f, 10f);
+            Decor(s0 + new Vector3(4f, 0, 0), new Vector3(0.6f, 0.03f, 8f), white, 0f);
+            Vector3 prev = s0 + new Vector3(4f, 0, 0);
+            for (int i = 0; i < gates.Count; i++)
+            {
+                Vector3 to = new Vector3(gates[i].x, 0.05f, gates[i].z);
+                float dist = Vector3.Distance(prev, to);
+                int n = Mathf.Max(1, (int)(dist / 3f));
+                float yaw = Mathf.Atan2(to.x - prev.x, to.z - prev.z) * Mathf.Rad2Deg;
+                for (int k = 0; k < n; k++) Decor(Vector3.Lerp(prev, to, (k + 0.5f) / n), new Vector3(0.25f, 0.03f, 1.4f), white, yaw);
+                prev = to;
+            }
+            HighlightGate(0);
+            KursTarget();
             Missions.I.objective = Loc.T("Ehliyet 1/3: Slalom - turuncu kapılardan geç");
         }
 
@@ -162,7 +212,14 @@ namespace Kirvana
             parkBox = City.MeetC + new Vector3(30f, 0f, 60f); parkYaw = 0f;
             Cone(parkBox + new Vector3(-1.6f, 0, -3f)); Cone(parkBox + new Vector3(1.6f, 0, -3f));
             Cone(parkBox + new Vector3(-1.6f, 0, 3f)); Cone(parkBox + new Vector3(1.6f, 0, 3f));
-            Missions.I.SetTarget(parkBox, 1.5f);
+            // boyali park yeri: beyaz cizgiler + yesil dolgu
+            Material white = Mats.Color(new Color(0.95f, 0.95f, 0.95f));
+            Decor(parkBox + new Vector3(0, 0.04f, 0), new Vector3(3.2f, 0.02f, 6f), Mats.Fade(new Color(0.2f, 0.9f, 0.4f, 0.35f)), 0f);
+            Decor(parkBox + new Vector3(-1.7f, 0.05f, 0), new Vector3(0.12f, 0.03f, 6.2f), white, 0f);
+            Decor(parkBox + new Vector3(1.7f, 0.05f, 0), new Vector3(0.12f, 0.03f, 6.2f), white, 0f);
+            Decor(parkBox + new Vector3(0, 0.05f, 3.1f), new Vector3(3.5f, 0.03f, 0.12f), white, 0f);
+            Decor(parkBox + new Vector3(0, 0.05f, -3.1f), new Vector3(3.5f, 0.03f, 0.12f), white, 0f);
+            KursTarget();
             Missions.I.objective = Loc.T("Ehliyet 2/3: Arabayı konilerin arasına düz park et ve dur");
         }
 
@@ -173,7 +230,7 @@ namespace Kirvana
             gates.Add(City.Node(1, 3) + new Vector3(City.PITCH * 0.5f, 0f, 2f));
             gates.Add(City.Node(2, 4) + new Vector3(2f, 0f, City.PITCH * 0.5f));
             gates.Add(City.MeetC + new Vector3(0f, 0f, 20f));
-            Missions.I.SetTarget(gates[0], 7f);
+            KursTarget();
             Missions.I.objective = Loc.T("Ehliyet 3/3: 50 km/s'yi geçmeden noktalara git");
         }
 
@@ -215,7 +272,9 @@ namespace Kirvana
                 {
                     gateIdx++;
                     if (gateIdx >= gates.Count) { BeginPark(); return; }
-                    Missions.I.SetTarget(gates[gateIdx], 3f);
+                    HighlightGate(gateIdx);
+                    KursTarget();
+                    Sfx.UI(Sfx.pass, 0.6f);
                 }
             }
             else if (kursStage == 2)
@@ -232,7 +291,8 @@ namespace Kirvana
                 {
                     gateIdx++;
                     if (gateIdx >= gates.Count) { EndKurs(true, null); return; }
-                    Missions.I.SetTarget(gates[gateIdx], 7f);
+                    KursTarget();
+                    Sfx.UI(Sfx.pass, 0.6f);
                 }
             }
         }

@@ -12,6 +12,8 @@ namespace Kirvana
         public static readonly List<Vector3> route = new List<Vector3>();
         public static bool active, mission;
         public static string hint = "";
+        public static string label = "";
+        public static Color color = new Color(1f, 0.82f, 0.1f);
         public static int turn;           // -1 sol, 1 sag, 0 duz/varis
         public static float hintDist, total;
         static float timer;
@@ -26,10 +28,28 @@ namespace Kirvana
             hint = "";
         }
 
-        public static void Tick(Vector3 from, Vector3 fwd, bool moving, Vector3? target, bool isMission)
+        /// <summary>Hedef yol agi disindaysa (park alani, kurs, otopark) dogrudan cizgi ve yon oku.</summary>
+        static void BuildDirect(Vector3 from, Vector3 fwd, Vector3 t)
+        {
+            active = true;
+            route.Clear();
+            route.Add(new Vector3(from.x, 0f, from.z));
+            route.Add(new Vector3(t.x, 0f, t.z));
+            total = Util.FlatDist(from, t);
+            hintDist = total;
+            Vector3 to = Util.Flat(t - from);
+            float ang = to.sqrMagnitude > 0.01f ? Vector3.SignedAngle(Util.Flat(fwd), to, Vector3.up) : 0f;
+            turn = ang > 35f ? 1 : ang < -35f ? -1 : 0;
+            hint = (Mathf.Abs(ang) > 120f ? "Geri dön · " : "") + Mathf.RoundToInt(total / 5f) * 5 + " m" + (turn > 0 ? " · sağda" : turn < 0 ? " · solda" : " · düz");
+        }
+
+        public static void Tick(Vector3 from, Vector3 fwd, bool moving, Vector3? target, bool isMission, bool direct = false, string lab = "", Color? col = null)
         {
             if (!target.HasValue) { Clear(); return; }
             mission = isMission;
+            label = lab ?? "";
+            color = col.HasValue ? col.Value : new Color(1f, 0.82f, 0.1f);
+            if (direct) { lastTarget = target.Value; BuildDirect(from, fwd, target.Value); if (label != "") hint = label + " · " + hint; return; }
             timer -= Time.unscaledDeltaTime;
             bool far = (target.Value - lastTarget).sqrMagnitude > 4f || (from - lastFrom).sqrMagnitude > 900f;
             if (timer <= 0f || far || !active)
@@ -40,6 +60,7 @@ namespace Kirvana
                 Build(from, fwd, moving, target.Value);
             }
             Hint(from);
+            if (label != "" && hint != "") hint = label + " · " + hint;
         }
 
         /// <summary>Noktayi en yakin yol orta cizgisine yansitir, bulundugu kesimin iki ucunu verir.</summary>

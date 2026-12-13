@@ -751,7 +751,7 @@ namespace Kirvana
             // GPS rotasi (yollar uzerinden)
             if (Gps.active && Gps.route.Count > 1)
             {
-                Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.75f, 0.35f, 1f);
+                Color rc = Gps.mission ? Gps.color : new Color(0.75f, 0.35f, 1f);
                 for (int pass = 0; pass < 2; pass++)
                     for (int i = 1; i < Gps.route.Count; i++)
                     {
@@ -836,7 +836,7 @@ namespace Kirvana
             if (!Gps.active || string.IsNullOrEmpty(Gps.hint)) return;
             Rect r = new Rect(miniRect.x - 4 * S, miniRect.yMax + 8 * S, miniRect.width + 8 * S, 46 * S);
             Box(r, new Color(0f, 0f, 0f, 0.6f));
-            Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.8f, 0.45f, 1f);
+            Color rc = Gps.mission ? Gps.color : new Color(0.8f, 0.45f, 1f);
             Vector2 c = new Vector2(r.x + 26 * S, r.center.y);
             Matrix4x4 old = GUI.matrix;
             GUIUtility.RotateAroundPivot(Gps.turn * 90f, c);
@@ -922,7 +922,7 @@ namespace Kirvana
             foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) Blip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
             if (Gps.active && Gps.route.Count > 1)
             {
-                Color rc = Gps.mission ? new Color(1f, 0.82f, 0.1f) : new Color(0.75f, 0.35f, 1f);
+                Color rc = Gps.mission ? Gps.color : new Color(0.75f, 0.35f, 1f);
                 for (int pass = 0; pass < 2; pass++)
                     for (int i = 1; i < Gps.route.Count; i++)
                         Line(P(Gps.route[i - 1]), P(Gps.route[i]), pass == 0 ? 8f * S : 4.5f * S, pass == 0 ? new Color(0f, 0f, 0f, 0.6f) : rc);

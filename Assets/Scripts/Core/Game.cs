@@ -29,6 +29,8 @@ namespace Kirvana
         public int ammo;
         public bool hasWaypoint;
         public Vector3 waypoint;
+        public Vector3 wpDirectPt = new Vector3(1e9f, 0f, 1e9f);   // yol agi disi (kurs vb.) GPS noktasi
+        public string wpLabel = "";
         float bonusMsgT;
         public string msg = "", bigText = "";
         public float msgT, bigT;
@@ -686,10 +688,11 @@ namespace Kirvana
             // GPS
             Vector3? gt = null;
             bool gmis = false;
-            if (Missions.I != null && Missions.I.hasTarget) { gt = Missions.I.target; gmis = true; }
-            else if (hasWaypoint) gt = waypoint;
+            bool gdir = false; string glab = ""; Color gcol = new Color(1f, 0.82f, 0.1f);
+            if (Missions.I != null && Missions.I.hasTarget) { gt = Missions.I.target; gmis = true; gdir = Missions.I.gpsDirect; glab = Missions.I.gpsLabel; gcol = Missions.I.markerColor; }
+            else if (hasWaypoint) { gt = waypoint; if (Util.FlatDist(waypoint, wpDirectPt) < 1f) { gdir = true; glab = wpLabel; } }
             Vector3 fw = inCar && car != null ? Util.Flat(car.transform.forward) : Util.Flat(player.transform.forward);
-            Gps.Tick(PlayerPos, fw.sqrMagnitude > 0.01f ? fw.normalized : Vector3.forward, inCar && car != null && car.Speed > 3f, gt, gmis);
+            Gps.Tick(PlayerPos, fw.sqrMagnitude > 0.01f ? fw.normalized : Vector3.forward, inCar && car != null && car.Speed > 3f, gt, gmis, gdir, glab, gcol);
             if (health < 100f && Time.time - lastHurt > 6f) health = Mathf.Min(100f, health + dt * 2f);
             saveT -= dt;
             if (saveT <= 0f) { saveT = 10f; SaveAll(); }

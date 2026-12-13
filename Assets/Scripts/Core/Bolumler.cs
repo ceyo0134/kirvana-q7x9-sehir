@@ -28,6 +28,19 @@ namespace Kirvana
         Vector3 parkBox; float parkYaw, parkW;
         float bestAir, startHealth;
         System.Random rnd;
+        // her bolumde farkli zaman ve hava: sikici tekrarlari kirar
+        static readonly string[] ThemeNames = { "Güneşli gün", "Gün batımı", "Gece", "Yağmurlu gün", "Sisli sabah", "Gece yağmuru" };
+        static readonly int[] ThemeMin = { 13 * 60, 18 * 60 + 40, 23 * 60 + 30, 14 * 60, 8 * 60, 1 * 60 };
+        static readonly int[] ThemeWeather = { 0, 0, 0, 2, 3, 2 };
+        string themeName = "";
+
+        void ApplyTheme()
+        {
+            int t = (lvl == 0 && cat == 0) ? 0 : (Global(cat, lvl) * 5 + cat * 2 + lvl) % ThemeNames.Length;
+            if (cat == 6) t = (t == 3 || t == 5) ? 0 : t;   // rampada yagmur olmasin
+            Gece.forceMin = ThemeMin[t]; Hava.forceState = ThemeWeather[t];
+            themeName = ThemeNames[t];
+        }
 
         void Awake() { I = this; }
 
@@ -69,6 +82,7 @@ namespace Kirvana
             CarDef d = CarLib.Find(PlayerPrefs.GetString("ana_araba", "")) ?? CarLib.Starter;
             if (c == 0) d = CarLib.Find(l < 5 ? "t_kompakt" : "t_sedan") ?? d;
             Vector3 start; float yaw;
+            ApplyTheme();
             Setup(out start, out yaw);
             if (g.inCar) { Vehicle old = g.car; g.ExitCar(true); if (old != null && !old.owned) Destroy(old.gameObject); }
             car = CarLib.Spawn(d, start + Vector3.up * 0.6f, yaw);
@@ -76,8 +90,11 @@ namespace Kirvana
             car.health = 1000f; car.engineOn = true;
             startHealth = car.health;
             g.Big(Loc.T(Cats[c]).ToUpper() + "  " + (l + 1), CatColors[c], 2.5f);
+            g.Message(Loc.T(themeName) + " · " + Loc.T(Objective0()), 4f);
             return null;
         }
+
+        string Objective0() { return objective; }
 
         Vector3 RoadPoint(Vector3 near, float min, float max)
         {
@@ -135,6 +152,14 @@ namespace Kirvana
                         {
                             Vector3 nx = RoadPoint(cur, cat == 5 ? 600f + d * 300f : 180f, cat == 5 ? 800f + d * 350f : 380f);
                             total += Util.FlatDist(cur, nx);
+                            // yol ortasinda bonus: +4 sn ve 250 Cenox
+                            if (cat != 5 || i % 2 == 1)
+                            {
+                                Vector3 bp = RoadPoint((cur + nx) * 0.5f, 0f, 25f);
+                                GameObject bo = Prop(PrimitiveType.Cube, bp + Vector3.up * 1.4f, new Vector3(0.9f, 0.9f, 0.9f), new Color(1f, 0.9f, 0.2f));
+                                bo.name = "bonus"; bo.transform.rotation = Quaternion.Euler(45f, 0f, 45f);
+                                foreach (Collider bc in bo.GetComponents<Collider>()) Destroy(bc);
+                            }
                             cps.Add(nx); cur = nx;
                         }
                         float spd = cat == 1 ? Mathf.Lerp(16f, 24f, d / 5f) : cat == 3 ? Mathf.Lerp(14f, 21f, d / 5f) : Mathf.Lerp(13f, 18f, d / 5f);
@@ -171,8 +196,8 @@ namespace Kirvana
                     }
             }
             timeLeft = timeMax;
-            if (cps.Count > 0) Missions.I.SetTarget(cps[0], 8f);
-            else if (cat == 0) Missions.I.SetTarget(parkBox, 1.6f);
+            if (cps.Count > 0) Missions.I.SetTarget(cps[0], 8f, CatColors[cat], false, Loc.T(Cats[cat]) + " 1/" + cps.Count);
+            else if (cat == 0) Missions.I.SetTarget(parkBox, 1.6f, CatColors[0], true, Loc.T("Park yeri"));
             else Missions.I.ClearTarget();
             Missions.I.objective = Loc.T(objective);
         }
@@ -217,6 +242,7 @@ namespace Kirvana
         {
             foreach (GameObject o in props) if (o != null) Destroy(o);
             props.Clear(); cps.Clear();
+            Gece.forceMin = -1; Hava.forceState = -1;
             Missions m = Missions.I;
             if (m != null) { m.external = false; m.objective = ""; m.timeLeft = 0f; m.ClearTarget(); }
         }
@@ -261,8 +287,14 @@ namespace Kirvana
                         cpIdx++;
                         Sfx.UI(Sfx.pass, 0.6f);
                         if (cpIdx >= cps.Count) { Finish(true, null); return; }
-                        Missions.I.SetTarget(cps[cpIdx], 8f);
+                        Missions.I.SetTarget(cps[cpIdx], 8f, CatColors[cat], false, Loc.T(Cats[cat]) + " " + (cpIdx + 1) + "/" + cps.Count);
                     }
+                    foreach (GameObject bo in props)
+                        if (bo != null && bo.activeSelf && bo.name == "bonus")
+                        {
+                            bo.transform.Rotate(0f, 160f * Time.deltaTime, 0f, Space.World);
+                            if (Util.FlatDist(bo.transform.position, p) < 4f) { bo.SetActive(false); timeLeft += 4f; Game.I.money += 250; Sfx.UI(Sfx.pickup, 0.8f); Game.I.Message("+4 sn  +" + Util.Money(250), 1.5f); }
+                        }
                     Missions.I.objective = Loc.T(objective) + (cps.Count > 1 ? "  (" + cpIdx + "/" + cps.Count + ")" : "");
                     break;
                 case 2:

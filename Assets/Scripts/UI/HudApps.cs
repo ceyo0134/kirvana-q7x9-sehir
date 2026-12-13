@@ -649,6 +649,18 @@ namespace Kirvana
                 if (Btn(new Rect(x, y, w, 60 * S), "İŞİ BIRAK", St(sBtn, 20))) j.Quit();
                 return;
             }
+            {
+                Rect kr = new Rect(x, y, w, 96 * S);
+                RoundBox(kr, new Color(0.2f, 0.6f, 1f, 0.2f));
+                Shadow(new Rect(kr.x + 12 * S, kr.y + 4 * S, kr.width - 160 * S, 30 * S), Loc.T("Ehliyet kursu") + (Atolye.Licensed ? " ✓" : ""), St(sLeft, 20), Color.white);
+                Shadow(new Rect(kr.x + 12 * S, kr.y + 36 * S, kr.width - 160 * S, 56 * S), Loc.T("Slalom, park ve hız sınavı. Bedava, 5.000 Cenox ödül. Mavi ışık huzmesini takip et."), St(sLeft, 14, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f));
+                if (Btn(new Rect(kr.xMax - 140 * S, kr.y + 18 * S, 130 * S, 60 * S), "GPS", St(sBtn, 18)))
+                {
+                    g.waypoint = Atolye.KursC; g.hasWaypoint = true; g.wpDirectPt = Atolye.KursC; g.wpLabel = Loc.T("Ehliyet kursu");
+                    g.SetState(GameState.Playing); g.Message(Loc.T("GPS: Ehliyet kursu"), 2f); return;
+                }
+                y += 104 * S;
+            }
             Shadow(new Rect(x, y, w, 50 * S), "Bir meslek seç: iş aracı yanına gelir, hedefler haritada görünür.", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f));
             y += 54 * S;
             for (int i = 1; i < Isler.Names.Length; i++)

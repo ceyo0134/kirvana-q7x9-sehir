@@ -62,6 +62,10 @@ namespace Kirvana
         int step, reward;
         readonly List<Vector3> cps = new List<Vector3>();
         GameObject marker;
+        Hedef hedef;
+        public Color markerColor = new Color(1f, 0.85f, 0.1f);
+        public bool gpsDirect;          // hedef yol agi disinda: GPS duz cizgi / yon oku
+        public string gpsLabel = "";    // GPS kutusunda gorev adi
         Pedestrian passenger;
         float offCarT;
         readonly List<GameObject> cash = new List<GameObject>();
@@ -81,7 +85,8 @@ namespace Kirvana
             AddStart(new Vector3(City.BC(1), City.CURB, City.BC(5) + 30f), Kind.Escape);
             AddStart(new Vector3(City.BC(5), City.CURB, City.BC(2) - 30f), Kind.Race);
             AddStart(new Vector3(City.BC(1) + 30f, City.CURB, City.BC(0)), Kind.Delivery);
-            marker = Prims.Part(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(8f, 3.5f, 8f), Mats.Fade(new Color(1f, 0.85f, 0.1f, 0.33f)));
+            hedef = Hedef.Build(transform);
+            marker = hedef.gameObject;
             marker.SetActive(false);
             Material cm = Mats.Emit(new Color(0.2f, 0.9f, 0.3f), 1.1f);
             foreach (Vector3 p in c.cashSpots)
@@ -149,6 +154,7 @@ namespace Kirvana
         public void ClearTarget()
         {
             hasTarget = false;
+            gpsDirect = false; gpsLabel = ""; markerColor = new Color(1f, 0.85f, 0.1f);
             marker.SetActive(false);
         }
 
@@ -162,8 +168,16 @@ namespace Kirvana
             target = p;
             hasTarget = true;
             marker.SetActive(radius > 0.1f);
-            marker.transform.position = new Vector3(p.x, 18f, p.z);
-            marker.transform.localScale = new Vector3(radius * 2f, 18f, radius * 2f);
+            float gy = Roads.GroundAt(p);
+            if (gy < -50f) gy = p.y;
+            hedef.Set(new Vector3(p.x, gy, p.z), radius, markerColor);
+        }
+
+        /// <summary>Renkli, etiketli hedef. direct: yol agi disindaki alanlar (park, kurs, otopark) icin dogrudan GPS.</summary>
+        public void SetTarget(Vector3 p, float radius, Color c, bool direct, string label)
+        {
+            markerColor = c; gpsDirect = direct; gpsLabel = label ?? "";
+            SetTarget(p, radius);
         }
 
         Vector3 RandomSidewalkFar(Vector3 from, float minD, float maxD)
@@ -192,6 +206,8 @@ namespace Kirvana
             Vector3 pp = g.PlayerPos;
             Sfx.UI(Sfx.pickup, 0.7f);
             g.Big(kindNames[(int)k], new Color(1f, 0.85f, 0.2f), 2.2f);
+            markerColor = k == Kind.Delivery ? new Color(1f, 0.6f, 0.1f) : k == Kind.Race ? new Color(0.3f, 1f, 0.45f) : k == Kind.Taxi ? new Color(1f, 0.9f, 0.2f) : new Color(0.4f, 0.65f, 1f);
+            gpsDirect = false; gpsLabel = kindNames[(int)k];
             switch (k)
             {
                 case Kind.Delivery:
@@ -340,6 +356,7 @@ namespace Kirvana
             raceCps = null;
             objective = "";
             hasTarget = false;
+            gpsDirect = false; gpsLabel = ""; markerColor = new Color(1f, 0.85f, 0.1f);
             timeLeft = 0f;
             marker.SetActive(false);
             if (passenger != null) { Destroy(passenger.gameObject); passenger = null; }
