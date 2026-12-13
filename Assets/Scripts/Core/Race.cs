@@ -91,6 +91,7 @@ namespace Kirvana
 
         public void Stop(string why)
         {
+            if (Game.I != null && Game.I.car != null) CarDents.Repair(Game.I.car, true);   // yaris bitince gocukler duzelir
             if (state == 0) return;
             state = 0;
             if (marker != null) marker.SetActive(false);
@@ -180,6 +181,7 @@ namespace Kirvana
 
         void Finish()
         {
+            if (Game.I != null && Game.I.car != null) CarDents.Repair(Game.I.car, true);
             Game g = Game.I;
             myTime = raceT;
             state = 3;

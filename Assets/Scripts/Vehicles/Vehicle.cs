@@ -175,6 +175,7 @@ namespace Kirvana
         public bool SwapVisual(GameObject src, string model)
         {
             if (src == null) return false;
+            CarDents cdn = GetComponent<CarDents>(); if (cdn != null) cdn.ResetVisual();
             // govde salinimini sifirla
             if (bodyParts != null)
                 for (int i = 0; i < bodyParts.Length; i++)
@@ -882,6 +883,8 @@ namespace Kirvana
             if (col.rigidbody != null && col.rigidbody.mass < 200f) dmg *= 0.2f;           // hafif nesneler
             if (Time.time - lastHitTime < 0.25f) dmg *= 0.3f;                               // ayni carpismanin tekrarlari
             if (imp > 3f) Sfx.Play(Sfx.crash, p, Mathf.Clamp01(imp / 14f));
+            // gorsel gocme (surusu etkilemez); uzak oyuncunun arabasi gocuklerini agdan alir
+            if (!remote && Mathf.Abs(nrm.y) < 0.8f && (col.rigidbody == null || col.rigidbody.mass >= 200f)) CarDents.Hit(this, p, nrm, imp, true);
             if (isPlayer && Game.I != null && (Game.I.NoDamage || Game.I.state == GameState.Replay)) dmg = 0f;   // yarista motor bozulmaz
             if (dmg > 0f && !remote && (bornT < 0f || Time.time - bornT > 2.5f))
             {

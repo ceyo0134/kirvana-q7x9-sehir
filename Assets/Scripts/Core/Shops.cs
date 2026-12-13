@@ -314,6 +314,7 @@ namespace Kirvana
             if (g.money < price) return "Yetersiz para!";
             g.AddMoney(-price);
             g.car.health = 1000f;
+            CarDents.Repair(g.car, true);
             g.car.engineOn = true;
             g.car.nitro = 1f;
             Wanted.I.Clear();
@@ -352,6 +353,7 @@ namespace Kirvana
             if (g.money < price) return "Yetersiz para! (" + Util.Money(price) + ")";
             g.AddMoney(-price);
             v.health = 1000f;
+            CarDents.Repair(v, v.isPlayer);
             v.engineOn = true;
             Sfx.UI(Sfx.cash, 0.9f);
             g.SetState(GameState.Playing);

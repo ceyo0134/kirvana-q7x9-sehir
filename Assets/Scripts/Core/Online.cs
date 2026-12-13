@@ -77,7 +77,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16, M_EVT = 17;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16, M_EVT = 17, M_DENT = 18;
 
         void Awake() { I = this; }
 
@@ -953,6 +953,9 @@ namespace Kirvana
                         }
                         break;
                     }
+                case M_DENT:
+                    HandleDent(con, ref rd);
+                    break;
                 case M_EVT:
                     HandleEvt(con, ref rd);
                     break;
