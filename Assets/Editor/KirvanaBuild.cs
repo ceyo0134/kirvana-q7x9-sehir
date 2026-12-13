@@ -312,6 +312,8 @@ public static class KirvanaBuild
     }
 
     // ---------------------------------------------------------------- araclar
+    static bool IsLogoMat(Material m) { return m != null && m.name.EndsWith("LOGO_BLACK"); }
+
     static string ReadStr(BinaryReader br)
     {
         int n = br.ReadInt32();
@@ -426,6 +428,15 @@ public static class KirvanaBuild
                 parts.Add(cp);
             }
         }
+        // --- marka logolari: eskiden siyaha boyaniyordu ama siyah sekil logonun kendisi olarak gorunuyordu -> tamamen sil
+        int logoTris = 0;
+        foreach (CarPart cp in parts)
+        {
+            if (!cp.subs.Exists(sb => !IsLogoMat(mats[sb.mi]))) continue;   // parca tamamen logoysa (olmamali) bos birakma
+            foreach (CarSub sb in cp.subs) if (IsLogoMat(mats[sb.mi])) logoTris += sb.I.Length / 3;
+            cp.subs.RemoveAll(sb => IsLogoMat(mats[sb.mi]));
+        }
+        if (logoTris > 0) Debug.Log("logo silindi: " + key + " ucgen=" + logoTris);
         // --- malzeme istatistikleri: alan, teker alani, agirlik merkezi
         int n = mats.Length;
         Vector3[] cen = new Vector3[n];
@@ -750,7 +761,12 @@ public static class KirvanaBuild
                         for (int k = 0; k < ni; k++) pt.Add(lr.ReadInt32());
                         if (pname == "body")
                         {
-                            P.AddRange(pp); Nn.AddRange(pn); matL.AddRange(pm); T.AddRange(pt);
+                            // uzak model (LOD1): logo ucgenlerini at
+                            List<int> pt2 = new List<int>(pt.Count);
+                            for (int k = 0; k + 2 < pt.Count; k += 3)
+                                if (!IsLogoMat(mats[pm[pt[k]]]) && !IsLogoMat(mats[pm[pt[k + 1]]]) && !IsLogoMat(mats[pm[pt[k + 2]]])) { pt2.Add(pt[k]); pt2.Add(pt[k + 1]); pt2.Add(pt[k + 2]); }
+                            P.AddRange(pp); Nn.AddRange(pn); matL.AddRange(pm); T.AddRange(pt2);
+                            pt = pt2;
                             for (int k = 0; k < nv; k++) cntL.Add(1);
                         }
                         else if (pt.Count > 0) lodWheels.Add(new KeyValuePair<string, Mesh>(pname, WheelLod(key, pname, n, pp, pn, pm, pt)));

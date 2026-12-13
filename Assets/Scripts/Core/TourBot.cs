@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -54,6 +54,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-host") >= 0) t.botHost = true;
             if (System.Array.IndexOf(a, "-spoyler") >= 0) t.spoilerOnly = true;
             if (System.Array.IndexOf(a, "-kit") >= 0) t.kitOnly = true;
+            if (System.Array.IndexOf(a, "-logo") >= 0) t.logoOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1069,6 +1070,52 @@ namespace Kirvana
             L("spoyler testi bitti");
         }
 
+        /// <summary>Marka logosu kontrolu: her araba (ve ozel kiti) tam onden ve tam arkadan yakin fotograf.</summary>
+        IEnumerator LogoTest()
+        {
+            Game g = Game.I;
+            yield return W(4f);
+            if (Story.I != null) Story.I.FinishAll();
+            Hud.hideAll = true;
+            Vector3 basePos = g.PlayerPos + Vector3.up * 70f;
+            float fov0 = g.cam.fieldOfView;
+            List<CarDef> all = new List<CarDef>(CarLib.Heroes);
+            all.AddRange(CarLib.Civil);
+            all.AddRange(CarLib.PoliceCars);
+            all.Add(CarLib.Taxi); all.Add(CarLib.Bus);
+            HashSet<string> done = new HashSet<string>();
+            foreach (CarDef d in all)
+            {
+                if (d == null || !done.Add(d.model)) continue;
+                Vehicle v = CarLib.Spawn(d, basePos, 0f);
+                v.rb.isKinematic = true;
+                v.transform.position = basePos; v.transform.rotation = Quaternion.identity;
+                Population.I.Release(v);
+                yield return W(0.3f);
+                for (int kit = 0; kit <= 4; kit += 4)
+                {
+                    if (kit == 4 && !CarMods.HasSpecialKit(d.model)) continue;
+                    if (kit == 4) { CarMods.Apply(v, new ModData { kit = 4 }); yield return W(0.25f); }
+                    LODGroup lg = v.GetComponent<LODGroup>(); if (lg != null) lg.ForceLOD(0);
+                    Transform vt = v.transform;
+                    Vector3 c = vt.TransformPoint(new Vector3(0f, 0.6f, v.body.center.z));
+                    float LL = v.length;
+                    g.cam.fieldOfView = 26f;
+                    Cam(c + vt.forward * (LL * 0.5f + 6f) + Vector3.up * 0.5f, c + vt.forward * LL * 0.45f);
+                    yield return W(0.12f);
+                    yield return Shot("logo_" + d.model + "_" + kit + "_on");
+                    Cam(c - vt.forward * (LL * 0.5f + 6f) + Vector3.up * 0.6f, c - vt.forward * LL * 0.45f);
+                    yield return W(0.12f);
+                    yield return Shot("logo_" + d.model + "_" + kit + "_arka");
+                }
+                g.cam.fieldOfView = fov0;
+                Destroy(v.gameObject);
+                yield return null;
+            }
+            Hud.hideAll = false;
+            L("logo testi bitti: " + done.Count + " araba");
+        }
+
         /// <summary>Spor arabalarda body kit + kamber: ondan, yandan, arkadan alcak acili fotograflar.</summary>
         IEnumerator KitTest()
         {
@@ -1194,6 +1241,7 @@ namespace Kirvana
             while (!g.Loaded) yield return null;
             if (spoilerOnly) { yield return SpoilerTest(); Application.Quit(); yield break; }
             if (kitOnly) { yield return KitTest(); Application.Quit(); yield break; }
+            if (logoOnly) { yield return LogoTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
