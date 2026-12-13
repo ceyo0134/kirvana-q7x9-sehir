@@ -1173,6 +1173,16 @@ namespace Kirvana
             L("bolum: " + (br ?? "basladi"));
             yield return W(2.5f); yield return Shot("n15_bolum_park");
             Bolumler.I.Quit();
+            for (int cc = 0; cc < Bolumler.Cats.Length; cc++) for (int ll = 0; ll < Bolumler.Counts[cc]; ll++) PlayerPrefs.SetInt("bolum_" + cc + "_" + ll, 1);
+            int[][] pick = { new[] { 0, 1 }, new[] { 0, 2 }, new[] { 0, 3 }, new[] { 0, 8 }, new[] { 1, 2 }, new[] { 2, 1 }, new[] { 4, 2 }, new[] { 6, 1 } };
+            foreach (int[] pk in pick)
+            {
+                string r2 = Bolumler.I.Begin(pk[0], pk[1]);
+                L("bolum " + pk[0] + "-" + pk[1] + ": " + (r2 ?? "basladi") + " arac=" + (g.car != null ? g.car.def.model : "-"));
+                yield return W(2.5f); yield return Shot("n18_bolum_" + pk[0] + "_" + pk[1]);
+                Bolumler.I.Quit();
+            }
+            for (int cc = 0; cc < Bolumler.Cats.Length; cc++) for (int ll = 0; ll < Bolumler.Counts[cc]; ll++) PlayerPrefs.DeleteKey("bolum_" + cc + "_" + ll);
             // ayarlar
             g.SetState(GameState.Paused); Hud.menuPage = 1;
             for (int i = 0; i < 5; i++) { Hud.setTab = i; yield return W(0.4f); yield return Shot("n16_ayar_" + i); }

@@ -34,6 +34,40 @@ namespace Kirvana
         static readonly int[] ThemeWeather = { 0, 0, 0, 2, 3, 2 };
         string themeName = "";
 
+        [System.Flags] enum Mod { None = 0, NoNitro = 1, Fragile = 2, Police = 4, Slow = 8, Sweep = 16, Parallel = 32, Chicane = 64, Escape = 128, Single = 256, Dist = 1024 }
+        Mod mods;
+        string rulesText = "", carName = "";
+        GameObject sweeper; Vector3 sweepBase, sweepSd;
+        bool inAir; Vector3 takeoff; float maxDist, distGoal;
+        // her bolumun kendi arabasi ve kurallari var: ayni seyi tekrar oynamazsin
+        static readonly string[][] LevelCars = {
+            new[] { "t_kompakt", "t_hatch", "t_sedan", "t_minivan", "t_pikap", "t_suv", "merk_kurier", "g_granger", "p_tir" },
+            new[] { "t_spor", "g_alpha", "t_coupe", "g_dominator", "g_dominator_gtx", "bavaro_m" },
+            new[] { "t_coupe", "g_dominator", "t_sedan", "g_stanier", "t_spor", "g_alpha" },
+            new[] { "t_arazi", "t_hatch", "g_granger", "t_pikap", "p_motor", "t_kompakt" },
+            new[] { "g_interceptor_sivil", "g_alpha", "g_dominator_gtx", "t_spor", "g_dominator", "bavaro_m" },
+            new[] { "merk_kurier", "t_pikap", "t_minivan", "g_bison", "p_cekici", "t_steyson" },
+            new[] { "t_arazi", "g_sandking", "t_suv", "g_dominator", "t_spor", "p_motor" },
+        };
+        static readonly Mod[][] LevelMods = {
+            new[] { Mod.None, Mod.Chicane, Mod.Parallel, Mod.Sweep, Mod.Chicane | Mod.Sweep, Mod.Parallel | Mod.Sweep, Mod.Chicane | Mod.Parallel, Mod.Sweep | Mod.Parallel | Mod.Chicane, Mod.Sweep | Mod.Parallel | Mod.Chicane | Mod.Fragile },
+            new[] { Mod.None, Mod.NoNitro, Mod.Police, Mod.Slow, Mod.Fragile | Mod.NoNitro, Mod.Police | Mod.Slow | Mod.Fragile },
+            new[] { Mod.None, Mod.Single, Mod.Fragile, Mod.Single | Mod.Slow, Mod.Single | Mod.Fragile, Mod.Single | Mod.Fragile | Mod.NoNitro },
+            new[] { Mod.None, Mod.Slow, Mod.NoNitro, Mod.Police, Mod.Fragile, Mod.NoNitro | Mod.Police | Mod.Slow },
+            new[] { Mod.None, Mod.NoNitro, Mod.Escape, Mod.Escape | Mod.Fragile, Mod.Escape | Mod.NoNitro, Mod.Escape | Mod.Fragile | Mod.NoNitro },
+            new[] { Mod.None, Mod.Slow, Mod.NoNitro, Mod.Police, Mod.Slow | Mod.Police, Mod.Police | Mod.NoNitro | Mod.Slow },
+            new[] { Mod.None, Mod.Dist, Mod.None, Mod.Dist, Mod.Dist, Mod.Dist },
+        };
+        static readonly string[] ModText = { "Nitro yok", "Hasar sınırı", "Polis peşinde", "Yavaşlarsan süre hızlı akar", "Hareketli bariyer", "Paralel park", "Slalom konileri", "Polisten kaç, varış noktasına git", "Tek seferde drift", "", "Atlama mesafesi" };
+
+        string RulesOf(Mod m)
+        {
+            string s = "";
+            int[] bits = { 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024 };
+            for (int i = 0; i < bits.Length; i++) if (((int)m & bits[i]) != 0 && ModText[i] != "") s += (s == "" ? "" : " · ") + Loc.T(ModText[i]);
+            return s;
+        }
+
         void ApplyTheme()
         {
             int t = (lvl == 0 && cat == 0) ? 0 : (Global(cat, lvl) * 5 + cat * 2 + lvl) % ThemeNames.Length;
@@ -79,8 +113,10 @@ namespace Kirvana
             if (Wanted.I != null) Wanted.I.Clear();
             if (Isler.I != null) Isler.I.Quit();
             Missions.I.external = true;
-            CarDef d = CarLib.Find(PlayerPrefs.GetString("ana_araba", "")) ?? CarLib.Starter;
-            if (c == 0) d = CarLib.Find(l < 5 ? "t_kompakt" : "t_sedan") ?? d;
+            mods = LevelMods[c][l];
+            CarDef d = CarLib.Find(LevelCars[c][l]) ?? CarLib.Find("t_kompakt") ?? CarLib.Civil[0];
+            carName = d.name; rulesText = RulesOf(mods);
+            sweeper = null; inAir = false; maxDist = 0f;
             Vector3 start; float yaw;
             ApplyTheme();
             Setup(out start, out yaw);
@@ -90,7 +126,7 @@ namespace Kirvana
             car.health = 1000f; car.engineOn = true;
             startHealth = car.health;
             g.Big(Loc.T(Cats[c]).ToUpper() + "  " + (l + 1), CatColors[c], 2.5f);
-            g.Message(Loc.T(themeName) + " · " + Loc.T(Objective0()), 4f);
+            g.Message(Loc.T(themeName) + " · " + carName + (rulesText != "" ? "\n" + rulesText : ""), 5f);
             return null;
         }
 
@@ -126,17 +162,45 @@ namespace Kirvana
             {
                 case 0:   // park etme
                     {
-                        parkW = Mathf.Lerp(1.75f, 1.18f, d / 8f);
-                        bool rev = d >= 5;
+                        bool par = (mods & Mod.Parallel) != 0, chic = (mods & Mod.Chicane) != 0, sw = (mods & Mod.Sweep) != 0;
+                        parkW = Mathf.Lerp(1.95f, 1.3f, d / 8f);
+                        bool rev = d >= 5 && !par;
                         parkBox = City.MeetC + new Vector3(-30f + (d % 3) * 28f, 0f, 58f);
-                        parkYaw = rev ? 180f : 0f;
-                        float L = 2.9f;
-                        foreach (Vector3 o in new[] { new Vector3(-parkW, 0, -L), new Vector3(parkW, 0, -L), new Vector3(-parkW, 0, L), new Vector3(parkW, 0, L), new Vector3(-parkW, 0, 0), new Vector3(parkW, 0, 0) })
-                            Prop(PrimitiveType.Cylinder, parkBox + o + Vector3.up * 0.4f, new Vector3(0.4f, 0.4f, 0.4f), new Color(1f, 0.45f, 0.05f));
-                        if (d >= 2) { Prop(PrimitiveType.Cube, parkBox + new Vector3(-parkW - 2.6f, 0.7f, 0), new Vector3(1.8f, 1.4f, 4.2f), new Color(0.3f, 0.3f, 0.35f)); Prop(PrimitiveType.Cube, parkBox + new Vector3(parkW + 2.6f, 0.7f, 0), new Vector3(1.8f, 1.4f, 4.2f), new Color(0.5f, 0.1f, 0.1f)); }
-                        start = parkBox + new Vector3(0f, 0f, -26f - d * 2f); yaw = 0f;
-                        timeMax = Mathf.Lerp(60f, 32f, d / 8f);
-                        objective = rev ? "Arabayı geri geri koniler arasına park et ve dur" : "Arabayı koniler arasına düz park et ve dur";
+                        parkYaw = par ? 90f : (rev ? 180f : 0f);
+                        bool longCar = LevelCars[0][lvl] == "p_tir";
+                        float L = longCar ? 5.4f : 2.9f;
+                        if (longCar) parkW += 0.5f;
+                        Vector3 ax = par ? Vector3.right : Vector3.forward, sd = par ? Vector3.forward : Vector3.right;
+                        float lane = par ? 3.6f : 0f;
+                        for (int sx = -1; sx <= 1; sx += 2)
+                            for (int lz = -1; lz <= 1; lz++)
+                                Prop(PrimitiveType.Cylinder, parkBox + sd * (sx * parkW) + ax * (lz * L) + Vector3.up * 0.4f, new Vector3(0.4f, 0.4f, 0.4f), new Color(1f, 0.45f, 0.05f));
+                        if (par)
+                        {
+                            Prop(PrimitiveType.Cube, parkBox - ax * (L + 3.4f) + Vector3.up * 0.7f, new Vector3(4.4f, 1.4f, 1.8f), new Color(0.3f, 0.3f, 0.35f));
+                            Prop(PrimitiveType.Cube, parkBox + ax * (L + 3.4f) + Vector3.up * 0.7f, new Vector3(4.4f, 1.4f, 1.8f), new Color(0.5f, 0.1f, 0.1f));
+                        }
+                        else if (d >= 2)
+                        {
+                            Prop(PrimitiveType.Cube, parkBox - sd * (parkW + 2.6f) + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 4.2f), new Color(0.3f, 0.3f, 0.35f));
+                            Prop(PrimitiveType.Cube, parkBox + sd * (parkW + 2.6f) + Vector3.up * 0.7f, new Vector3(1.8f, 1.4f, 4.2f), new Color(0.5f, 0.1f, 0.1f));
+                        }
+                        float back = 26f + d * 2f;
+                        if (chic)
+                        {
+                            for (int k = 0; k < 4; k++)
+                                Prop(PrimitiveType.Cylinder, parkBox - ax * (10f + k * 6f) + sd * (lane + (k % 2 == 0 ? 2.3f : -2.3f)) + Vector3.up * 0.4f, new Vector3(0.45f, 0.4f, 0.45f), new Color(1f, 0.2f, 0.2f));
+                            back += 26f;
+                        }
+                        if (sw)
+                        {
+                            sweepBase = parkBox - ax * (chic ? 36f : 16f) + sd * lane + Vector3.up * 0.6f; sweepSd = sd;
+                            sweeper = Prop(PrimitiveType.Cube, sweepBase, par ? new Vector3(0.6f, 1.2f, 3f) : new Vector3(3f, 1.2f, 0.6f), new Color(0.95f, 0.8f, 0.1f));
+                            sweeper.name = "sweep";
+                        }
+                        start = parkBox - ax * back + sd * lane; yaw = par ? 90f : 0f;
+                        timeMax = Mathf.Lerp(62f, 36f, d / 8f) + (chic ? 15f : 0f) + (sw ? 8f : 0f) + (par ? 12f : 0f);
+                        objective = par ? "Arabayı iki araba arasına paralel park et ve dur" : rev ? "Arabayı geri geri koniler arasına park et ve dur" : "Arabayı koniler arasına düz park et ve dur";
                         goal = 1f;
                         foreach (GameObject p in props) foreach (Collider cl in p.GetComponents<Collider>()) Destroy(cl);
                         break;
@@ -184,14 +248,24 @@ namespace Kirvana
                         timeMax = 40f + d * 12f;
                         goal = Mathf.Min(5, 2 + d / 2);
                         objective = "Polise yakalanmadan süre bitene kadar dayan";
+                        if ((mods & Mod.Escape) != 0)
+                        {
+                            Vector3 dest = RoadPoint(start, 450f, 650f);
+                            cps.Add(dest);
+                            timeMax = Util.FlatDist(start, dest) * 1.5f / 17f + 25f;
+                            objective = "Polisten kaçarak güvenli noktaya ulaş";
+                            Vector3 q0, qd; float qh;
+                            if (Roads.Nearest(start, 50f, out q0, out qd, out qh, true)) { if (Vector3.Dot(qd, dest - start) < 0) qd = -qd; yaw = Mathf.Atan2(qd.x, qd.z) * Mathf.Rad2Deg; }
+                        }
                         break;
                     }
                 case 6:   // rampa atlama
                     {
                         start = Akrobasi.Start + new Vector3(0f, 0f, -20f); yaw = Akrobasi.Yaw;
                         goal = 1.2f + d * 0.35f;
+                        distGoal = 24f + d * 8f;
                         timeMax = 90f;
-                        objective = "Akrobasi parkında rampadan atla ve havada kal";
+                        objective = (mods & Mod.Dist) != 0 ? "Akrobasi parkında rampadan atla ve en az " + Mathf.RoundToInt(distGoal) + " m uç" : "Akrobasi parkında rampadan atla ve havada kal";
                         break;
                     }
             }
@@ -218,7 +292,7 @@ namespace Kirvana
                 float f = timeMax > 0f ? timeLeft / timeMax : 0f;
                 if (cat == 2) stars = prog >= goal * 1.8f ? 3 : prog >= goal * 1.35f ? 2 : 1;
                 else if (cat == 4) stars = car != null && car.health > 700f ? 3 : car != null && car.health > 400f ? 2 : 1;
-                else if (cat == 6) stars = bestAir >= goal * 1.6f ? 3 : bestAir >= goal * 1.25f ? 2 : 1;
+                else if (cat == 6) { float rr = (mods & Mod.Dist) != 0 ? maxDist / distGoal : bestAir / goal; stars = rr >= 1.6f ? 3 : rr >= 1.25f ? 2 : 1; }
                 else stars = f > 0.5f ? 3 : f > 0.25f ? 2 : 1;
                 int prev = Stars(cat, lvl);
                 int rw = Reward(Global(cat, lvl));
@@ -268,13 +342,25 @@ namespace Kirvana
             timeLeft -= Time.deltaTime;
             Missions.I.timeLeft = timeLeft;
             Vector3 p = car.transform.position;
+            if ((mods & Mod.NoNitro) != 0) car.nitro = 0f;
+            if ((mods & Mod.Police) != 0 && Wanted.I != null) { int ws = Mathf.Min(4, 2 + lvl / 3); if (Wanted.I.stars < ws) Wanted.I.SetStars(ws); }
+            if ((mods & Mod.Slow) != 0 && (cat == 1 || cat == 2 || cat == 3 || cat == 5) && car.Speed * 3.6f < 25f) timeLeft -= Time.deltaTime;
+            if ((mods & Mod.Fragile) != 0 && cat != 5 && startHealth - car.health > (cat == 2 || cat == 0 ? 60f : 220f)) { Finish(false, "araba çok hasar aldı"); return; }
             switch (cat)
             {
                 case 0:
                     {
+                        if (sweeper != null) sweeper.transform.position = sweepBase + sweepSd * (Mathf.Sin(Time.time * (1.1f + lvl * 0.07f)) * 5.5f);
                         float ang = Mathf.Abs(Mathf.DeltaAngle(car.transform.eulerAngles.y, parkYaw));
+                        if ((mods & Mod.Parallel) != 0) ang = Mathf.Min(ang, Mathf.Abs(Mathf.DeltaAngle(car.transform.eulerAngles.y, parkYaw + 180f)));
                         float tol = Mathf.Lerp(12f, 6f, lvl / 8f);
-                        foreach (GameObject o in props) if (o != null && o.activeSelf && Util.FlatDist(o.transform.position, p) < (o.transform.localScale.x > 1f ? 1.6f : 1.05f)) { Finish(false, "çarptın"); return; }
+                        foreach (GameObject o in props)
+                        {
+                            if (o == null || !o.activeSelf) continue;
+                            Vector3 sc = o.transform.localScale;
+                            float rad = sc.x > 1f || sc.z > 1f ? Mathf.Max(sc.x, sc.z) * 0.5f + 0.7f : 1.05f;
+                            if (Util.FlatDist(o.transform.position, p) < rad) { Finish(false, "çarptın"); return; }
+                        }
                         if (Util.FlatDist(p, parkBox) < 0.9f && ang < tol && car.Speed < 0.25f) { Finish(true, null); return; }
                         break;
                     }
@@ -298,21 +384,37 @@ namespace Kirvana
                     Missions.I.objective = Loc.T(objective) + (cps.Count > 1 ? "  (" + cpIdx + "/" + cps.Count + ")" : "");
                     break;
                 case 2:
+                    if ((mods & Mod.Single) != 0)
+                    {
+                        float sg = goal * 0.5f;
+                        Missions.I.objective = Loc.T("Tek seferde drift:") + " " + Mathf.RoundToInt(car.driftScore * 10f) + " / " + Mathf.RoundToInt(sg * 10f);
+                        if (car.driftScore >= sg) { prog = goal * 1.4f; Finish(true, null); return; }
+                        break;
+                    }
                     Missions.I.objective = Loc.T("Drift puanı:") + " " + Mathf.RoundToInt((prog + car.driftScore) * 10f) + " / " + Mathf.RoundToInt(goal * 10f);
                     if (prog + car.driftScore >= goal && timeLeft > 0f && car.driftScore <= 0f) { Finish(true, null); return; }
                     if (prog >= goal) { Finish(true, null); return; }
                     break;
                 case 4:
                     if (Wanted.I != null && Wanted.I.stars < goal) Wanted.I.SetStars((int)goal);
+                    if (cps.Count > 0) { if (Util.FlatDist(p, cps[0]) < 12f) { Finish(true, null); return; } break; }
                     if (timeLeft <= 0f) { Finish(true, null); return; }
                     break;
                 case 6:
                     bestAir = Mathf.Max(bestAir, car.airT);
+                    if ((mods & Mod.Dist) != 0)
+                    {
+                        if (car.airT > 0.15f && !inAir) { inAir = true; takeoff = p; }
+                        if (car.airT <= 0f && inAir) { inAir = false; maxDist = Mathf.Max(maxDist, Util.FlatDist(takeoff, p)); }
+                        Missions.I.objective = Loc.T("Atlama mesafesi:") + " " + Mathf.RoundToInt(Mathf.Max(maxDist, inAir ? Util.FlatDist(takeoff, p) : 0f)) + " / " + Mathf.RoundToInt(distGoal) + " m";
+                        if (maxDist >= distGoal) { Finish(true, null); return; }
+                        break;
+                    }
                     Missions.I.objective = Loc.T("Havada kalma:") + " " + bestAir.ToString("0.0") + " / " + goal.ToString("0.0") + " sn";
                     if (bestAir >= goal && car.airT <= 0f) { Finish(true, null); return; }
                     break;
             }
-            if (timeLeft <= 0f && cat != 4) Finish(false, "süre doldu");
+            if (timeLeft <= 0f && (cat != 4 || cps.Count > 0)) Finish(false, "süre doldu");
         }
 
         // ---------------------------------------------------------------- sonuc paneli
