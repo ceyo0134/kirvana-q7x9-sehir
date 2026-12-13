@@ -2,8 +2,8 @@
 using PhysMat = UnityEngine.PhysicsMaterial;
 using PhysMatCombine = UnityEngine.PhysicsMaterialCombine;
 #else
-using PhysMat = UnityEngine.PhysicMaterial;
-using PhysMatCombine = UnityEngine.PhysicMaterialCombine;
+using PhysMat = UnityEngine.PhysicsMaterial;
+using PhysMatCombine = UnityEngine.PhysicsMaterialCombine;
 #endif
 using System.Collections.Generic;
 using UnityEngine;

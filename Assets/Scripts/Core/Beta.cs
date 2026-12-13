@@ -182,7 +182,7 @@ namespace Kirvana
             trailer = new GameObject("romork");
             trailer.transform.SetPositionAndRotation(back, v.transform.rotation);
             GameObject box = Prims.Part(PrimitiveType.Cube, trailer.transform, new Vector3(0, 0.55f, 0), new Vector3(1.8f, 0.9f, 3.2f), Mats.Color(new Color(0.75f, 0.75f, 0.78f), 0.4f, 0.5f), true);
-            box.GetComponent<Collider>().sharedMaterial = new PhysicMaterial { dynamicFriction = 0f, staticFriction = 0f, frictionCombine = PhysicMaterialCombine.Minimum };
+            box.GetComponent<Collider>().sharedMaterial = new PhysicsMaterial { dynamicFriction = 0f, staticFriction = 0f, frictionCombine = PhysicsMaterialCombine.Minimum };
             for (int s = -1; s <= 1; s += 2)
             {
                 GameObject w = Prims.Part(PrimitiveType.Cylinder, trailer.transform, new Vector3(s * 0.95f, 0.32f, 0), new Vector3(0.62f, 0.12f, 0.62f), Mats.Color(Color.black), false);
