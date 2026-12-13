@@ -480,10 +480,10 @@ namespace Kirvana
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
             QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.5f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
-            if (ppLayer != null) ppLayer.enabled = q >= 1;
+            if (ppLayer != null) ppLayer.enabled = q >= 3;   // post-process (bloom, ton esleme) Adreno 710 de agir: sadece ULTRA
             if (cam != null)
             {
-                cam.allowHDR = q >= 1;
+                cam.allowHDR = q >= 3;
                 float[] cull = new float[32];
                 float k = q == 3 ? 1.25f : (q == 2 ? 1f : (q == 1 ? 0.8f : 0.45f));
                 cull[City.LayerCar] = 260f * k;
