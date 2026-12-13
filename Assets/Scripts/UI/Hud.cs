@@ -2070,6 +2070,8 @@ namespace Kirvana
                     if (Btn(new Rect(x, by2, w * 0.3f, 56 * S), "<", sBtn)) galIdx = (galIdx + 1) % f.Length;
                     Shadow(new Rect(x + w * 0.3f, by2, w * 0.4f, 56 * S), (galIdx + 1) + " / " + f.Length, St(sCenter, 20), Color.white);
                     if (Btn(new Rect(x + w * 0.7f, by2, w * 0.3f, 56 * S), ">", sBtn)) galIdx = (galIdx - 1 + f.Length) % f.Length;
+                    if (Btn(new Rect(x, by2 + 62 * S, w, 50 * S), sharePick ? "VAZGEÇ" : "PAYLAŞ", St(sBtn, 18))) sharePick = !sharePick;
+                    if (sharePick) SharePicker(f[galIdx], x, pr.y, w, pr.height);
                 }
             }
             if (res != null) Msg(res);

@@ -235,6 +235,12 @@ namespace Kirvana
                     break;
             }
             if (Account.I == null || !Account.I.signedIn) { if (call != CallState.Idle) EndCall(null, false); }
+            if (photos.Count > 0)
+            {
+                string old = null;
+                foreach (KeyValuePair<string, Incoming> kv in photos) if (Time.unscaledTime - kv.Value.t > 60f) old = kv.Key;
+                if (old != null) photos.Remove(old);
+            }
         }
 
         void OnMsg(ZMsg m)
@@ -270,6 +276,9 @@ namespace Kirvana
                 case "end":
                     if (m.from == callId && m.a == channel) EndCall(call == CallState.Incoming ? null : "Karşı taraf kapattı.", call == CallState.Incoming);
                     break;
+                case "foto":
+                    OnPhotoPart(m);
+                    break;
                 case "cenox":
                     {
                         int n = Mathf.Clamp(m.n, 0, 1000000);
@@ -280,6 +289,72 @@ namespace Kirvana
                         break;
                     }
             }
+        }
+
+        // ---------------------------------------------------------------- fotograf paylasma
+        // Fotograf kucultulup parcalar halinde dogrudan karsi tarafa gider; sunucuda saklanmaz.
+        class Incoming { public string[] parts; public int got; public string name; public float t; }
+        readonly Dictionary<string, Incoming> photos = new Dictionary<string, Incoming>();
+        public bool sendingPhoto;
+
+        public string SharePhoto(string path, string toId, string toName)
+        {
+            if (sendingPhoto) return "Bir fotoğraf zaten gönderiliyor.";
+            if (Account.I == null || !Account.I.signedIn) return "Önce Hesap'tan giriş yap.";
+            Texture2D src = PhotoMode.LoadPhoto(path);
+            if (src == null) return "Fotoğraf açılamadı.";
+            int w = 480, h = Mathf.Max(1, Mathf.RoundToInt(480f * src.height / src.width));
+            RenderTexture rt = RenderTexture.GetTemporary(w, h);
+            Graphics.Blit(src, rt);
+            RenderTexture old = RenderTexture.active; RenderTexture.active = rt;
+            Texture2D small = new Texture2D(w, h, TextureFormat.RGB24, false);
+            small.ReadPixels(new Rect(0, 0, w, h), 0, 0); small.Apply();
+            RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt);
+            byte[] jpg = small.EncodeToJPG(60);
+            Destroy(small); Destroy(src);
+            string b64 = Convert.ToBase64String(jpg);
+            const int chunk = 3000;
+            int total = (b64.Length + chunk - 1) / chunk;
+            if (total > 40) return "Fotoğraf çok büyük.";
+            string id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            if (!Arkadas.Send(toId, new ZMsg { t = "foto", a = id, b = b64.Substring(0, Mathf.Min(chunk, b64.Length)), n = total * 1000 })) return "Gönderilemedi: kişi çevrimdışı.";
+            StartCoroutine(SendRest(toId, id, b64, chunk, total, toName));
+            return null;
+        }
+
+        System.Collections.IEnumerator SendRest(string toId, string id, string b64, int chunk, int total, string toName)
+        {
+            sendingPhoto = true;
+            for (int i = 1; i < total; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.35f);
+                Arkadas.Send(toId, new ZMsg { t = "foto", a = id, b = b64.Substring(i * chunk, Mathf.Min(chunk, b64.Length - i * chunk)), n = total * 1000 + i });
+            }
+            sendingPhoto = false;
+            ShowMsg(Loc.T("Fotoğraf gönderildi:") + " " + toName);
+        }
+
+        void OnPhotoPart(ZMsg m)
+        {
+            int total = m.n / 1000, idx = m.n % 1000;
+            if (total <= 0 || total > 40 || idx >= total || string.IsNullOrEmpty(m.a)) return;
+            string key = m.from + "_" + m.a;
+            Incoming inc;
+            if (!photos.TryGetValue(key, out inc)) { inc = new Incoming { parts = new string[total], name = m.name }; photos[key] = inc; }
+            inc.t = Time.unscaledTime;
+            if (inc.parts.Length != total || inc.parts[idx] != null) return;
+            inc.parts[idx] = m.b ?? "";
+            inc.got++;
+            if (inc.got < total) return;
+            photos.Remove(key);
+            try
+            {
+                byte[] jpg = Convert.FromBase64String(string.Concat(inc.parts));
+                Directory.CreateDirectory(PhotoMode.Dir);
+                File.WriteAllBytes(Path.Combine(PhotoMode.Dir, "gelen_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".jpg"), jpg);
+                Bildirim.Push("galeri", inc.name, Loc.T("sana bir fotoğraf gönderdi."), 3);
+            }
+            catch (Exception e) { Debug.Log("Gelen fotograf bozuk: " + e.Message); }
         }
 
         public void ToggleMute() { muted = !muted; Sesli.Mute(muted); }

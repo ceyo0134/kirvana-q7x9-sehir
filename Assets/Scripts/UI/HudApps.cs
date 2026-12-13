@@ -15,6 +15,29 @@ namespace Kirvana
         Kurucu.Yasak founderBanSel;
         string founderSelPid = "", founderSelName = "", friendMenuId = "", friendMenuName = "";
 
+        bool sharePick;
+
+        /// <summary>Galeri > Paylas: kisi sec, fotograf dogrudan gitsin.</summary>
+        void SharePicker(string path, float x, float y, float w, float h)
+        {
+            RoundBox(new Rect(x, y, w, h), new Color(0.06f, 0.07f, 0.1f, 0.97f));
+            Shadow(new Rect(x + 12 * S, y + 6 * S, w - 24 * S, 30 * S), "Kime gönderilsin?", St(sLeft, 19), Color.white);
+            List<Arkadas.Kisi> cs = Arkadas.Contacts();
+            if (cs.Count == 0) { Shadow(new Rect(x + 12 * S, y + 44 * S, w - 24 * S, 80 * S), "Gönderebileceğin kimse yok. Arkadaş ekle ya da bir odaya gir.", St(sLeft, 16, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.7f)); return; }
+            float yy = y + 44 * S;
+            foreach (Arkadas.Kisi k in cs)
+            {
+                if (yy > y + h - 60 * S) break;
+                if (Btn(new Rect(x + 12 * S, yy, w - 24 * S, 52 * S), k.name + (k.online ? "" : "  (" + Loc.T("çevrimdışı") + ")"), St(sBtn, 17)))
+                {
+                    string r = Telefon.I != null ? Telefon.I.SharePhoto(path, k.id, k.name) : null;
+                    Msg(r ?? Loc.T("Fotoğraf gönderiliyor..."));
+                    sharePick = false;
+                }
+                yy += 58 * S;
+            }
+        }
+
         GUIStyle TF(float size)
         {
             GUIStyle s = new GUIStyle(GUI.skin.textField) { fontSize = (int)(size * S * Ayarlar.TextScale), alignment = TextAnchor.MiddleLeft };
