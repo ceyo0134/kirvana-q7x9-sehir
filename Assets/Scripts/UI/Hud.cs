@@ -4,7 +4,7 @@ namespace Kirvana
 {
     /// <summary>Dokunmatik kontroller ve tum ekran arayuzu (HUD, harita, dukkan, menu, diyalog).</summary>
     [DefaultExecutionOrder(-100)]
-    public class Hud : MonoBehaviour
+    public partial class Hud : MonoBehaviour
     {
         public static Vector2 move, look;
         public static float steer;
@@ -168,7 +168,7 @@ namespace Kirvana
 
         bool OnButton(Vector2 p, bool car)
         {
-            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p)) return true;
+            if (In(p, bEnter) || In(p, bMenu) || In(p, bPhone) || miniRect.Contains(p) || Telefon.cardRect.Contains(p)) return true;
             if (Online.InRoom && (chatBtnRect.Contains(p) || (chatOpen && chatBarRect.Contains(p)))) return true;
             if (car) return In(p, bGas) || In(p, bBrake) || In(p, bHand) || In(p, bHorn) || In(p, bNitro) || In(p, bLeft) || In(p, bRight);
             return In(p, bJump) || In(p, bPunch) || In(p, bSprint) || In(p, bFire);
@@ -440,6 +440,7 @@ namespace Kirvana
             Event ev = Event.current;
             // oyun HUD'u sadece cizimde calisir; sohbet dugmesi/yazma cubugu dokunma olaylarini da almali, en once cizilir
             if (g.state == GameState.Playing && Online.InRoom) ChatWidgets();
+            if (g.state != GameState.Title && g.state != GameState.Photo) { CallOverlay(g); NotifToast(g); }
             if (g.state == GameState.Playing) { RaceWidgets(g); MarketWidgets(g); }
             if ((g.state == GameState.Playing || g.state == GameState.Cutscene || g.state == GameState.Dead || g.state == GameState.Busted || g.state == GameState.Taxi) && ev.type != EventType.Repaint) return;
             switch (g.state)
@@ -1965,24 +1966,6 @@ namespace Kirvana
         Texture2D galTex;
         string galPath;
 
-        Rect PhoneFrame(Game g)
-        {
-            Box(new Rect(0, 0, W, H), new Color(0, 0, 0, 0.6f));
-            float ph = H - 36 * S, pw = Mathf.Min(600 * S, ph * 0.66f);
-            Rect body = new Rect(W * 0.5f - pw / 2, 18 * S, pw, ph);
-            Box(body, new Color(0.02f, 0.02f, 0.025f, 1f));
-            Rect scr = new Rect(body.x + 12 * S, body.y + 12 * S, body.width - 24 * S, body.height - 24 * S);
-            Box(scr, new Color(0.05f, 0.13f, 0.14f, 1f));
-            Box(new Rect(scr.x, scr.y, scr.width, scr.height * 0.45f), new Color(0.1f, 0.2f, 0.3f, 0.35f));
-            // durum cubugu
-            int hh = (14 + (int)(Time.time / 60f)) % 24, mm = (int)(Time.time % 60f);
-            GUIStyle sb = St(sLeft, 17, (int)TextAnchor.MiddleLeft, (int)FontStyle.Bold);
-            Shadow(new Rect(scr.x + 14 * S, scr.y + 4 * S, 200 * S, 26 * S), hh.ToString("00") + ":" + mm.ToString("00"), sb, Color.white);
-            Shadow(new Rect(scr.xMax - 214 * S, scr.y + 4 * S, 200 * S, 26 * S), "CeyoTel 5G   %87", St(sLeft, 17, (int)TextAnchor.MiddleRight, (int)FontStyle.Bold), Color.white);
-            Box(new Rect(scr.center.x - 60 * S, scr.yMax - 12 * S, 120 * S, 5 * S), new Color(1, 1, 1, 0.5f));
-            return new Rect(scr.x + 16 * S, scr.y + 36 * S, scr.width - 32 * S, scr.height - 56 * S);
-        }
-
         void AppIcon(Rect r, Color c, string label, string glyph, System.Action act)
         {
             float isz = Mathf.Min(r.width, r.height - 30 * S);
@@ -2001,40 +1984,17 @@ namespace Kirvana
             float x = a.x, y = a.y, w = a.width;
             GUIStyle info = St(sLeft, 19, -1, (int)FontStyle.Normal);
             string res = null;
-            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA" };
-            int pg = Mathf.Clamp(phonePage, 0, 10);
+            string[] titles = { "", "TAKSİ  (BEDAVA)", "ÇEKİCİ  (ARABALARIM)", "GALERİ", "HESAP", "KURUCU PANELİ", "ONLINE", "ODA KUR", "GEZİCİ TAMİRCİ", "KAYITLAR", "BANKA",
+                "ARKADAŞLAR", "MESAJLAR", "TELEFON", "", "ZıpMarket", "", "", "KURUCUYA YAZ", "SON UYGULAMALAR", "CENOX GÖNDER" };
+            int pg = Mathf.Clamp(phonePage, 0, 20);
             if (pg == 5 && (Account.I == null || !Account.I.IsFounder)) { pg = 0; phonePage = 0; }
-            if (pg > 0)
+            if (pg > 0 && titles[pg] != "")
             {
-                Shadow(new Rect(x, y, w, 40 * S), titles[pg], St(sLeft, 26), new Color(0.45f, 1f, 0.65f));
+                Shadow(new Rect(x, y, w, 40 * S), titles[pg], St(sLeft, 26), new Color(1f, 0.7f, 0.35f));
                 y += 46 * S;
             }
-            if (pg == 0)
-            {
-                Shadow(new Rect(x, y + 4 * S, w, 34 * S), "Merhaba Ceyo", St(sLeft, 28), Color.white);
-                string next = Missions.I != null && !string.IsNullOrEmpty(Missions.I.objective) ? Missions.I.objective : (Story.I != null && Story.I.progress < Story.Count ? Loc.T("Sıradaki görev haritada işaretli.") : Loc.T("Şehir senin. İyi eğlenceler!"));
-                Shadow(new Rect(x, y + 40 * S, w, 50 * S), next, St(sLeft, 18, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.75f));
-                y += 104 * S;
-                bool fnd = Account.I != null && Account.I.IsFounder;
-                float cw = w / 3f, chh = Mathf.Min(cw + 34 * S, (a.yMax - y - 90 * S) / 4f);
-                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.75f, 0.1f), "Taksi", "T", () => { phonePage = 1; scrollP = Vector2.zero; });
-                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.95f, 0.45f, 0.15f), "Çekici", "Ç", () => { phonePage = 2; scrollP = Vector2.zero; });
-                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.5f, 0.95f), "Kamera", "K", () => { if (PhotoMode.I != null) PhotoMode.I.Enter(); });
-                y += chh + 10 * S;
-                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.6f, 0.3f, 0.85f), "Galeri", "G", () => { phonePage = 3; galIdx = -1; });
-                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.2f, 0.7f, 0.35f), "Harita", "H", () => g.SetState(GameState.Map));
-                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.4f, 0.42f, 0.48f), "Ayarlar", "A", () => { menuPage = 1; g.SetState(GameState.Paused); });
-                y += chh + 10 * S;
-                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.1f, 0.6f, 0.65f), "Hesap", "@", () => { phonePage = 4; });
-                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.25f, 0.45f), "Online", "O", () => { phonePage = 6; scrollP = Vector2.zero; if (Online.I != null && Online.I.rooms.Count == 0 && !Online.InRoom) Online.I.Refresh(); });
-                AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.85f, 0.2f, 0.2f), "Tamirci", "+", () => { phonePage = 8; });
-                y += chh + 10 * S;
-                AppIcon(new Rect(x + cw * 0 + 10 * S, y, cw - 20 * S, chh), new Color(0.8f, 0.15f, 0.25f), "Kayıtlar", "●", () => { phonePage = 9; scrollP = Vector2.zero; delAsk = ""; });
-                AppIcon(new Rect(x + cw * 1 + 10 * S, y, cw - 20 * S, chh), new Color(0.15f, 0.45f, 0.8f), "Banka", "B", () => { phonePage = 10; if (Economy.I != null) Economy.I.atmOpen = false; });
-                if (fnd)
-                    AppIcon(new Rect(x + cw * 2 + 10 * S, y, cw - 20 * S, chh), new Color(0.9f, 0.7f, 0.15f), "Kurucu", "★", () => { phonePage = 5; });
-                if (g.state != GameState.Phone) return;
-            }
+            if (pg == 0) { HomeScreen(g, a); }
+            else if (pg >= 11) NewPages(g, pg, x, y, w, a);
             else if (pg == 1)
             {
                 System.Collections.Generic.List<Dest> ds = TaxiDests(g);
@@ -2067,7 +2027,7 @@ namespace Kirvana
                 }
             }
             else if (pg == 4) AccountPage(x, y, w, a);
-            else if (pg == 5) FounderPage(x, y, w, a);
+            else if (pg == 5) FounderPanel(g, x, y, w, a);
             else if (pg == 6) OnlinePage(x, y, w, a);
             else if (pg == 7) CreateRoomPage(x, y, w, a);
             else if (pg == 9) { if (ReplayPage(g, x, y, w, a)) return; }
@@ -2115,9 +2075,9 @@ namespace Kirvana
             if (res != null) Msg(res);
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
                 Shadow(new Rect(x, a.yMax - 130 * S, w, 44 * S), shopMsg, St(sCenter, 19), new Color(1f, 0.85f, 0.3f));
-            float by = a.yMax - 66 * S;
-            if (phonePage != 0 && Btn(new Rect(x, by, w * 0.48f, 62 * S), "GERİ", sBtn)) { phonePage = 0; scrollP = Vector2.zero; }
-            if (Btn(new Rect(x + w * 0.52f, by, w * 0.48f, 62 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
+            if (g.state != GameState.Phone) return;
+            NavBar(g);
+            Shade(g);
         }
 
         /// <summary>Telefon > Banka: bakiye, ATM'deysen yatir/cek, sigorta.</summary>

@@ -183,6 +183,8 @@ namespace Kirvana
         {
             if (Account.I != null && Account.I.outdated) return Account.OutdatedText;
             if (Account.I == null || !Account.I.signedIn) return "Online için önce Hesap'tan giriş yap.";
+            if (Kurucu.Banned) return Kurucu.BanText;
+            if (Kurucu.InMaintenance) return string.IsNullOrEmpty(Kurucu.I.bakim.msg) ? MaintenanceText : Kurucu.I.bakim.msg;
             if (Story.I != null && Story.I.active) return "Önce görevi bitir.";
             if (Missions.I != null && Missions.I.Busy) return "Önce yan görevi bitir.";
             if (state != 0) return "Zaten bir odadasın.";
@@ -956,6 +958,9 @@ namespace Kirvana
                 case M_DENT:
                     HandleDent(con, ref rd);
                     break;
+                case M_ZIP:
+                    HandleZip(con, ref rd);
+                    break;
                 case M_EVT:
                     HandleEvt(con, ref rd);
                     break;
@@ -1086,12 +1091,19 @@ namespace Kirvana
         public void Say(string text)
         {
             if (!InRoom || string.IsNullOrEmpty(text)) return;
+            if (Kurucu.Muted("chat")) { AddChat(Loc.T(Kurucu.MuteText)); return; }
+            text = Kufur.Temizle(text);
             int id = myId;
             AddChat(MyName + ": " + text);
             ToHostOrAll(M_CHAT, (ref DataStreamWriter w) => { w.WriteInt(id); WStr(ref w, text); }, true);
         }
 
         public bool CanKick(RemotePlayer r) { return r != null && (IsHost || MyFounder) && !(r.founder && !MyFounder); }
+
+        public void KickPid(string pid)
+        {
+            foreach (RemotePlayer r in remotes.Values) if (r.pid == pid) { Kick(r.id); return; }
+        }
 
         public void Kick(int id)
         {

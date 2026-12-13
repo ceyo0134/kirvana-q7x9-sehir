@@ -26,6 +26,7 @@ namespace Kirvana
         public string kod = "";        // kaydin geldigi telefonun 8 haneli kodu
         public string anaAraba = "";   // en son binilen kendi araba (oyun acilinca o gelir)
         public int banka, gunlukSon = -10, gunlukSeri, sigortaBitis, faizGun;
+        public float zipSn; public int zipSms; public string zipSinirsiz = "0", uygulamalar = "";
     }
 
     /// <summary>
@@ -44,6 +45,9 @@ namespace Kirvana
         string cloudLock;              // bulut kaydinin yazma kilidi: baska cihaz/eski kayit ustune yazamaz
         public bool synced;            // bu oturumda bulut kaydi okundu (pazar icin sart)
 
+        public static bool SignedIn { get { return I != null && I.signedIn; } }
+        /// <summary>Onemli degisiklikten sonra (para gonderme, paket alma) bulut kaydini kisa surede tetikler.</summary>
+        public void MarkDirty() { checkT = Mathf.Min(checkT, 4f); }
         public static bool testFounder;   // sadece test turu (ekran goruntusu) icin
         public bool IsFounder { get { return testFounder || (signedIn && string.Equals(username, FounderName, StringComparison.OrdinalIgnoreCase)); } }
 
@@ -430,6 +434,12 @@ namespace Kirvana
             d.gunlukSeri = PlayerPrefs.GetInt("gunluk_seri", 0);
             d.sigortaBitis = PlayerPrefs.GetInt("sigorta_bitis", 0);
             d.faizGun = PlayerPrefs.GetInt("banka_faiz_gun", 0);
+            d.zipSn = PlayerPrefs.GetFloat("zip_sn", 0f);
+            d.zipSms = PlayerPrefs.GetInt("zip_sms", 0);
+            d.zipSinirsiz = PlayerPrefs.GetString("zip_sinirsiz", "0");
+            System.Text.StringBuilder ub = new System.Text.StringBuilder();
+            foreach (ZipMarket.App ap in ZipMarket.Apps) { if (ZipMarket.Installed(ap.id)) ub.Append(ap.id).Append(','); if (PlayerPrefs.GetInt("app_" + ap.id + "_olu", 0) == 1) ub.Append('!').Append(ap.id).Append(','); }
+            d.uygulamalar = ub.ToString();
             return d;
         }
 
@@ -453,6 +463,15 @@ namespace Kirvana
             if (d.gunlukSon > PlayerPrefs.GetInt("gunluk_son", -10)) { PlayerPrefs.SetInt("gunluk_son", d.gunlukSon); PlayerPrefs.SetInt("gunluk_seri", d.gunlukSeri); }
             PlayerPrefs.SetInt("sigorta_bitis", Mathf.Max(d.sigortaBitis, PlayerPrefs.GetInt("sigorta_bitis", 0)));
             if (d.faizGun > 0) PlayerPrefs.SetInt("banka_faiz_gun", Mathf.Max(d.faizGun, PlayerPrefs.GetInt("banka_faiz_gun", 0)));
+            PlayerPrefs.SetFloat("zip_sn", d.zipSn);
+            PlayerPrefs.SetInt("zip_sms", d.zipSms);
+            if (!string.IsNullOrEmpty(d.zipSinirsiz)) PlayerPrefs.SetString("zip_sinirsiz", d.zipSinirsiz);
+            if (d.uygulamalar != null)
+                foreach (string u in d.uygulamalar.Split(','))
+                {
+                    if (u.Length == 0) continue;
+                    if (u[0] == '!') PlayerPrefs.SetInt("app_" + u.Substring(1) + "_olu", 1); else PlayerPrefs.SetInt("app_" + u, 1);
+                }
             foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);

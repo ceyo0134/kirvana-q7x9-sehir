@@ -41,6 +41,10 @@ namespace Kirvana
         float bloomBase = -1f;
         bool bloomSoft;
         /// <summary>Epilepsi guvenli modda bloom (parlama) yumusatilir.</summary>
+        /// <summary>Oyun saati (dakika). Gece-gunduz dongusu eklenince ona baglanir.</summary>
+        public int ClockMinutes() { return 14 * 60 + (int)Time.time; }
+        public string WeatherText() { return Loc.T("Güneşli"); }
+
         public void SoftBloom()
         {
             if (ppBloom == null || bloomBase < 0f || bloomSoft == Ayarlar.epi) return;
@@ -130,6 +134,9 @@ namespace Kirvana
             gameObject.AddComponent<Replay>();
             gameObject.AddComponent<Economy>();
             gameObject.AddComponent<Erisim>();
+            gameObject.AddComponent<Arkadas>();
+            gameObject.AddComponent<Telefon>();
+            gameObject.AddComponent<Kurucu>();
             gameObject.AddComponent<Account>();
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();

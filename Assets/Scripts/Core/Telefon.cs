@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace Kirvana
+{
+    /// <summary>
+    /// ZipHat operatoru ve telefon: dakika/SMS paketleri, SMS (paketsiz 20 Cenox, gonderen oder),
+    /// sesli arama (arayan oder: paketsiz dakikasi 100 Cenox), aramalari kapatma, engelleme.
+    /// Sesli konusma Unity Vivox ile (Sesli.cs).
+    /// </summary>
+    public class Telefon : MonoBehaviour
+    {
+        public static Telefon I;
+        public static Rect cardRect = new Rect(-1, -1, 0, 0);
+        public const int SmsPrice = 20, MinutePrice = 100;
+
+        public class Paket { public string name; public int min, sms, price; public bool unlimited; }
+        public static readonly Paket[] Paketler =
+        {
+            new Paket { name = "ZıpMini", min = 10, sms = 50, price = 1500 },
+            new Paket { name = "ZıpOrta", min = 50, sms = 250, price = 6000 },
+            new Paket { name = "ZıpMega", min = 200, sms = 1000, price = 20000 },
+            new Paket { name = "ZıpSınırsız (1 gün)", unlimited = true, price = 30000 },
+            new Paket { name = "100 SMS", sms = 100, price = 1500 },
+        };
+
+        // ---------------------------------------------------------------- bakiye
+        public static float Seconds { get { return PlayerPrefs.GetFloat("zip_sn", 0f); } set { PlayerPrefs.SetFloat("zip_sn", Mathf.Max(0f, value)); } }
+        public static int Sms { get { return PlayerPrefs.GetInt("zip_sms", 0); } set { PlayerPrefs.SetInt("zip_sms", Mathf.Max(0, value)); } }
+        /// <summary>Sinirsiz paket bitis zamani (unix saniye).</summary>
+        public static long UnlimitedUntil { get { long v; return long.TryParse(PlayerPrefs.GetString("zip_sinirsiz", "0"), out v) ? v : 0; } set { PlayerPrefs.SetString("zip_sinirsiz", value.ToString()); } }
+        public static bool Unlimited { get { return Now() < UnlimitedUntil; } }
+        public static bool CallsOn { get { return PlayerPrefs.GetInt("zip_arama", 1) == 1; } set { PlayerPrefs.SetInt("zip_arama", value ? 1 : 0); PlayerPrefs.Save(); } }
+        public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeSeconds(); }
+
+        public static string Buy(int i)
+        {
+            Game g = Game.I;
+            if (g == null || i < 0 || i >= Paketler.Length) return null;
+            Paket p = Paketler[i];
+            if (g.money < p.price) return Loc.T("Yetersiz Cenox!") + " (" + Util.Money(p.price) + ")";
+            g.money -= p.price;
+            if (p.unlimited) UnlimitedUntil = Math.Max(Now(), UnlimitedUntil) + 86400;
+            Seconds += p.min * 60f;
+            Sms += p.sms;
+            PlayerPrefs.Save();
+            if (Account.I != null) Account.I.MarkDirty();
+            return Loc.T(p.name) + " " + Loc.T("paketi yüklendi!");
+        }
+
+        static void LowWarn()
+        {
+            if (Unlimited) return;
+            int m = Mathf.CeilToInt(Seconds / 60f);
+            if (Seconds > 0f && (m == 5 || m == 1)) Bildirim.Push("ziphat", "ZıpHat", Loc.T("Son") + " " + m + " " + Loc.T("dakikanız kaldı."), 14);
+        }
+
+        // ---------------------------------------------------------------- SMS kayitlari (sadece bu cihazda)
+        [Serializable] public class Sm { public bool me; public string text; public long ts; }
+        [Serializable] public class Conv { public string id, name; public List<Sm> m = new List<Sm>(); public long last; }
+        [Serializable] class Store { public List<Conv> c = new List<Conv>(); }
+        Store store;
+        static string StorePath { get { return Path.Combine(Application.persistentDataPath, "mesajlar.json"); } }
+
+        public List<Conv> Convs { get { Load(); return store.c; } }
+
+        void Load()
+        {
+            if (store != null) return;
+            try { store = File.Exists(StorePath) ? JsonUtility.FromJson<Store>(File.ReadAllText(StorePath)) : null; } catch { store = null; }
+            if (store == null) store = new Store();
+        }
+
+        void SaveStore()
+        {
+            try { File.WriteAllText(StorePath, JsonUtility.ToJson(store)); } catch (Exception e) { Debug.Log("Mesajlar kaydedilemedi: " + e.Message); }
+        }
+
+        public Conv GetConv(string id, string name, bool create)
+        {
+            Load();
+            foreach (Conv c in store.c) if (c.id == id) { if (!string.IsNullOrEmpty(name)) c.name = name; return c; }
+            if (!create) return null;
+            Conv n = new Conv { id = id, name = name ?? "?" };
+            store.c.Insert(0, n);
+            if (store.c.Count > 40) store.c.RemoveAt(store.c.Count - 1);
+            return n;
+        }
+
+        void AddSm(Conv c, bool me, string text)
+        {
+            c.m.Add(new Sm { me = me, text = text, ts = Now() });
+            if (c.m.Count > 60) c.m.RemoveAt(0);
+            c.last = Now();
+            store.c.Remove(c); store.c.Insert(0, c);
+            SaveStore();
+        }
+
+        /// <summary>SMS gonder. Paket yoksa 20 Cenox gonderenden duser. Hata metni ya da null.</summary>
+        public string SendSms(string toId, string name, string text)
+        {
+            text = (text ?? "").Trim();
+            if (text.Length == 0) return "Mesaj boş.";
+            if (text.Length > 300) text = text.Substring(0, 300);
+            if (Account.I == null || !Account.I.signedIn) return "Mesaj için önce Hesap'tan giriş yap.";
+            if (Kurucu.Muted("sms")) return Kurucu.MuteText;
+            Game g = Game.I;
+            bool paid = false;
+            if (!Unlimited)
+            {
+                if (Sms > 0) { }
+                else if (g != null && g.money >= SmsPrice) paid = true;
+                else return Loc.T("Yetersiz Cenox!") + " (" + Loc.T("SMS") + " " + Util.Money(SmsPrice) + ")";
+            }
+            if (!Arkadas.Send(toId, new ZMsg { t = "sms", a = Kufur.Temizle(text) })) return "Gönderilemedi: kişi çevrimdışı. (Ücret alınmadı)";
+            if (!Unlimited)
+            {
+                if (paid) g.money -= SmsPrice;
+                else
+                {
+                    Sms = Sms - 1;
+                    if (Sms == 10 || Sms == 1) Bildirim.Push("ziphat", "ZıpHat", Loc.T("Son") + " " + Sms + " " + Loc.T("SMS'iniz kaldı."), 14);
+                }
+            }
+            PlayerPrefs.Save();
+            AddSm(GetConv(toId, name, true), true, Kufur.Temizle(text));
+            return null;
+        }
+
+        // ---------------------------------------------------------------- arama durumu
+        public enum CallState { Idle, Outgoing, Incoming, Active }
+        public CallState call;
+        public string callId = "", callName = "", channel = "", callMsg = "";
+        public bool callerPays;          // ben aradiysam ben oderim
+        public float callT, ringT, billT;
+        public bool muted, speaker = true;
+        float msgT;
+
+        void Awake() { I = this; Arkadas.OnMsg += OnMsg; }
+        void OnDestroy() { Arkadas.OnMsg -= OnMsg; }
+
+        public string Dial(string id, string name)
+        {
+            if (call != CallState.Idle) return "Zaten bir aramadasın.";
+            if (Account.I == null || !Account.I.signedIn) return "Arama için önce Hesap'tan giriş yap.";
+            if (Kurucu.Muted("arama")) return Kurucu.MuteText;
+            if (!Unlimited && Seconds < 1f && (Game.I == null || Game.I.money < MinutePrice))
+                return Loc.T("Yetersiz Cenox!") + " " + Loc.T("Dakika paketi al ya da en az") + " " + Util.Money(MinutePrice) + " " + Loc.T("biriktir.");
+            if (Arkadas.IsBlocked(id)) return "Bu kişiyi engelledin.";
+            channel = "zc" + Guid.NewGuid().ToString("N").Substring(0, 12);
+            if (!Arkadas.Send(id, new ZMsg { t = "call", a = channel })) return "Aranamadı: kişi çevrimdışı.";
+            call = CallState.Outgoing; callId = id; callName = name; callerPays = true; ringT = 0f; callT = 0f; billT = 0f;
+            callMsg = "Çalıyor...";
+            Sesli.Prepare();
+            return null;
+        }
+
+        public void Answer()
+        {
+            if (call != CallState.Incoming) return;
+            Arkadas.Send(callId, new ZMsg { t = "acc", a = channel });
+            StartActive();
+        }
+
+        public void Reject()
+        {
+            if (call == CallState.Incoming) Arkadas.Send(callId, new ZMsg { t = "rej", a = channel });
+            EndCall(null, false);
+        }
+
+        public void HangUp()
+        {
+            if (call == CallState.Idle) return;
+            Arkadas.Send(callId, new ZMsg { t = "end", a = channel });
+            EndCall("Arama bitti.", false);
+        }
+
+        void StartActive()
+        {
+            call = CallState.Active; callT = 0f; billT = 0f; muted = false;
+            callMsg = "";
+            Sesli.Join(channel);
+            if (callerPays && !Bill()) { HangUp(); }
+        }
+
+        /// <summary>Dakika basi ucret: once paket dakikasi, yoksa 100 Cenox.</summary>
+        bool Bill()
+        {
+            if (Unlimited) return true;
+            if (Seconds >= 1f) { Seconds = Seconds - 60f; LowWarn(); PlayerPrefs.Save(); return true; }
+            Game g = Game.I;
+            if (g != null && g.money >= MinutePrice) { g.money -= MinutePrice; return true; }
+            ShowMsg("Bakiyen bitti, arama kapandı.");
+            return false;
+        }
+
+        void EndCall(string why, bool missed)
+        {
+            if (call == CallState.Active) Sesli.Leave();
+            if (missed && !string.IsNullOrEmpty(callName)) Bildirim.Push("telefon", "Cevapsız arama", callName, 13);
+            call = CallState.Idle;
+            if (!string.IsNullOrEmpty(why)) ShowMsg(why);
+            channel = "";
+        }
+
+        void ShowMsg(string m) { callMsg = m; msgT = 3f; }
+
+        void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (msgT > 0f) { msgT -= dt; if (msgT <= 0f && call == CallState.Idle) callMsg = ""; }
+            switch (call)
+            {
+                case CallState.Outgoing:
+                    ringT += dt;
+                    if (ringT > 30f) { Arkadas.Send(callId, new ZMsg { t = "end", a = channel }); EndCall("Cevap yok.", false); }
+                    break;
+                case CallState.Incoming:
+                    ringT += dt;
+                    if (ringT > 30f) EndCall(null, true);
+                    else if (Mathf.Repeat(ringT, 2.5f) < dt && Sfx.ring != null) Sfx.UI(Sfx.ring, 0.7f);
+                    if (Mathf.Repeat(ringT, 1.2f) < dt) Erisim.Vibrate();
+                    break;
+                case CallState.Active:
+                    callT += dt;
+                    if (callerPays)
+                    {
+                        billT += dt;
+                        if (billT >= 60f) { billT -= 60f; if (!Bill()) HangUp(); }
+                    }
+                    if (Online.InRoom == false && Arkadas.I != null && Arkadas.I.ready && Arkadas.I.Find(callId) != null && !Arkadas.I.Find(callId).online && callT > 10f)
+                        EndCall("Bağlantı koptu.", false);
+                    break;
+            }
+            if (Account.I == null || !Account.I.signedIn) { if (call != CallState.Idle) EndCall(null, false); }
+        }
+
+        void OnMsg(ZMsg m)
+        {
+            switch (m.t)
+            {
+                case "sms":
+                    {
+                        if (Kurucu.Muted("sms_al")) return;
+                        Conv c = GetConv(m.from, m.name, true);
+                        AddSm(c, false, m.a ?? "");
+                        Bildirim.Push("mesaj", m.name, m.a ?? "", 17, m.from);
+                        break;
+                    }
+                case "call":
+                    if (call != CallState.Idle) { Arkadas.Send(m.from, new ZMsg { t = "busy", a = m.a }); return; }
+                    if (!CallsOn) { Arkadas.Send(m.from, new ZMsg { t = "off", a = m.a }); Bildirim.Push("telefon", "Cevapsız arama", m.name, 13); return; }
+                    call = CallState.Incoming; callId = m.from; callName = m.name; channel = m.a; callerPays = false; ringT = 0f;
+                    Sesli.Prepare();
+                    break;
+                case "acc":
+                    if (call == CallState.Outgoing && m.from == callId && m.a == channel) StartActive();
+                    break;
+                case "rej":
+                    if (m.from == callId && m.a == channel) EndCall("Arama reddedildi.", false);
+                    break;
+                case "busy":
+                    if (m.from == callId && m.a == channel) EndCall("Kişi şu an başka bir aramada.", false);
+                    break;
+                case "off":
+                    if (m.from == callId && m.a == channel) EndCall("Kişi aramaları kapatmış.", false);
+                    break;
+                case "end":
+                    if (m.from == callId && m.a == channel) EndCall(call == CallState.Incoming ? null : "Karşı taraf kapattı.", call == CallState.Incoming);
+                    break;
+                case "cenox":
+                    {
+                        int n = Mathf.Clamp(m.n, 0, 1000000);
+                        if (n <= 0 || Game.I == null) return;
+                        Game.I.money += n;
+                        if (Account.I != null) Account.I.MarkDirty();
+                        Bildirim.Push("banka", "Cenox geldi", m.name + " " + Loc.T("sana") + " " + Util.Money(n) + " " + Loc.T("gönderdi."), 10);
+                        break;
+                    }
+            }
+        }
+
+        public void ToggleMute() { muted = !muted; Sesli.Mute(muted); }
+        public void ToggleSpeaker() { speaker = !speaker; Sesli.Speaker(speaker); }
+
+        /// <summary>Arkadasa Cenox gonder (cepten).</summary>
+        public static string SendCenox(string id, string name, int n)
+        {
+            Game g = Game.I;
+            if (g == null || n <= 0) return "Tutar gir.";
+            if (Account.I == null || !Account.I.signedIn) return "Önce Hesap'tan giriş yap.";
+            if (g.money < n) return "Cebinde o kadar Cenox yok.";
+            if (n > 1000000) return "Bir seferde en fazla 1.000.000 Cenox gönderebilirsin.";
+            if (!Arkadas.Send(id, new ZMsg { t = "cenox", n = n })) return "Gönderilemedi: kişi çevrimdışı.";
+            g.money -= n;
+            if (Account.I != null) Account.I.MarkDirty();
+            return name + " " + Loc.T("kişisine") + " " + Util.Money(n) + " " + Loc.T("gönderildi.");
+        }
+    }
+}
