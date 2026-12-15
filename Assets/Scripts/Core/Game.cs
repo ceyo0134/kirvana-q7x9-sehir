@@ -607,6 +607,23 @@ namespace Kirvana
             if (Screen.width != w) Screen.SetResolution(w, h, true);
         }
 
+        /// <summary>Korna: modifiyedeki korna tipine gore (kalin, ince, cift nota, hava kornasi).</summary>
+        void PlayHorn(Vehicle car)
+        {
+            int m = car != null ? car.hornMode : 0;
+            Vector3 pos = car.transform.position;
+            float pt = m > 0 && m < CarMods.HornPitch.Length ? CarMods.HornPitch[m] : 1f;
+            if (m == 0) { Sfx.Play(Sfx.horn, pos, 0.9f); return; }
+            Sfx.PlayPitch(Sfx.horn, pos, m == 4 ? 1f : 0.9f, pt);
+            if (m == 3) StartCoroutine(SecondHorn(car));
+        }
+
+        System.Collections.IEnumerator SecondHorn(Vehicle car)
+        {
+            yield return new WaitForSeconds(0.04f);
+            if (car != null) Sfx.PlayPitch(Sfx.horn, car.transform.position, 0.8f, 1.26f);
+        }
+
         void Update()
         {
             if (!loaded) return;
@@ -687,7 +704,7 @@ namespace Kirvana
                 if (Hud.horn && hornCd <= 0f)
                 {
                     hornCd = 0.55f;
-                    Sfx.Play(Sfx.horn, car.transform.position, 0.9f);
+                    PlayHorn(car);
                     foreach (Pedestrian p in Pedestrian.All)
                         if (p != null && Vector3.Distance(p.transform.position, car.transform.position) < 14f) p.Flee(car.transform.position);
                 }

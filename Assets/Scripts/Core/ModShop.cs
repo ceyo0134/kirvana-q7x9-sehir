@@ -9,7 +9,7 @@ namespace Kirvana
     /// </summary>
     public static class ModShop
     {
-        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "BODY KIT", "SÜSPANSİYON", "KAMBER", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "YARIŞ NO", "ÇIKARTMA", "PERFORMANS" };
+        public static readonly string[] Cats = { "BOYA", "JANT", "KALİPER", "SPOYLER", "BODY KIT", "SÜSPANSİYON", "KAMBER", "CAM FİLMİ", "NEON", "FARLAR", "LASTİK DUMANI", "PLAKA", "EGZOZ", "KORNA", "LASTİK", "ŞANZIMAN", "HAFİFLETME", "YARIŞ NO", "ÇIKARTMA", "PERFORMANS" };
         public static int decalSel = -1;
         public static Vehicle car;
         public static ModData saved, pending;

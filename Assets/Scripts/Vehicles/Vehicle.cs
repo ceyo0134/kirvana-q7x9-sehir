@@ -45,6 +45,16 @@ namespace Kirvana
         [System.NonSerialized] public float camber;   // derece: tekerin ustu ice yatar (modifiye)
         [System.NonSerialized] public float enginePitchMul = 1f, engineVolMul = 1f, nitroEff = 1f;
         [System.NonSerialized] public bool owned;
+        [System.NonSerialized] public int hornMode, tireType, gearCount = 5;   // modifiye: korna tipi, vites sayisi (ses)
+        /// <summary>Lastik tipinin yagmura gore tutus carpani (yaris slick yagmurda kayar, yagmur lastigi tutar).</summary>
+        float TireMul()
+        {
+            if (tireType == 0) return 1f;
+            float rain = Mathf.Clamp01(Hava.Rain);
+            if (tireType == 1) return Mathf.Lerp(1f, 0.8f, rain);
+            if (tireType == 3) return Mathf.Lerp(1f, 1.13f, rain);
+            return 1f;
+        }
         public float SteerAngle { get { return steerAngle; } }
         float smokeT;
         Transform flameL, flameR;
@@ -476,7 +486,7 @@ namespace Kirvana
                     Vector3 cv = rb.GetPointVelocity(hit.point);
                     float vLat = Vector3.Dot(cv, wr), vLong = Vector3.Dot(cv, wf);
                     float hbIn = isParked ? 0f : handbrake;
-                    float grip = def.grip * (front[i] ? 1f : (isPlayer ? rearK : (hbIn > 0.5f ? 0.38f : 1f)));
+                    float grip = def.grip * TireMul() * (front[i] ? 1f : (isPlayer ? rearK : (hbIn > 0.5f ? 0.38f : 1f)));
                     if (shoveT > 0f) grip *= 0.35f;                 // carpilan arac kayar (duvar gibi durmaz)
                     float fLat = -vLat * def.mass * 0.25f * 22f;
                     float fLong = 0f;
@@ -683,7 +693,7 @@ namespace Kirvana
             if (engineSrc != null && isPlayer)
             {
                 float r = Mathf.Clamp01(Mathf.Abs(fwd) / def.maxSpeed);
-                float gearR = Mathf.Repeat(r * 5f, 1f);
+                float gearR = Mathf.Repeat(r * (gearCount > 0 ? gearCount : 5), 1f);
                 engineSrc.pitch = (0.55f + r * 0.9f + gearR * 0.35f + throttle * 0.08f) * enginePitchMul;
                 engineSrc.volume = engineOn && health > 0 ? (0.22f + Mathf.Abs(throttle) * 0.18f) * engineVolMul : 0f;
             }

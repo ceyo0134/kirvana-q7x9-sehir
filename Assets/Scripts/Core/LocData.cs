@@ -437,6 +437,10 @@ namespace Kirvana
             t["LASTİK DUMANI"] = "TIRE SMOKE";
             t["PLAKA"] = "PLATE";
             t["EGZOZ"] = "EXHAUST";
+            t["KORNA"] = "HORN";
+            t["LASTİK"] = "TIRES";
+            t["ŞANZIMAN"] = "GEARBOX";
+            t["HAFİFLETME"] = "WEIGHT CUT";
             t["YARIŞ NO"] = "RACE NO.";
             t["PERFORMANS"] = "PERFORMANCE";
             t["KAPLAMA"] = "FINISH";

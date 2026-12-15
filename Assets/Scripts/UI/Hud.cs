@@ -1821,6 +1821,46 @@ namespace Kirvana
                 }
                 Shadow(new Rect(0, y, ow, 50 * S), "Yarış egzozu gazı bırakınca alev ve patlama yapar.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
             }
+            else if (c == "KORNA")
+            {
+                for (int i = 0; i < CarMods.HornNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.HornNames[i], PriceTag(sv.horn == i, i == 0, CarMods.HornPrice[i]), p.horn == i, sv.horn == i)) { ModSet(m => m.horn = ii); PreviewHorn(ii); }
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "Seçince korna sesi bir kez çalar.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "LASTİK")
+            {
+                for (int i = 0; i < CarMods.TireNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.TireNames[i], PriceTag(sv.tire == i, i == 0, CarMods.TirePrice[i]), p.tire == i, sv.tire == i)) ModSet(m => m.tire = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), CarMods.TireInfo[Mathf.Clamp(p.tire, 0, CarMods.TireInfo.Length - 1)], St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "ŞANZIMAN")
+            {
+                for (int i = 0; i < CarMods.GearNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.GearNames[i], PriceTag(sv.gear == i, i == 0, CarMods.GearPrice[i]), p.gear == i, sv.gear == i)) ModSet(m => m.gear = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), CarMods.GearInfo[Mathf.Clamp(p.gear, 0, CarMods.GearInfo.Length - 1)], St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
+            else if (c == "HAFİFLETME")
+            {
+                for (int i = 0; i < CarMods.LightNames.Length; i++)
+                {
+                    int ii = i;
+                    if (ModRow(new Rect(0, y, ow, rh), CarMods.LightNames[i], PriceTag(sv.light == i, i == 0, CarMods.LightPrice[i]), p.light == i, sv.light == i)) ModSet(m => m.light = ii);
+                    y += rh + gp;
+                }
+                Shadow(new Rect(0, y, ow, 50 * S), "İç döşeme ve gereksiz parçalar çıkar: biraz daha hızlı ivme ve fren.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.65f)); y += 56 * S;
+            }
             else if (c == "YARIŞ NO")
             {
                 float bw = 90 * S;
@@ -1896,6 +1936,15 @@ namespace Kirvana
         }
 
         float modOptH;
+
+        static void PreviewHorn(int mode)
+        {
+            Vehicle cv = Game.I != null ? Game.I.car : null;
+            if (cv == null) return;
+            float pt = mode > 0 && mode < CarMods.HornPitch.Length ? CarMods.HornPitch[mode] : 1f;
+            Sfx.PlayPitch(Sfx.horn, cv.transform.position, 0.9f, pt);
+            if (mode == 3) Sfx.PlayPitch(Sfx.horn, cv.transform.position, 0.8f, 1.26f);
+        }
 
         static void SetPerf(ModData m, int i, int d)
         {

@@ -27,6 +27,10 @@ namespace Kirvana
         public int engine, brakes, turbo, susp, nitro;
         public int camber = 0;       // 0..4 (0, 3, 6, 9, 12 derece)
         public string decals = "";   // cikartmalar (Decals.Join bicimi)
+        public int horn = 0;         // 0 stok, 1 kalin, 2 ince, 3 cift nota, 4 hava kornasi
+        public int tire = 0;         // 0 sokak, 1 yaris, 2 drift, 3 yagmur
+        public int gear = 0;         // 0 stok, 1 kisa oran, 2 uzun oran, 3 yaris sanziman
+        public int light = 0;        // 0..2 hafifletme
         public int kit = 0;          // 0 yok, 1 sokak (govde rengi), 2 karbon, 3 yaris (karbon + difuzor) — sadece spor arabalar
 
         public ModData Clone() { return (ModData)MemberwiseClone(); }
@@ -67,6 +71,18 @@ namespace Kirvana
         public static readonly string[] HeightNames = { "Çok alçak", "Alçak", "Hafif alçak", "Stok", "Yüksek", "Arazi" };
         public static readonly string[] TintNames = { "Yok", "Açık", "Koyu", "Limuzin" };
         public static readonly int[] TintPrice = { 0, 400, 700, 1000 };
+        public static readonly string[] HornNames = { "Stok korna", "Kalın korna", "İnce korna", "Çift nota", "Hava kornası" };
+        public static readonly int[] HornPrice = { 0, 700, 700, 1200, 2200 };
+        public static readonly float[] HornPitch = { 1f, 0.72f, 1.35f, 1f, 0.55f };
+        public static readonly string[] TireNames = { "Sokak lastiği", "Yarış (slick)", "Drift lastiği", "Yağmur lastiği" };
+        public static readonly int[] TirePrice = { 0, 3500, 2200, 1800 };
+        public static readonly string[] TireInfo = { "Dengeli, her hava için.", "Kuruda çok tutuş, yağmurda kaygan.", "Daha az tutuş: arkayı kolay savurur.", "Yağmurda çok tutuş, kuruda biraz az." };
+        public static readonly string[] GearNames = { "Stok şanzıman", "Kısa oran (ivme)", "Uzun oran (hız)", "Yarış şanzımanı (7 vites)" };
+        public static readonly int[] GearPrice = { 0, 2500, 2500, 7500 };
+        public static readonly int[] GearCount = { 5, 6, 4, 7 };
+        public static readonly string[] GearInfo = { "Fabrika oranı.", "Daha hızlı ivmelenir, tepe hız biraz düşer.", "Tepe hız artar, ivme biraz düşer.", "Hem ivme hem tepe hız biraz artar, 7 vites sesi." };
+        public static readonly string[] LightNames = { "Stok ağırlık", "Hafifletme seviye 1", "Hafifletme seviye 2" };
+        public static readonly int[] LightPrice = { 0, 2800, 5200 };
         public static readonly string[] ExhaustNames = { "Stok", "Spor egzoz", "Yarış egzozu (alev)" };
         public static readonly int[] ExhaustPrice = { 0, 1800, 4500 };
         public static readonly string[] PerfNames = { "MOTOR", "FREN", "TURBO", "SÜSPANSİYON", "NİTRO" };
@@ -136,6 +152,24 @@ namespace Kirvana
             d.maxSpeed = b.maxSpeed * (1f + 0.035f * m.engine + 0.05f * m.turbo);
             d.brake = b.brake * (1f + 0.15f * m.brakes);
             d.grip = b.grip * (1f + 0.045f * m.susp);
+            // lastik tipi
+            // (yagmur etkisi Vehicle.TireMul'da her karede hesaplanir)
+            switch (m.tire)
+            {
+                case 1: d.grip *= 1.12f; break;
+                case 2: d.grip *= 0.9f; d.accel *= 1.02f; break;
+                case 3: d.grip *= 0.97f; break;
+            }
+            // sanziman orani
+            switch (m.gear)
+            {
+                case 1: d.accel *= 1.1f; d.maxSpeed *= 0.95f; break;
+                case 2: d.accel *= 0.93f; d.maxSpeed *= 1.07f; break;
+                case 3: d.accel *= 1.06f; d.maxSpeed *= 1.03f; break;
+            }
+            // hafifletme
+            d.accel *= 1f + 0.035f * m.light;
+            d.brake *= 1f + 0.03f * m.light;
             return d;
         }
 
@@ -160,6 +194,10 @@ namespace Kirvana
             if (to.smoke != from.smoke && to.smoke > 0) l.Add(new Line { name = "Lastik dumanı: " + ColorNames[to.smoke - 1], price = 1200 });
             if ((to.plate ?? "") != (from.plate ?? "") && !string.IsNullOrEmpty(to.plate)) l.Add(new Line { name = "Plaka: " + to.plate, price = 500 });
             if (to.exhaust != from.exhaust && to.exhaust > 0) l.Add(new Line { name = ExhaustNames[to.exhaust], price = ExhaustPrice[to.exhaust] });
+            if (to.horn != from.horn && to.horn > 0) l.Add(new Line { name = HornNames[to.horn], price = HornPrice[to.horn] });
+            if (to.tire != from.tire && to.tire > 0) l.Add(new Line { name = TireNames[to.tire], price = TirePrice[to.tire] });
+            if (to.gear != from.gear && to.gear > 0) l.Add(new Line { name = GearNames[to.gear], price = GearPrice[to.gear] });
+            if (to.light > from.light) l.Add(new Line { name = LightNames[to.light], price = LightPrice[to.light] - LightPrice[from.light] });
             if (to.number != from.number && to.number > 0) l.Add(new Line { name = "Yarış numarası: " + to.number, price = 600 });
             int nd = Decals.NewCount(from.decals, to.decals);
             if (nd > 0) l.Add(new Line { name = "Çıkartma x" + nd, price = nd * Decals.Price });
@@ -1255,6 +1293,9 @@ namespace Kirvana
             backfire = m.exhaust == 2;
             v.def = CarMods.Perf(baseDef, m);
             v.nitroEff = 1f + 0.3f * m.nitro;
+            v.tireType = Mathf.Clamp(m.tire, 0, CarMods.TireNames.Length - 1);
+            v.hornMode = Mathf.Clamp(m.horn, 0, CarMods.HornNames.Length - 1);
+            v.gearCount = CarMods.GearCount[Mathf.Clamp(m.gear, 0, CarMods.GearCount.Length - 1)];
             DecalsApply(m);
             cur = m.Clone();
         }

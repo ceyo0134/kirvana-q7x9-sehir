@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -56,6 +56,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-kit") >= 0) t.kitOnly = true;
             if (System.Array.IndexOf(a, "-logo") >= 0) t.logoOnly = true;
             if (System.Array.IndexOf(a, "-yeni") >= 0) t.newOnly = true;
+            if (System.Array.IndexOf(a, "-modifiye") >= 0) t.modOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1467,6 +1468,7 @@ namespace Kirvana
             if (kitOnly) { yield return KitTest(); Application.Quit(); yield break; }
             if (logoOnly) { yield return LogoTest(); Application.Quit(); yield break; }
             if (newOnly) { yield return NewFeatureTest(); Application.Quit(); yield break; }
+            if (modOnly) { yield return Modifiye(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -1883,8 +1885,11 @@ namespace Kirvana
             ModData p = ModShop.pending;
             p.paint = 0; p.finish = 1; p.rim = 2; p.rimColor = 15; p.caliper = 3; p.spoiler = 3; p.spoilerMat = 1; p.height = -2;
             p.tint = 3; p.neon = 8; p.head = 3; p.smoke = 11; p.plate = "CEYO 34"; p.exhaust = 2; p.number = 7; p.engine = 3; p.turbo = 1; p.brakes = 2;
+            p.horn = 3; p.tire = 3; p.gear = 3; p.light = 2;
+            float a0 = mc.def.accel, v0 = mc.def.maxSpeed, g0 = mc.def.grip;
             ModShop.Preview();
-            string[] cs = { "BOYA", "JANT", "SPOYLER", "NEON", "YARIŞ NO", "FARLAR", "PERFORMANS" };
+            L("yeni parca: ivme " + a0.ToString("0.0") + "->" + mc.def.accel.ToString("0.0") + " hiz " + v0.ToString("0") + "->" + mc.def.maxSpeed.ToString("0") + " tutus " + g0.ToString("0.00") + "->" + mc.def.grip.ToString("0.00") + " vites=" + mc.gearCount + " korna=" + mc.hornMode + " lastik=" + mc.tireType);
+            string[] cs = { "BOYA", "JANT", "SPOYLER", "NEON", "YARIŞ NO", "FARLAR", "PERFORMANS", "KORNA", "LASTİK", "ŞANZIMAN", "HAFİFLETME" };
             foreach (string c in cs)
             {
                 ModShop.cat = System.Array.IndexOf(ModShop.Cats, c);

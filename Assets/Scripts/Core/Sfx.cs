@@ -177,6 +177,21 @@ namespace Kirvana
             AudioSource.PlayClipAtPoint(c, pos, vol);
         }
 
+        /// <summary>Perdesi ayarli tek seferlik 3B ses (korna tipleri).</summary>
+        public static void PlayPitch(AudioClip c, Vector3 pos, float vol, float pitch)
+        {
+            if (c == null) return;
+            Camera cam = Game.I != null ? Game.I.cam : null;
+            if (cam != null && Vector3.Distance(cam.transform.position, pos) > 80f) return;
+            Erisim.Sound(c, pos);
+            GameObject go = new GameObject("hornP");
+            go.transform.position = pos;
+            AudioSource a = go.AddComponent<AudioSource>();
+            a.clip = c; a.volume = vol; a.pitch = pitch; a.spatialBlend = 1f; a.minDistance = 6f; a.maxDistance = 60f;
+            a.Play();
+            Object.Destroy(go, c.length / Mathf.Max(0.2f, pitch) + 0.2f);
+        }
+
         public static void UI(AudioClip c, float vol = 1f)
         {
             if (c != null && ui != null) ui.PlayOneShot(c, vol);
