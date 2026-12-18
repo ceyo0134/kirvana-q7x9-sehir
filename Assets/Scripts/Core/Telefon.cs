@@ -161,20 +161,20 @@ namespace Kirvana
         public void Answer()
         {
             if (call != CallState.Incoming) return;
-            Arkadas.Send(callId, new ZMsg { t = "acc", a = channel });
+            if (!Arkadas.SendCtl(callId, new ZMsg { t = "acc", a = channel })) { EndCall("Bağlantı kurulamadı, tekrar dene.", false); return; }
             StartActive();
         }
 
         public void Reject()
         {
-            if (call == CallState.Incoming) Arkadas.Send(callId, new ZMsg { t = "rej", a = channel });
+            if (call == CallState.Incoming) Arkadas.SendCtl(callId, new ZMsg { t = "rej", a = channel });
             EndCall(null, false);
         }
 
         public void HangUp()
         {
             if (call == CallState.Idle) return;
-            Arkadas.Send(callId, new ZMsg { t = "end", a = channel });
+            Arkadas.SendCtl(callId, new ZMsg { t = "end", a = channel });
             EndCall("Arama bitti.", false);
         }
 
@@ -216,7 +216,7 @@ namespace Kirvana
             {
                 case CallState.Outgoing:
                     ringT += dt;
-                    if (ringT > 30f) { Arkadas.Send(callId, new ZMsg { t = "end", a = channel }); EndCall("Cevap yok.", false); }
+                    if (ringT > 30f) { Arkadas.SendCtl(callId, new ZMsg { t = "end", a = channel }); EndCall("Cevap yok.", false); }
                     break;
                 case CallState.Incoming:
                     ringT += dt;
@@ -257,8 +257,8 @@ namespace Kirvana
                         break;
                     }
                 case "call":
-                    if (call != CallState.Idle) { Arkadas.Send(m.from, new ZMsg { t = "busy", a = m.a }); return; }
-                    if (!CallsOn) { Arkadas.Send(m.from, new ZMsg { t = "off", a = m.a }); Bildirim.Push("telefon", "Cevapsız arama", m.name, 13); return; }
+                    if (call != CallState.Idle) { Arkadas.SendCtl(m.from, new ZMsg { t = "busy", a = m.a }); return; }
+                    if (!CallsOn) { Arkadas.SendCtl(m.from, new ZMsg { t = "off", a = m.a }); Bildirim.Push("telefon", "Cevapsız arama", m.name, 13); return; }
                     call = CallState.Incoming; callId = m.from; callName = m.name; channel = m.a; callerPays = false; ringT = 0f;
                     Sesli.Prepare();
                     break;

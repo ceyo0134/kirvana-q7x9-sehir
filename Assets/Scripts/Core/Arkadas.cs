@@ -264,6 +264,22 @@ namespace Kirvana
             return true;
         }
 
+        /// <summary>
+        /// Arama kontrol mesajlari (kabul, red, kapat, mesgul): "cevrimici" bilgisi gecikmeli gelebildigi icin ona bakmadan
+        /// once oda agindan, olmazsa arkadas servisinden gonderir. Cevrimici sayilmayan biri yuzunden kabul mesaji kaybolmasin.
+        /// </summary>
+        public static bool SendCtl(string toId, ZMsg m)
+        {
+            if (string.IsNullOrEmpty(toId) || m == null) return false;
+            m.from = Account.I != null ? Account.I.playerId : "";
+            m.name = Account.I != null ? Account.I.username : "";
+            string js = JsonUtility.ToJson(m);
+            if (Online.InRoom && Online.I != null && Online.I.SendZip(toId, js)) return true;
+            if (I == null || !I.ready) return false;
+            I.SendFriend(toId, js);
+            return true;
+        }
+
         async void SendFriend(string id, string json)
         {
             try { await FriendsService.Instance.MessageAsync(id, new ZFr { j = json }); }
