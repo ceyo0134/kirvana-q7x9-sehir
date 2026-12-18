@@ -134,6 +134,7 @@ namespace Kirvana
         public enum CallState { Idle, Outgoing, Incoming, Active }
         public CallState call;
         public string callId = "", callName = "", channel = "", callMsg = "";
+        public string rxInfo = ""; public int rxCount;   // teshis: son gelen kontrol mesaji
         public bool callerPays;          // ben aradiysam ben oderim
         public float callT, ringT, billT;
         public bool muted, speaker = true;
@@ -246,6 +247,11 @@ namespace Kirvana
 
         void OnMsg(ZMsg m)
         {
+            if (m.t == "call" || m.t == "acc" || m.t == "rej" || m.t == "end" || m.t == "busy" || m.t == "off")
+            {
+                rxCount++;
+                rxInfo = m.t + " kanal=" + (m.a == channel ? "ayni" : "FARKLI") + " kimlik=" + (m.from == callId ? "ayni" : "FARKLI");
+            }
             switch (m.t)
             {
                 case "sms":
@@ -263,19 +269,19 @@ namespace Kirvana
                     Sesli.Prepare();
                     break;
                 case "acc":
-                    if (call == CallState.Outgoing && m.from == callId && m.a == channel) StartActive();
+                    if (call == CallState.Outgoing && m.a == channel) StartActive();
                     break;
                 case "rej":
-                    if (m.from == callId && m.a == channel) EndCall("Arama reddedildi.", false);
+                    if (call != CallState.Idle && m.a == channel) EndCall("Arama reddedildi.", false);
                     break;
                 case "busy":
-                    if (m.from == callId && m.a == channel) EndCall("Kişi şu an başka bir aramada.", false);
+                    if (call != CallState.Idle && m.a == channel) EndCall("Kişi şu an başka bir aramada.", false);
                     break;
                 case "off":
-                    if (m.from == callId && m.a == channel) EndCall("Kişi aramaları kapatmış.", false);
+                    if (call != CallState.Idle && m.a == channel) EndCall("Kişi aramaları kapatmış.", false);
                     break;
                 case "end":
-                    if (m.from == callId && m.a == channel) EndCall(call == CallState.Incoming ? null : "Karşı taraf kapattı.", call == CallState.Incoming);
+                    if (call != CallState.Idle && m.a == channel) EndCall(call == CallState.Incoming ? null : "Karşı taraf kapattı.", call == CallState.Incoming);
                     break;
                 case "foto":
                     OnPhotoPart(m);

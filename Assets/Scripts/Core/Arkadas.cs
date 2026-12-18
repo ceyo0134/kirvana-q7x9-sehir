@@ -268,15 +268,17 @@ namespace Kirvana
         /// Arama kontrol mesajlari (kabul, red, kapat, mesgul): "cevrimici" bilgisi gecikmeli gelebildigi icin ona bakmadan
         /// once oda agindan, olmazsa arkadas servisinden gonderir. Cevrimici sayilmayan biri yuzunden kabul mesaji kaybolmasin.
         /// </summary>
+        public static string lastCtl = "";   // teshis: son kontrol mesaji nereye gitti
         public static bool SendCtl(string toId, ZMsg m)
         {
             if (string.IsNullOrEmpty(toId) || m == null) return false;
             m.from = Account.I != null ? Account.I.playerId : "";
             m.name = Account.I != null ? Account.I.username : "";
             string js = JsonUtility.ToJson(m);
-            if (Online.InRoom && Online.I != null && Online.I.SendZip(toId, js)) return true;
-            if (I == null || !I.ready) return false;
+            if (Online.InRoom && Online.I != null && Online.I.SendZip(toId, js)) { lastCtl = m.t + ">oda"; return true; }
+            if (I == null || !I.ready) { lastCtl = m.t + ">YOK(servis hazir degil)"; return false; }
             I.SendFriend(toId, js);
+            lastCtl = m.t + ">arkadas";
             return true;
         }
 
