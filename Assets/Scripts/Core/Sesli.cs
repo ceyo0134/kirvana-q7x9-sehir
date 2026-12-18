@@ -16,6 +16,9 @@ namespace Kirvana
         static bool inited, loggedIn, working;
         static string current = "";
         public static string error = "";
+        /// <summary>Arama ekraninda gorunen ses durumu (izin, baglanti).</summary>
+        public static string durum = "";
+        public static bool joined;
 
         /// <summary>
         /// Vivox sunucu bilgileri (Unity Dashboard > Vivox > Credentials). Gizli anahtar bilerek yok:
@@ -33,11 +36,36 @@ namespace Kirvana
         /// <summary>Arama baslarken: mikrofon izni ve Vivox girisi.</summary>
         public static async void Prepare()
         {
+            // Microphone sinifina basvurmak Unity'nin manifeste RECORD_AUDIO izni eklemesini saglar (Vivox bunu kendiliginden eklemeyebilir)
+            try { int n = Microphone.devices.Length; Debug.Log("mikrofon sayisi: " + n); } catch { }
+            MicIste();
+            await Login();
+        }
+
+        static void MicIste()
+        {
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
                 UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);
 #endif
-            await Login();
+        }
+
+        /// <summary>Mikrofon izni verilene kadar bekler (en fazla ~20 sn). Izin penceresi acikken kanala girmek sesi bozar.</summary>
+        static async Task<bool> MicHazir()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone)) return true;
+            MicIste();
+            for (int w = 0; w < 80; w++)
+            {
+                await Task.Delay(250);
+                if (UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone)) return true;
+            }
+            return false;
+#else
+            await Task.Yield();
+            return true;
+#endif
         }
 
         static async Task Login()
@@ -68,24 +96,33 @@ namespace Kirvana
         public static async void Join(string channel)
         {
             if (string.IsNullOrEmpty(channel)) return;
+            joined = false;
+            durum = "Ses bağlanıyor...";
             await Login();
-            if (!loggedIn) return;
+            if (!loggedIn) { durum = ""; return; }
+            bool mic = await MicHazir();
             try
             {
                 if (!string.IsNullOrEmpty(current)) { try { await VivoxService.Instance.LeaveChannelAsync(current); } catch { } }
                 current = channel;
                 await VivoxService.Instance.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
-                VivoxService.Instance.UnmuteInputDevice();
+                if (mic) VivoxService.Instance.UnmuteInputDevice();
+                joined = true;
+                durum = mic ? "Ses bağlı" : "Ses bağlı ama mikrofon izni yok: karşı taraf seni duymaz. Telefon ayarlarından mikrofon iznini aç.";
+                Debug.Log("Vivox kanal girildi: " + channel + " mikrofon=" + mic);
             }
             catch (Exception e)
             {
-                error = "Sesli bağlantı kurulamadı.";
+                string m = e.GetType().Name + ": " + e.Message; if (m.Length > 90) m = m.Substring(0, 90);
+                error = "Sesli bağlantı kurulamadı: " + m;
+                durum = "";
                 Debug.Log("Vivox kanal: " + e.Message);
             }
         }
 
         public static async void Leave()
         {
+            joined = false; durum = "";
             if (string.IsNullOrEmpty(current) || !loggedIn) { current = ""; return; }
             string ch = current;
             current = "";

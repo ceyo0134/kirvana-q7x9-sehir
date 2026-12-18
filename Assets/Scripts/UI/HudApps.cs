@@ -310,6 +310,7 @@ namespace Kirvana
                 string st = t.call == Telefon.CallState.Active ? Dur(t.callT) : t.call == Telefon.CallState.Incoming ? Loc.T("arıyor...") : Loc.T("Çalıyor...");
                 Shadow(new Rect(x, cy, w, 34 * S), st, St(sCenter, 22, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f)); cy += 40 * S;
                 if (!string.IsNullOrEmpty(Sesli.error)) { Shadow(new Rect(x, cy, w, 50 * S), Sesli.error, St(sCenter, 16, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.6f, 0.4f)); cy += 52 * S; }
+                else if (t.call == Telefon.CallState.Active && !string.IsNullOrEmpty(Sesli.durum)) { Shadow(new Rect(x, cy, w, 50 * S), Sesli.durum, St(sCenter, 16, -1, (int)FontStyle.Normal, 1), Sesli.joined ? new Color(0.5f, 1f, 0.6f) : new Color(1f, 0.85f, 0.4f)); cy += 52 * S; }
                 if (t.call == Telefon.CallState.Active && t.callerPays)
                     Shadow(new Rect(x, cy, w, 30 * S), Telefon.Unlimited ? Loc.T("Sınırsız paket") : Telefon.Seconds > 0 ? Loc.T("Kalan dakika:") + " " + Mathf.CeilToInt(Telefon.Seconds / 60f) : Loc.T("Dakikası") + " " + Util.Money(Telefon.MinutePrice), St(sCenter, 15, -1, (int)FontStyle.Normal), new Color(1f, 0.8f, 0.4f));
                 float by = Bottom(a) - 120 * S;
