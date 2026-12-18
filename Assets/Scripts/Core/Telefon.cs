@@ -140,8 +140,14 @@ namespace Kirvana
         public bool muted, speaker = true;
         float msgT;
 
-        void Awake() { I = this; Arkadas.OnMsg += OnMsg; }
-        void OnDestroy() { Arkadas.OnMsg -= OnMsg; }
+        void Awake() { I = this; Arkadas.OnMsg += OnMsg; Sesli.PeerJoined += OnPeerJoined; }
+        void OnDestroy() { Arkadas.OnMsg -= OnMsg; Sesli.PeerJoined -= OnPeerJoined; }
+
+        /// <summary>Karsi taraf ses kanalina girdi: "kabul" mesaji gelmemis olsa bile aramayi ac.</summary>
+        void OnPeerJoined(string ch)
+        {
+            if (call == CallState.Outgoing && ch == channel) { rxInfo = "ses kanalina girdi"; StartActive(); }
+        }
 
         public string Dial(string id, string name)
         {
@@ -155,7 +161,7 @@ namespace Kirvana
             if (!Arkadas.Send(id, new ZMsg { t = "call", a = channel })) return "Aranamadı: kişi çevrimdışı.";
             call = CallState.Outgoing; callId = id; callName = name; callerPays = true; ringT = 0f; callT = 0f; billT = 0f;
             callMsg = "Çalıyor...";
-            Sesli.Prepare();
+            Sesli.Listen(channel);
             return null;
         }
 
@@ -200,7 +206,7 @@ namespace Kirvana
 
         void EndCall(string why, bool missed)
         {
-            if (call == CallState.Active) Sesli.Leave();
+            if (call == CallState.Active || call == CallState.Outgoing) Sesli.Leave();
             if (missed && !string.IsNullOrEmpty(callName)) Bildirim.Push("telefon", "Cevapsız arama", callName, 13);
             call = CallState.Idle;
             if (!string.IsNullOrEmpty(why)) ShowMsg(why);

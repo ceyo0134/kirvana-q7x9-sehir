@@ -19,6 +19,10 @@ namespace Kirvana
         /// <summary>Arama ekraninda gorunen ses durumu (izin, baglanti).</summary>
         public static string durum = "";
         public static bool joined;
+        /// <summary>Karsi taraf kanala girince (arayan taraf bunu "kabul edildi" sinyali olarak da kullanir).</summary>
+        public static Action<string> PeerJoined;
+        static bool hooked;
+        static string listenCh = "";
 
         /// <summary>
         /// Vivox sunucu bilgileri (Unity Dashboard > Vivox > Credentials). Gizli anahtar bilerek yok:
@@ -81,6 +85,7 @@ namespace Kirvana
                 if (!inited) { await VivoxService.Instance.InitializeAsync(); inited = true; }
                 if (!VivoxService.Instance.IsLoggedIn)
                     await VivoxService.Instance.LoginAsync(new LoginOptions { DisplayName = Account.I != null ? Account.I.username : "oyuncu" });
+                if (!hooked) { VivoxService.Instance.ParticipantAddedToChannel += OnParticipantAdded; hooked = true; }
                 loggedIn = true;
                 error = "";
             }
@@ -93,19 +98,65 @@ namespace Kirvana
             working = false;
         }
 
+        static void OnParticipantAdded(VivoxParticipant p)
+        {
+            try { if (p != null && !p.IsSelf && p.ChannelName == current && PeerJoined != null) PeerJoined(p.ChannelName); }
+            catch (Exception e) { Debug.Log("Vivox katilimci: " + e.Message); }
+        }
+
+        /// <summary>Giris bitene kadar bekler (en fazla ~12 sn).</summary>
+        static async Task<bool> GirisBekle()
+        {
+            await Login();
+            for (int w = 0; w < 48 && !loggedIn && working; w++) await Task.Delay(250);
+            return loggedIn;
+        }
+
+        /// <summary>
+        /// Arayan taraf, arama calarken sessizce kanala girer ve bekler: karsi taraf kanala girince arama acilir.
+        /// "Kabul edildi" mesaji (arkadas servisi) kaybolsa bile calisan ikinci bir sinyal.
+        /// </summary>
+        public static async void Listen(string channel)
+        {
+            if (string.IsNullOrEmpty(channel)) return;
+            try { int n = Microphone.devices.Length; Debug.Log("mikrofon sayisi: " + n); } catch { }
+            MicIste();
+            durum = "Ses hazırlanıyor...";
+            if (!await GirisBekle()) { durum = ""; return; }
+            try
+            {
+                if (!string.IsNullOrEmpty(current) && current != channel) { try { await VivoxService.Instance.LeaveChannelAsync(current); } catch { } }
+                current = channel; listenCh = channel;
+                await VivoxService.Instance.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
+                VivoxService.Instance.MuteInputDevice();   // acilana kadar mikrofon kapali
+                durum = "Ses kanalı hazır, karşı taraf bekleniyor";
+                Debug.Log("Vivox kanal dinleniyor: " + channel);
+            }
+            catch (Exception e)
+            {
+                string m = e.GetType().Name + ": " + e.Message; if (m.Length > 90) m = m.Substring(0, 90);
+                error = "Sesli bağlantı kurulamadı: " + m;
+                durum = "";
+                Debug.Log("Vivox dinleme: " + e.Message);
+            }
+        }
+
         public static async void Join(string channel)
         {
             if (string.IsNullOrEmpty(channel)) return;
             joined = false;
             durum = "Ses bağlanıyor...";
-            await Login();
-            if (!loggedIn) { durum = ""; return; }
+            if (!await GirisBekle()) { durum = ""; return; }
             bool mic = await MicHazir();
             try
             {
-                if (!string.IsNullOrEmpty(current)) { try { await VivoxService.Instance.LeaveChannelAsync(current); } catch { } }
-                current = channel;
-                await VivoxService.Instance.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
+                bool zatenIcinde = listenCh == channel && current == channel;
+                if (!zatenIcinde)
+                {
+                    if (!string.IsNullOrEmpty(current)) { try { await VivoxService.Instance.LeaveChannelAsync(current); } catch { } }
+                    current = channel;
+                    await VivoxService.Instance.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
+                }
                 if (mic) VivoxService.Instance.UnmuteInputDevice();
                 joined = true;
                 durum = mic ? "Ses bağlı" : "Ses bağlı ama mikrofon izni yok: karşı taraf seni duymaz. Telefon ayarlarından mikrofon iznini aç.";
@@ -122,7 +173,7 @@ namespace Kirvana
 
         public static async void Leave()
         {
-            joined = false; durum = "";
+            joined = false; durum = ""; listenCh = "";
             if (string.IsNullOrEmpty(current) || !loggedIn) { current = ""; return; }
             string ch = current;
             current = "";
