@@ -1876,13 +1876,9 @@ namespace Kirvana
             g.StartPlay();
             if (Story.I != null) Story.I.FinishAll();
             yield return W(2f);
-            // duz, bos bir test zemini (gokte)
-            GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            fl.name = "CeyoTestZemin";
-            fl.transform.position = new Vector3(0f, 600f, 0f);
-            fl.transform.localScale = new Vector3(1500f, 2f, 1500f);
-            Vector3 origin = new Vector3(0f, 601.2f, -650f);
-            
+            // sehirdeki en uzun duz yol seridi: x'in tum z boyunca yol oldugu orta nokta
+            float roadX = 0f; { float sx = 0f; int cnt = 0; for (float x = -700f; x <= 700f; x += 1f) { bool ok = true; for (float z = -700f; z <= 700f; z += 25f) if (!City.OnRoad(new Vector3(x, 0f, z))) { ok = false; break; } if (ok) { sx += x; cnt++; } else if (cnt > 0) break; } roadX = cnt > 0 ? sx / cnt : 0f; L("fizik yolu x=" + roadX.ToString("0") + " genislik=" + cnt); }
+            Vector3 origin = new Vector3(roadX, 0.6f, -700f);
             for (int mode = 0; mode < 2; mode++)
             {
                 CeyoKopru.forceOn = mode == 1;
@@ -1908,7 +1904,7 @@ namespace Kirvana
                         float kmh = v.rb.velocity.magnitude * 3.6f;
                         if (t100 < 0f && kmh >= 100f) t100 = Time.time - t0;
                         if (kmh > top) top = kmh;
-                        if (v.transform.position.z > 650f) break;
+                        if (v.transform.position.z > 700f) break;
                         if (Time.time - tl > 3f) { tl = Time.time; L("  ornek " + label + " t=" + (Time.time - t0).ToString("0.0") + " hiz=" + kmh.ToString("0") + " z=" + v.transform.position.z.ToString("0") + " y=" + v.transform.position.y.ToString("0.0") + " gaz=" + v.throttle + " vites=" + (v.ceyo != null ? v.ceyo.CurrentGear : 0) + " dt=" + Time.deltaTime.ToString("0.000")); }
                         yield return null;
                     }
