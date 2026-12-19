@@ -1,0 +1,5 @@
+CEYO CITY CAR GAME
+
+Independent Unity vehicle-physics package. The project identity, code names, tuning assets and documentation are created for Ceyo City Car Game. No third-party game assets or proprietary source code are included.
+
+The vehicle solver is an original gameplay-oriented implementation. Its handling values are configurable approximations and should be calibrated in Unity for each vehicle.

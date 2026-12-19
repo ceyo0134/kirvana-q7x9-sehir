@@ -2971,6 +2971,7 @@ namespace Kirvana
             ToggleRow(a, ref y, "Ragdoll (sert kazada fırlama)", PlayerPrefs.GetInt("beta_ragdoll", 0) == 1, () => Beta.Toggle("beta_ragdoll"));
             ToggleRow(a, ref y, "Su fiziği (denize girebilme)", PlayerPrefs.GetInt("beta_su", 0) == 1, () => Beta.Toggle("beta_su"));
             ToggleRow(a, ref y, "Römork", PlayerPrefs.GetInt("beta_romork", 0) == 1, () => Beta.Toggle("beta_romork"));
+            ToggleRow(a, ref y, "Ceyo Fiziği (yeni sürüş modeli)", PlayerPrefs.GetInt("beta_ceyofizik", 0) == 1, () => Beta.Toggle("beta_ceyofizik"));
             y += 6 * S;
             bugText = GUI.TextField(new Rect(a.x, y, a.width - 250 * S, 52 * S), bugText ?? "", 300, new GUIStyle(GUI.skin.textField) { fontSize = (int)(18 * S), alignment = TextAnchor.MiddleLeft });
             if (Btn(new Rect(a.xMax - 240 * S, y, 240 * S, 52 * S), "HATA BİLDİR", St(sBtn, 18)) && Kurucu.I != null)

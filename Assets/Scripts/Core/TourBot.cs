@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -57,6 +57,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-logo") >= 0) t.logoOnly = true;
             if (System.Array.IndexOf(a, "-yeni") >= 0) t.newOnly = true;
             if (System.Array.IndexOf(a, "-modifiye") >= 0) t.modOnly = true;
+            if (System.Array.IndexOf(a, "-ceyo") >= 0) t.ceyoOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1469,6 +1470,7 @@ namespace Kirvana
             if (logoOnly) { yield return LogoTest(); Application.Quit(); yield break; }
             if (newOnly) { yield return NewFeatureTest(); Application.Quit(); yield break; }
             if (modOnly) { yield return Modifiye(); Application.Quit(); yield break; }
+            if (ceyoOnly) { yield return CeyoFizikTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -1860,6 +1862,87 @@ namespace Kirvana
 
         /// <summary>v2 ozellikleri: drift izi/dumani, telefon, kamera, arama, ayarlar, acilis menusu, Ingilizce.</summary>
         /// <summary>Modifiye dukkani: onizleme, kategoriler, satin alma, farkli arabalarda spoyler/plaka yerlesimi.</summary>
+
+        /// <summary>Eski fizik ile Ceyo Fizigi karsilastirma testi: 0-100, tepe hiz, fren, viraj, devrilme, hata sayisi.</summary>
+        IEnumerator CeyoFizikTest()
+        {
+            Game g = Game.I;
+            int errs = 0;
+            Application.logMessageReceived += (c, st, tp) => { if (tp == LogType.Exception || tp == LogType.Error) { errs++; if (errs < 30) L("HATA: " + c + " | " + (st.Length > 300 ? st.Substring(0, 300) : st)); } };
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            // duz, bos bir test zemini (gokte)
+            GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fl.name = "CeyoTestZemin";
+            fl.transform.position = new Vector3(0f, 600f, 0f);
+            fl.transform.localScale = new Vector3(4000f, 2f, 4000f);
+            Vector3 origin = new Vector3(0f, 601.2f, -1500f);
+            
+            for (int mode = 0; mode < 2; mode++)
+            {
+                CeyoKopru.forceOn = mode == 1;
+                string label = mode == 1 ? "CEYO" : "ESKI";
+                List<CarDef> list = new List<CarDef> { CarLib.Find("t_hatch"), CarLib.Starter };
+                list.AddRange(CarLib.Heroes);
+                for (int ci = 0; ci < list.Count && ci < 5; ci++)
+                {
+                    CarDef d = list[ci];
+                    if (d == null) continue;
+                    if (g.inCar) g.ExitCar(true);
+                    Vehicle v = CarLib.Spawn(d, origin, 0f);
+                    Population.I.Release(v);
+                    v.ceyoIvme = CeyoKopru.ivmeAyar;
+                    g.EnterCar(v);
+                    yield return W(1.2f);
+                    Hud.gas = false; Hud.brake = false; Hud.steer = 0f;
+                    // 0-100 + tepe hiz
+                    Hud.gas = true;
+                    float t0 = Time.time, t100 = -1f, top = 0f, tl = 0f;
+                    while (Time.time - t0 < 28f)
+                    {
+                        float kmh = v.rb.velocity.magnitude * 3.6f;
+                        if (t100 < 0f && kmh >= 100f) t100 = Time.time - t0;
+                        if (kmh > top) top = kmh;
+                        if (v.transform.position.z > 1800f) break;
+                        yield return null;
+                    }
+                    bool ceyoOk = v.ceyo != null;
+                    // fren (100'den ya da tepeden)
+                    Vector3 bp = v.transform.position;
+                    Hud.gas = false; Hud.brake = true;
+                    float tb = Time.time;
+                    while (Time.time - tb < 12f && v.rb.velocity.magnitude > 0.5f) yield return null;
+                    float bdist = Vector3.Distance(bp, v.transform.position);
+                    Hud.brake = false;
+                    // viraj: 60 km/s civarinda yari direksiyon, 2 sn
+                    Hud.gas = true;
+                    yield return W(0.01f);
+                    float tt = Time.time;
+                    while (Time.time - tt < 12f && v.rb.velocity.magnitude * 3.6f < 60f) yield return null;
+                    Hud.gas = false;
+                    Hud.steer = 0.5f;
+                    float yawMax = 0f;
+                    float tc = Time.time;
+                    while (Time.time - tc < 2.5f) { yawMax = Mathf.Max(yawMax, Mathf.Abs(v.rb.angularVelocity.y) * Mathf.Rad2Deg); yield return null; }
+                    float up = v.transform.up.y;
+                    float spd = v.rb.velocity.magnitude * 3.6f;
+                    Hud.steer = 0f;
+                    L("fizik[" + label + "] " + d.model + ": 0-100=" + (t100 < 0f ? "yok" : t100.ToString("0.0") + "sn") + " tepe=" + top.ToString("0") + "km/s fren=" + bdist.ToString("0") + "m viraj yaw=" + yawMax.ToString("0") + "d/sn hiz=" + spd.ToString("0") + " dik=" + up.ToString("0.00") + " ceyo=" + ceyoOk + " vites=" + v.gearCount);
+                    if (mode == 1 && ci == 0) { Cam(v.transform.position - v.transform.forward * 6f + Vector3.up * 2.2f, v.transform.position + Vector3.up); yield return W(0.3f); yield return Shot("ceyo_fizik_viraj"); }
+                    Hud.gas = false; Hud.brake = false; Hud.steer = 0f;
+                    if (g.inCar) g.ExitCar(true);
+                    Destroy(v.gameObject);
+                    yield return W(0.3f);
+                }
+            }
+            CeyoKopru.forceOn = false;
+            L("fizik testi bitti, hata sayisi=" + errs);
+        }
+
         IEnumerator Modifiye()
         {
             Game g = Game.I;

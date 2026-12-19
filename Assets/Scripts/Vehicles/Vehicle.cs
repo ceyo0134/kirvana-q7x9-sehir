@@ -76,6 +76,8 @@ namespace Kirvana
         public float width, length, roofY;
         float steerAngle;
         const float REST = 0.22f;
+        [System.NonSerialized] public CeyoCityCarGame.CeyoVehicleController ceyo;   // Ceyo Fizigi (deneysel, sadece oyuncu)
+        [System.NonSerialized] public float ceyoIvme = 1f;
         float k, c, preload;
         AudioSource engineSrc, sirenSrc;
         Material lightA, lightB;
@@ -416,6 +418,11 @@ namespace Kirvana
                 steerIn = Mathf.MoveTowards(steerIn, want, dt * (Mathf.Abs(want) < Mathf.Abs(steerIn) || want * steerIn < 0f ? 7f : rate));
             }
             else steerIn = Mathf.Clamp(steer, -1f, 1f);
+            // --- Ceyo Fizigi (deneysel): acik ve oyuncu surerken CeyoVehicleController calisir ---
+            bool wantCeyo = isPlayer && !isParked && !remote && CeyoKopru.On && health > 0f;
+            if (wantCeyo && ceyo == null) ceyo = CeyoKopru.Attach(this, wheelPos, radius, front, REST, gearCount, ceyoIvme);
+            else if (!wantCeyo && ceyo != null) CeyoKopru.Detach(this);
+            if (ceyo != null && ceyo.enabled) { CeyoStep(dt, fwd, speedAbs); return; }
             // --- drift: govde kayma acisi, ters direksiyon destegi, arka tutus ---
             float beta = 0f;
             if (fwd > 3f)
@@ -586,6 +593,65 @@ namespace Kirvana
             Vector3 al = transform.InverseTransformDirection(acc);
             al.y = 0f;                                                  // yay titresimi (dikey) hesaba katilmaz
             if (g == 0 || al.sqrMagnitude > 1600f) al = Vector3.zero;  // havada / carpismada ani sicrama yok
+            accLocal = Vector3.Lerp(accLocal, al, 0.15f);
+        }
+
+        // Ceyo Fizigi: girdileri aktar, nitro/kayma izi/havada kalma gibi oyun ozelliklerini koru
+        void CeyoStep(float dt, float fwd, float speedAbs)
+        {
+            float thr = engineOn && health > 0f ? throttle : 0f;
+            bool nit = engineOn && health > 0f && nitroIn && nitro > 0f && fwd > -1f;
+            ceyo.SetInputs(steerIn, thr, brake, handbrake);
+            steerAngle = ceyo.FrontSteerAngle;
+            drifting = false;
+            if (nit)
+            {
+                float r2 = Mathf.Clamp01(fwd / (def.maxSpeed * 1.3f));
+                rb.AddForce(transform.forward * (def.accel * def.mass * 1.1f * (1f - r2 * r2)));
+                nitro = Mathf.Max(0f, nitro - dt * 0.22f / Mathf.Max(0.5f, nitroEff));
+            }
+            if (!nitroIn) nitro = Mathf.Min(1f, nitro + dt * 0.02f * nitroEff);
+            if (shoveT > 0f) shoveT -= dt;
+            int g = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 pt, nr;
+                bool on = ceyo.WheelContact(i, out pt, out nr);
+                grounded[i] = on;
+                if (on)
+                {
+                    g++;
+                    skidK[i] = ceyo.WheelSlip01(i);
+                    skidP[i] = pt; skidN[i] = nr;
+                }
+                else skidK[i] = 0f;
+            }
+            lastG = g;
+            if (isPlayer)
+            {
+                if (g == 0) airT += dt;
+                else
+                {
+                    if (airT > 0.9f && Game.I != null) Game.I.StuntLanded(airT, transform.up.y > 0.6f);
+                    airT = 0f;
+                }
+                Vector3 fv = Vector3.ProjectOnPlane(rb.velocity, transform.up);
+                float slip = fv.magnitude > 1f ? Vector3.Angle(fv, transform.forward) : 0f;
+                if (g >= 3 && speedAbs > 11f && slip > 14f && slip < 80f && fwd > 0f) { driftScore += speedAbs * dt * (slip / 25f); driftIdle = 0f; }
+                else driftIdle += dt;
+                if (driftIdle > 0.7f && driftScore > 0f)
+                {
+                    if (driftScore > 35f && Game.I != null) Game.I.DriftDone(driftScore);
+                    driftScore = 0f;
+                }
+            }
+            Vector3 vel = rb.velocity;
+            Vector3 acc = (vel - lastVel) / dt;
+            lastVel = vel;
+            groundedCount = g;
+            Vector3 al = transform.InverseTransformDirection(acc);
+            al.y = 0f;
+            if (g == 0 || al.sqrMagnitude > 1600f) al = Vector3.zero;
             accLocal = Vector3.Lerp(accLocal, al, 0.15f);
         }
 
