@@ -81,6 +81,23 @@ namespace Kirvana
             if (Btn(new Rect(x + sw + gap, y, sw, 46 * S), "YAPIMCILAR", St(sBtn, 16))) menuPage = 2;
             if (!string.IsNullOrEmpty(DiscordUrl) && Btn(new Rect(x + (sw + gap) * 2, y, sw, 46 * S), "DISCORD", St(sBtn, 16))) Application.OpenURL(DiscordUrl);
 
+            // oyun ici guncelleme
+            if (Updater.available || Updater.busy || !string.IsNullOrEmpty(Updater.status))
+            {
+                Rect ur = new Rect(x, 12 * S, bw, 56 * S);
+                if (Updater.busy)
+                {
+                    RoundBox(ur, new Color(0.05f, 0.06f, 0.09f, 0.92f));
+                    Box(new Rect(ur.x + 6 * S, ur.yMax - 14 * S, (ur.width - 12 * S) * Updater.progress, 8 * S), new Color(0.3f, 0.9f, 0.5f));
+                    Shadow(new Rect(ur.x + 12 * S, ur.y + 6 * S, ur.width, 30 * S), Updater.status, St(sLeft, 17), Color.white);
+                }
+                else if (Updater.available)
+                {
+                    if (Btn(ur, "GÜNCELLE  (v" + Updater.latest + ")", St(sBtn, 20)) && Updater.I != null) Updater.I.StartUpdate();
+                    if (!string.IsNullOrEmpty(Updater.status)) Shadow(new Rect(ur.x, ur.yMax + 2 * S, bw * 1.6f, 26 * S), Updater.status, St(sLeft, 14, -1, (int)FontStyle.Normal), new Color(1f, 0.85f, 0.4f));
+                }
+            }
+
             // sag: profil karti + haberler
             float rw = Mathf.Min(420 * S, W * 0.32f), rx = W - rw - 24 * S - slide;
             ProfileCard(new Rect(rx, 24 * S, rw, 160 * S), g);
