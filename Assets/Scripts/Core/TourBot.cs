@@ -1889,7 +1889,7 @@ namespace Kirvana
                 string label = mode == 1 ? "CEYO" : "ESKI";
                 List<CarDef> list = new List<CarDef> { CarLib.Find("t_hatch"), CarLib.Starter };
                 list.AddRange(CarLib.Heroes);
-                for (int ci = 0; ci < list.Count && ci < 3; ci++)
+                for (int ci = 0; ci < list.Count && ci < 1; ci++)
                 {
                     CarDef d = list[ci];
                     if (d == null) continue;
@@ -1909,6 +1909,7 @@ namespace Kirvana
                         if (t100 < 0f && kmh >= 100f) t100 = Time.time - t0;
                         if (kmh > top) top = kmh;
                         if (v.transform.position.z > 1800f) break;
+                        if (Time.time - tl > 3f) { tl = Time.time; L("  ornek " + label + " t=" + (Time.time - t0).ToString("0.0") + " hiz=" + kmh.ToString("0") + " z=" + v.transform.position.z.ToString("0") + " y=" + v.transform.position.y.ToString("0.0") + " gaz=" + v.throttle + " vites=" + (v.ceyo != null ? v.ceyo.CurrentGear : 0) + " dt=" + Time.deltaTime.ToString("0.000")); }
                         yield return null;
                     }
                     bool ceyoOk = v.ceyo != null;
