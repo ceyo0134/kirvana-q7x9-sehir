@@ -99,10 +99,8 @@ namespace Kirvana
             try
             {
                 AndroidJavaObject act = Activity();
-                AndroidJavaObject file = new AndroidJavaObject("java.io.File", apkPath);
                 string auth = act.Call<string>("getPackageName") + ".ceyofp";
-                AndroidJavaClass fp = new AndroidJavaClass("androidx.core.content.FileProvider");
-                AndroidJavaObject uri = fp.CallStatic<AndroidJavaObject>("getUriForFile", act, auth, file);
+                AndroidJavaObject uri = new AndroidJavaClass("android.net.Uri").CallStatic<AndroidJavaObject>("parse", "content://" + auth + "/apk/" + Path.GetFileName(apkPath));
                 AndroidJavaObject it = new AndroidJavaObject("android.content.Intent", "android.intent.action.VIEW");
                 it.Call<AndroidJavaObject>("setDataAndType", uri, "application/vnd.android.package-archive");
                 it.Call<AndroidJavaObject>("addFlags", 1 | 0x10000000);
