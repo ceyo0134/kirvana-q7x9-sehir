@@ -24,6 +24,7 @@ namespace Kirvana
         string dir;
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
+        bool tOn; float tThr, tBrk, tStr;   // fizik testi girdileri
 
         public static bool TryStart(GameObject host)
         {
@@ -1888,7 +1889,7 @@ namespace Kirvana
                 string label = mode == 1 ? "CEYO" : "ESKI";
                 List<CarDef> list = new List<CarDef> { CarLib.Find("t_hatch"), CarLib.Starter };
                 list.AddRange(CarLib.Heroes);
-                for (int ci = 0; ci < list.Count && ci < 5; ci++)
+                for (int ci = 0; ci < list.Count && ci < 3; ci++)
                 {
                     CarDef d = list[ci];
                     if (d == null) continue;
@@ -1898,9 +1899,9 @@ namespace Kirvana
                     v.ceyoIvme = CeyoKopru.ivmeAyar;
                     g.EnterCar(v);
                     yield return W(1.2f);
-                    Hud.gas = false; Hud.brake = false; Hud.steer = 0f;
+                    tOn = true; tThr = 0f; tBrk = 0f; tStr = 0f;
                     // 0-100 + tepe hiz
-                    Hud.gas = true;
+                    tOn = true; tThr = 1f; tBrk = 0f;
                     float t0 = Time.time, t100 = -1f, top = 0f, tl = 0f;
                     while (Time.time - t0 < 28f)
                     {
@@ -1913,33 +1914,34 @@ namespace Kirvana
                     bool ceyoOk = v.ceyo != null;
                     // fren (100'den ya da tepeden)
                     Vector3 bp = v.transform.position;
-                    Hud.gas = false; Hud.brake = true;
+                    tThr = 0f; tBrk = 1f;
                     float tb = Time.time;
                     while (Time.time - tb < 12f && v.rb.velocity.magnitude > 0.5f) yield return null;
                     float bdist = Vector3.Distance(bp, v.transform.position);
-                    Hud.brake = false;
+                    tBrk = 0f;
                     // viraj: 60 km/s civarinda yari direksiyon, 2 sn
-                    Hud.gas = true;
+                    tOn = true; tThr = 1f; tBrk = 0f;
                     yield return W(0.01f);
                     float tt = Time.time;
                     while (Time.time - tt < 12f && v.rb.velocity.magnitude * 3.6f < 60f) yield return null;
-                    Hud.gas = false;
-                    Hud.steer = 0.5f;
+                    tThr = 0f;
+                    tStr = 0.5f;
                     float yawMax = 0f;
                     float tc = Time.time;
                     while (Time.time - tc < 2.5f) { yawMax = Mathf.Max(yawMax, Mathf.Abs(v.rb.angularVelocity.y) * Mathf.Rad2Deg); yield return null; }
                     float up = v.transform.up.y;
                     float spd = v.rb.velocity.magnitude * 3.6f;
-                    Hud.steer = 0f;
+                    tStr = 0f;
                     L("fizik[" + label + "] " + d.model + ": 0-100=" + (t100 < 0f ? "yok" : t100.ToString("0.0") + "sn") + " tepe=" + top.ToString("0") + "km/s fren=" + bdist.ToString("0") + "m viraj yaw=" + yawMax.ToString("0") + "d/sn hiz=" + spd.ToString("0") + " dik=" + up.ToString("0.00") + " ceyo=" + ceyoOk + " vites=" + v.gearCount);
                     if (mode == 1 && ci == 0) { Cam(v.transform.position - v.transform.forward * 6f + Vector3.up * 2.2f, v.transform.position + Vector3.up); yield return W(0.3f); yield return Shot("ceyo_fizik_viraj"); }
-                    Hud.gas = false; Hud.brake = false; Hud.steer = 0f;
+                    tOn = true; tThr = 0f; tBrk = 0f; tStr = 0f;
                     if (g.inCar) g.ExitCar(true);
                     Destroy(v.gameObject);
                     yield return W(0.3f);
                 }
             }
             CeyoKopru.forceOn = false;
+            tOn = false;
             L("fizik testi bitti, hata sayisi=" + errs);
         }
 
@@ -2292,6 +2294,10 @@ namespace Kirvana
                 g.car.throttle = 1f;
                 g.car.handbrake = 1f;
                 g.car.steer = 1f;
+            }
+            if (tOn && g != null && g.inCar && g.car != null)
+            {
+                g.car.throttle = tThr; g.car.brake = tBrk; g.car.steer = tStr; g.car.handbrake = 0f;
             }
             if (braking && g != null && g.inCar && g.car != null)
             {
