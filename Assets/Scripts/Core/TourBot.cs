@@ -1880,8 +1880,8 @@ namespace Kirvana
             GameObject fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
             fl.name = "CeyoTestZemin";
             fl.transform.position = new Vector3(0f, 600f, 0f);
-            fl.transform.localScale = new Vector3(4000f, 2f, 4000f);
-            Vector3 origin = new Vector3(0f, 601.2f, -1500f);
+            fl.transform.localScale = new Vector3(1500f, 2f, 1500f);
+            Vector3 origin = new Vector3(0f, 601.2f, -650f);
             
             for (int mode = 0; mode < 2; mode++)
             {
@@ -1889,14 +1889,14 @@ namespace Kirvana
                 string label = mode == 1 ? "CEYO" : "ESKI";
                 List<CarDef> list = new List<CarDef> { CarLib.Find("t_hatch"), CarLib.Starter };
                 list.AddRange(CarLib.Heroes);
-                for (int ci = 0; ci < list.Count && ci < 1; ci++)
+                for (int ci = 0; ci < list.Count && ci < 2; ci++)
                 {
                     CarDef d = list[ci];
                     if (d == null) continue;
                     if (g.inCar) g.ExitCar(true);
                     Vehicle v = CarLib.Spawn(d, origin, 0f);
                     Population.I.Release(v);
-                    v.ceyoIvme = CeyoKopru.ivmeAyar;
+                    v.transform.position = origin; v.transform.rotation = Quaternion.identity; v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; v.ceyoIvme = CeyoKopru.ivmeAyar;
                     g.EnterCar(v);
                     yield return W(1.2f);
                     tOn = true; tThr = 0f; tBrk = 0f; tStr = 0f;
@@ -1908,7 +1908,7 @@ namespace Kirvana
                         float kmh = v.rb.velocity.magnitude * 3.6f;
                         if (t100 < 0f && kmh >= 100f) t100 = Time.time - t0;
                         if (kmh > top) top = kmh;
-                        if (v.transform.position.z > 1800f) break;
+                        if (v.transform.position.z > 650f) break;
                         if (Time.time - tl > 3f) { tl = Time.time; L("  ornek " + label + " t=" + (Time.time - t0).ToString("0.0") + " hiz=" + kmh.ToString("0") + " z=" + v.transform.position.z.ToString("0") + " y=" + v.transform.position.y.ToString("0.0") + " gaz=" + v.throttle + " vites=" + (v.ceyo != null ? v.ceyo.CurrentGear : 0) + " dt=" + Time.deltaTime.ToString("0.000")); }
                         yield return null;
                     }
