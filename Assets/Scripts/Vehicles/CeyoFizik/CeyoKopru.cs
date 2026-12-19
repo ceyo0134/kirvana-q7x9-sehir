@@ -20,7 +20,7 @@ namespace Kirvana
             p.vehicleMass = Mathf.Max(100f, d.mass);
             p.frontDriveShare = d.drive == 2 ? 1f : (d.drive == 1 ? 0.5f : 0f);
             p.gearCount = Mathf.Clamp(gears, 1, 7);
-            p.topSpeedKph = Mathf.Max(30f, d.maxSpeed * 3.6f);
+            p.topSpeedKph = Mathf.Max(30f, d.maxSpeed * 3.6f * 1.07f);   // CI: limitleyici %94 civarinda kesiyor, telafi
             // oyunun accel degeri (m/s^2) -> motor gucu; ortalama vites orani ~2 varsayimiyla, CI'da kalibre edilir
             p.enginePower = Mathf.Clamp(d.accel / 17.3f * ivmeCarpan, 0.05f, 1.5f);
             p.brakeStrength = Mathf.Clamp(d.brake / 30f, 0.15f, 1.2f);
