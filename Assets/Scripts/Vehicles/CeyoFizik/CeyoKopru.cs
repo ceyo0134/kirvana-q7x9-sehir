@@ -11,7 +11,7 @@ namespace Kirvana
     {
         public static bool forceOn;   // test icin
         public static float ivmeAyar = 1f;   // enginePower kalibrasyon carpani
-        public static bool On { get { return forceOn || (PlayerPrefs.GetInt("beta_ceyofizik", 0) == 1 && !Online.InRoom); } }
+        public static bool On { get { return forceOn || (PlayerPrefs.GetInt("beta_ceyofizik", 0) == 1); } }
 
         /// <summary>CarDef -> CeyoHandlingProfile (calisma zamaninda olusturulur).</summary>
         public static CeyoHandlingProfile MakeProfile(CarDef d, int gears, float ivmeCarpan)

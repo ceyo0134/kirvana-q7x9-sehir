@@ -944,13 +944,18 @@ namespace Kirvana
             if (drifting) return;
             float st = Mathf.Clamp(steer, -1f, 1f);
             // sadece EL FRENI + direksiyon (eskiden gaz+direksiyonla kendiliginden giriyordu: duz gidilemiyordu)
-            if (fwd < 13f || lastG < 3 || Mathf.Abs(st) < 0.3f || !engineOn || handbrake < 0.5f) return;
+            if (Mathf.Abs(st) > 0.85f && throttle > 0.8f && fwd > 19f && def.drive != 2 && handbrake < 0.5f) flickT += dt; else if (handbrake < 0.5f) flickT = 0f;
+            bool flick = flickT > 0.22f;                     // gaz + sert direksiyon bir an basili: guc kaymasi
+            if (fwd < 11f || lastG < 3 || Mathf.Abs(st) < 0.3f || !engineOn || (handbrake < 0.5f && !flick)) return;
+            flickT = 0f;
             drifting = true;
             dDir = st > 0f ? 1 : -1;
             dExit = 0f; dSwitch = 0f;
             driftAng = Mathf.Clamp(Mathf.Abs(beta), 3f, 15f);
             dIn = 0f;
         }
+
+        float flickT;
 
         void EndDrift()
         {
@@ -972,11 +977,18 @@ namespace Kirvana
             Vector3 vd = vf / s;
             float same = st * dDir;
             // ters yone tam direksiyon: araba diger tarafa savrulur (yon degistiren drift)
-            if (same < -0.5f) { dSwitch += dt; if (dSwitch > 0.18f) { dDir = -dDir; dSwitch = 0f; same = -same; } }
+            if (same < -0.5f) { dSwitch += dt; if (dSwitch > 0.32f) { dDir = -dDir; dSwitch = 0f; same = -same; } }
             else dSwitch = 0f;
             float tgt;
             if (Mathf.Abs(st) < 0.15f) { dExit += dt; tgt = 10f; }
-            else { dExit = 0f; tgt = Mathf.Lerp(25f, 45f, Mathf.Clamp01(same)); }
+            else
+            {
+                dExit = 0f;
+                // GTA5 gibi: aci gazla buyur, gaz birakilinca ve kontra yapilinca kuculur
+                float gasK = Mathf.Clamp01(throttle);
+                tgt = Mathf.Lerp(16f, 42f, gasK) * Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(0.5f + 0.5f * same));
+                tgt = Mathf.Clamp(tgt, 12f, 46f);
+            }
             if (brake > 0.4f) tgt = Mathf.Min(tgt + 6f, 50f);
             // girerken yumusak (bir anda yana firlamasin), sonra normal
             driftAng = Mathf.MoveTowards(driftAng, tgt, dt * Mathf.Lerp(28f, 55f, Mathf.Clamp01(dIn / 0.8f)));

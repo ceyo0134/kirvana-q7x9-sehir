@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Kirvana
 {
     /// <summary>
-    /// BETA ozellikler (sadece OFFLINE; online odaya girince kendiliginden kapanir):
+    /// BETA ozellikler (herkese acik; online odada da calisir, ayrica herkes kendi ekraninda gorur):
     /// kokpit kamerasi, ragdoll (sert carpismada firlama), su fizigi (denize girme), romork.
     /// Ayarlar > BETA'dan acilir; "Hata bildir" kurucunun gelen kutusuna gider.
     /// </summary>
@@ -11,10 +11,10 @@ namespace Kirvana
     public class Beta : MonoBehaviour
     {
         public static Beta I;
-        public static bool Cockpit { get { return PlayerPrefs.GetInt("beta_kokpit", 0) == 1 && !Online.InRoom; } }
-        public static bool Ragdoll { get { return PlayerPrefs.GetInt("beta_ragdoll", 0) == 1 && !Online.InRoom; } }
-        public static bool Water { get { return PlayerPrefs.GetInt("beta_su", 0) == 1 && !Online.InRoom; } }
-        public static bool Trailer { get { return PlayerPrefs.GetInt("beta_romork", 0) == 1 && !Online.InRoom; } }
+        public static bool Cockpit { get { return PlayerPrefs.GetInt("beta_kokpit", 0) == 1; } }
+        public static bool Ragdoll { get { return PlayerPrefs.GetInt("beta_ragdoll", 0) == 1; } }
+        public static bool Water { get { return PlayerPrefs.GetInt("beta_su", 0) == 1; } }
+        public static bool Trailer { get { return PlayerPrefs.GetInt("beta_romork", 0) == 1; } }
         public static void Toggle(string key) { PlayerPrefs.SetInt(key, PlayerPrefs.GetInt(key, 0) == 1 ? 0 : 1); PlayerPrefs.Save(); }
 
         // ragdoll
@@ -206,7 +206,7 @@ namespace Kirvana
         void TrailerTick(Game g)
         {
             if (trailer == null) return;
-            if (!Trailer || trailerCar == null || Online.InRoom) { Destroy(trailer); trailer = null; trailerCar = null; return; }
+            if (!Trailer || trailerCar == null) { Destroy(trailer); trailer = null; trailerCar = null; return; }
             // tekerlek gibi: yana kaymayi azalt
             Rigidbody rb = trailer.GetComponent<Rigidbody>();
             Vector3 side = Vector3.Project(rb.velocity, trailer.transform.right);
