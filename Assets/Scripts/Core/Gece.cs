@@ -98,6 +98,7 @@ namespace Kirvana
                 float on = Mathf.Clamp01((0.55f - Day) * 4f);
                 glow.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.5f) * (on * 2.2f));
             }
+            g.SetNightExposure(Day);
             Headlights(g);
         }
 
@@ -110,7 +111,7 @@ namespace Kirvana
                 GameObject h = new GameObject("far");
                 head = h.AddComponent<Light>();
                 head.type = LightType.Spot;
-                head.range = 55f; head.spotAngle = 75f; head.intensity = 2.6f;
+                head.range = 85f; head.spotAngle = 78f; head.intensity = 3.4f;
                 head.color = new Color(1f, 0.95f, 0.85f);
                 head.shadows = LightShadows.None;
                 head.renderMode = LightRenderMode.ForcePixel;

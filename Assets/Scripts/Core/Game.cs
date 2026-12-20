@@ -40,6 +40,9 @@ namespace Kirvana
         PostProcessLayer ppLayer;
         AmbientOcclusion ppAO;
         Bloom ppBloom;
+        ColorGrading ppGrade;
+        Vignette ppVig;
+        float gradeExp = 0.55f;
         float bloomBase = -1f;
         bool bloomSoft;
         /// <summary>Epilepsi guvenli modda bloom (parlama) yumusatilir.</summary>
@@ -106,6 +109,8 @@ namespace Kirvana
             {
                 vol.sharedProfile.TryGetSettings(out ppAO);
                 vol.sharedProfile.TryGetSettings(out ppBloom);
+                vol.sharedProfile.TryGetSettings(out ppGrade);
+                vol.sharedProfile.TryGetSettings(out ppVig);
             }
             cam.nearClipPlane = 0.25f;
             cam.farClipPlane = 430f;
@@ -159,6 +164,7 @@ namespace Kirvana
             gameObject.AddComponent<Online>();
             gameObject.AddComponent<Race>();
             gameObject.AddComponent<Garages>();
+            gameObject.AddComponent<Yansima>();
             Skids.Ensure();
             loadProgress = 0.86f;
             yield return null;
@@ -395,6 +401,15 @@ namespace Kirvana
             return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", def), 0, 3);
         }
 
+        /// <summary>Gece Ultra'da ekran kararmasin: gunduz 0.55, gece +1.7'ye kadar (Gece.cs cagirir).</summary>
+        public void SetNightExposure(float day)
+        {
+            if (ppGrade == null) return;
+            float e = Mathf.Lerp(1.7f, 0.55f, Mathf.Clamp01(day));
+            gradeExp = Mathf.Lerp(gradeExp, e, 0.1f);
+            ppGrade.postExposure.value = gradeExp;
+        }
+
         public void ApplyQuality(int q)
         {
             Population pop = Population.I;
@@ -406,7 +421,7 @@ namespace Kirvana
             if (ppLayer != null)
                 ppLayer.antialiasingMode = msaa > 0 ? PostProcessLayer.Antialiasing.None : (q == 1 ? PostProcessLayer.Antialiasing.FastApproximateAntialiasing : PostProcessLayer.Antialiasing.None);
             curQ = q;
-            if (probe != null) probe.enabled = q >= 1;
+            if (probe != null) probe.enabled = true;   // yansima her kalitede acik (dusukte kucuk harita + seyrek yenileme)
             if (q == 0)
             {
                 QualitySettings.shadows = ShadowQuality.Disable;
@@ -502,13 +517,23 @@ namespace Kirvana
             QualitySettings.maximumLODLevel = q == 0 ? 1 : 0;
             CarTextureTier(q);
             if (ppBloom != null) { ppBloom.fastMode.value = true; bloomBase = ppBloom.intensity.value; }
-            probeRes = q >= 2 ? 64 : 32;
+            probeRes = q >= 2 ? 128 : (q == 1 ? 64 : 32);
+            if (ppGrade != null)
+            {
+                // ACES + yuksek kontrast/doygunluk araba renklerini kaydiriyor ve geceyi kapatiyordu: dogal ton esleme
+                ppGrade.tonemapper.value = Tonemapper.Neutral;
+                ppGrade.contrast.value = 5f;
+                ppGrade.saturation.value = 6f;
+                ppGrade.temperature.value = 0f;
+            }
+            if (ppVig != null) ppVig.intensity.value = 0.16f;
             if (probe != null)
             {
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
                 probe.resolution = probeRes;
-                probe.farClipPlane = q == 2 ? 220f : 160f;
+                probe.farClipPlane = q >= 2 ? 240f : 160f;
+                probe.cullingMask = q >= 2 ? (1 | (1 << City.LayerFurn)) : 1;   // yuksekte sokak lambalari/tabelalar da yansir
                 probePos = new Vector3(0f, -999f, 0f);
             }
         }
@@ -592,7 +617,7 @@ namespace Kirvana
             probeT -= Time.unscaledDeltaTime;
             if (Util.FlatDist(c, probePos) > 35f || probeT <= 0f)
             {
-                probeT = 8f;
+                probeT = curQ == 0 ? 22f : 8f;
                 probePos = c;
                 probe.transform.position = new Vector3(c.x, Mathf.Max(2.5f, c.y + 2.5f), c.z);
                 probeId = probe.RenderProbe();

@@ -1955,6 +1955,9 @@ namespace Kirvana
             g.StartPlay();
             if (Story.I != null) Story.I.FinishAll();
             yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            if (!g.inCar && g.startCar != null) g.EnterCar(g.startCar);
+            yield return W(1.5f);
             int[] qs = { 1, 3 };
             for (int qi = 0; qi < qs.Length; qi++)
             {
