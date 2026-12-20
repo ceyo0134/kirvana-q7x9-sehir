@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -59,6 +59,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-yeni") >= 0) t.newOnly = true;
             if (System.Array.IndexOf(a, "-modifiye") >= 0) t.modOnly = true;
             if (System.Array.IndexOf(a, "-ceyo") >= 0) t.ceyoOnly = true;
+            if (System.Array.IndexOf(a, "-gorunum") >= 0) t.gorOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1472,6 +1473,7 @@ namespace Kirvana
             if (newOnly) { yield return NewFeatureTest(); Application.Quit(); yield break; }
             if (modOnly) { yield return Modifiye(); Application.Quit(); yield break; }
             if (ceyoOnly) { yield return CeyoFizikTest(); Application.Quit(); yield break; }
+            if (gorOnly) { yield return GorunumTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -1940,6 +1942,51 @@ namespace Kirvana
             CeyoKopru.forceOn = false;
             tOn = false;
             L("fizik testi bitti, hata sayisi=" + errs);
+        }
+
+
+        /// <summary>Kalite kademelerini gece/gunduz yan yana ekran goruntusuyle karsilastirir (renk, gece gorusu, yansima).</summary>
+        IEnumerator GorunumTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            int[] qs = { 1, 3 };
+            for (int qi = 0; qi < qs.Length; qi++)
+            {
+                int q = qs[qi];
+                g.ApplyQuality(q);
+                yield return W(2f);
+                Gece.forceMin = 13 * 60; Hava.forceState = 0;
+                yield return W(3f);
+                if (g.car != null)
+                {
+                    Cam(g.car.transform.position + g.car.transform.forward * 5f + g.car.transform.right * 3.5f + Vector3.up * 1.6f, g.car.transform.position + Vector3.up * 0.6f);
+                    yield return W(0.6f);
+                    yield return Shot("gor_q" + q + "_gunduz_araba");
+                }
+                g.rig.SnapBehind(); yield return W(0.8f);
+                yield return Shot("gor_q" + q + "_gunduz_yol");
+                Gece.forceMin = 23 * 60; yield return W(3.5f);
+                g.rig.SnapBehind(); yield return W(0.8f);
+                yield return Shot("gor_q" + q + "_gece_yol");
+                if (g.car != null)
+                {
+                    Cam(g.car.transform.position + g.car.transform.forward * 5f + g.car.transform.right * 3.5f + Vector3.up * 1.6f, g.car.transform.position + Vector3.up * 0.6f);
+                    yield return W(0.6f);
+                    yield return Shot("gor_q" + q + "_gece_araba");
+                }
+                Gece.forceMin = 20 * 60; Hava.forceState = 2; yield return W(3.5f);
+                g.rig.SnapBehind(); yield return W(0.8f);
+                yield return Shot("gor_q" + q + "_yagmur_yol");
+                Hava.forceState = 0;
+            }
+            Gece.forceMin = -1;
+            L("gorunum testi bitti");
         }
 
         IEnumerator Modifiye()
