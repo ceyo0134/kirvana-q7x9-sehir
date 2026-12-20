@@ -2085,7 +2085,7 @@ namespace Kirvana
                 g.StartPlay();
                 yield return W(1f);
                 string pr = hy.PlayMap(inc[0]);
-                L("oynat: " + (pr ?? "tamam") + " durum=" + g.state + " arabada=" + g.inCar + " readOnly=" + hy.readOnly);
+                L("startCar=" + (g.startCar != null) + " lastCar=" + (g.lastCar != null)); L("oynat: " + (pr ?? "tamam") + " durum=" + g.state + " arabada=" + g.inCar + " readOnly=" + hy.readOnly);
                 yield return W(2.5f);
                 yield return Shot("hy_oyun_0");
                 Vector3 p0 = g.PlayerPos;

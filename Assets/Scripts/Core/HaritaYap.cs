@@ -585,10 +585,15 @@ namespace Kirvana
             g.rig.manual = false;
             Vector3 sp = O + new Vector3(cur.sx, 0.5f, cur.sz);
             g.player.Teleport(sp + new Vector3(4f, 0f, 0f), 0f);
-            if (g.startCar != null)
+            Vehicle sc = g.startCar != null ? g.startCar : g.lastCar;
+            Debug.Log("HaritaYap: baslangic araci=" + (sc != null ? sc.name : "yok") + " startCar=" + (g.startCar != null));
+            if (sc != null)
             {
-                g.startCar.Teleport(sp + Vector3.up * 0.4f, Quaternion.identity);
-                g.EnterCar(g.startCar);
+                if (g.inCar) g.ExitCar(true);
+                sc.gameObject.SetActive(true);
+                sc.Teleport(sp + Vector3.up * 0.4f, Quaternion.identity);
+                g.EnterCar(sc);
+                Debug.Log("HaritaYap: araba sonrasi inCar=" + g.inCar);
             }
             g.rig.SnapBehind();
             if (readOnly) g.Big(cur.name, new Color(0.4f, 0.9f, 1f), 2.5f);
