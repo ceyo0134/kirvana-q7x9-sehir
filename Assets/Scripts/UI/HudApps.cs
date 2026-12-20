@@ -266,7 +266,7 @@ namespace Kirvana
             float bw = w * 0.72f;
             List<float> hs = new List<float>();
             float total = 0f;
-            if (c != null) foreach (Telefon.Sm m in c.m) { float h = bs.CalcHeight(new GUIContent(m.text), bw - 24 * S) + 22 * S; hs.Add(h); total += h + 8 * S; }
+            if (c != null) foreach (Telefon.Sm m in c.m) { float h = bs.CalcHeight(new GUIContent(m.text.StartsWith(Telefon.VoiceTag) ? "▶ Sesli mesaj" : m.text), bw - 24 * S) + 22 * S; hs.Add(h); total += h + 8 * S; }
             Rect content = new Rect(0, 0, w - 20 * S, Mathf.Max(total, 10));
             smsScroll.y = Mathf.Min(smsScroll.y, Mathf.Max(0, total - view.height));
             smsScroll = GUI.BeginScrollView(view, smsScroll, content);
@@ -277,14 +277,29 @@ namespace Kirvana
                     Telefon.Sm m = c.m[i];
                     Rect br = new Rect(m.me ? content.width - bw : 0, yy, bw, hs[i]);
                     RoundBox(br, m.me ? new Color(0.95f, 0.5f, 0.15f, 0.9f) : new Color(1, 1, 1, 0.14f));
-                    Shadow(new Rect(br.x + 12 * S, br.y + 6 * S, br.width - 24 * S, br.height - 18 * S), m.text, bs, Color.white);
+                    if (m.text.StartsWith(Telefon.VoiceTag))
+                    {
+                        string[] vp = m.text.Substring(Telefon.VoiceTag.Length).Split(':');
+                        Shadow(new Rect(br.x + 12 * S, br.y + 6 * S, br.width - 24 * S, br.height - 18 * S), "▶ " + Loc.T("Sesli mesaj") + (vp.Length > 1 ? " (" + vp[1] + " " + Loc.T("sn") + ")" : ""), bs, Color.white);
+                        if (GUI.Button(br, "", GUIStyle.none) && !dragMoved && Telefon.I != null) Telefon.I.PlayVoice(vp[0]);
+                    }
+                    else Shadow(new Rect(br.x + 12 * S, br.y + 6 * S, br.width - 24 * S, br.height - 18 * S), m.text, bs, Color.white);
                     Shadow(new Rect(br.x + 12 * S, br.yMax - 18 * S, br.width - 24 * S, 16 * S), Ago(m.ts), St(sLeft, 11, (int)TextAnchor.LowerRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.6f));
                     yy += hs[i] + 8 * S;
                 }
             else Shadow(new Rect(0, 0, content.width, 60 * S), "İlk mesajı sen yaz!", St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.6f));
             GUI.EndScrollView();
             Shadow(new Rect(x, inputY, w, 24 * S), Telefon.Unlimited ? Loc.T("Sınırsız paket") : Telefon.Sms > 0 ? Loc.T("Kalan SMS:") + " " + Telefon.Sms : Loc.T("Paketin yok: her SMS") + " " + Util.Money(Telefon.SmsPrice), St(sLeft, 14, -1, (int)FontStyle.Normal), new Color(1f, 0.8f, 0.4f));
-            smsText = GUI.TextField(new Rect(x, inputY + 28 * S, w - 140 * S, 52 * S), smsText ?? "", 300, TF(18));
+            Telefon tl = Telefon.I;
+            if (tl.Recording && tl.RecSeconds >= Telefon.VoiceMax) { string er = tl.StopRecord(selId, selName, true); if (er != null) Msg(er); else smsScroll = new Vector2(0, 1e6f); }
+            smsText = GUI.TextField(new Rect(x, inputY + 28 * S, w - 290 * S, 52 * S), smsText ?? "", 300, TF(18));
+            if (tl.Recording)
+            {
+                GUI.color = new Color(1f, 0.4f, 0.4f);
+                if (Btn(new Rect(x + w - 284 * S, inputY + 28 * S, 144 * S, 52 * S), "GÖNDER " + Mathf.CeilToInt(tl.RecSeconds) + "sn", St(sBtn, 14))) { string er = tl.StopRecord(selId, selName, true); if (er != null) Msg(er); else smsScroll = new Vector2(0, 1e6f); }
+                GUI.color = Color.white;
+            }
+            else if (Btn(new Rect(x + w - 284 * S, inputY + 28 * S, 144 * S, 52 * S), "SES", St(sBtn, 16))) { string er = tl.StartRecord(); if (er != null) Msg(er); }
             if (Btn(new Rect(x + w - 134 * S, inputY + 28 * S, 134 * S, 52 * S), "GÖNDER", St(sBtn, 17)))
             {
                 string r = Telefon.I.SendSms(selId, selName, smsText);

@@ -85,6 +85,17 @@ namespace Kirvana
             AddStart(new Vector3(City.BC(1), City.CURB, City.BC(5) + 30f), Kind.Escape);
             AddStart(new Vector3(City.BC(5), City.CURB, City.BC(2) - 30f), Kind.Race);
             AddStart(new Vector3(City.BC(1) + 30f, City.CURB, City.BC(0)), Kind.Delivery);
+            // daha fazla gorev noktasi: sehirde ve yeni bati bolgesinde
+            AddStart(new Vector3(City.BC(0) + 30f, City.CURB, City.BC(3)), Kind.Taxi);
+            AddStart(new Vector3(City.BC(6) - 30f, City.CURB, City.BC(4)), Kind.Delivery);
+            AddStart(new Vector3(City.BC(2) + 30f, City.CURB, City.BC(6)), Kind.Escape);
+            AddStart(new Vector3(City.BC(4), City.CURB, City.BC(0) + 30f), Kind.Race);
+            AddStart(new Vector3(City.BC(6) - 30f, City.CURB, City.BC(1)), Kind.Taxi);
+            AddStart(new Vector3(City.BC(0) + 30f, City.CURB, City.BC(5)), Kind.Escape);
+            AddStart(new Vector3(-1100f, 0.05f, -22f), Kind.Delivery);
+            AddStart(new Vector3(-1900f, 0.05f, -22f), Kind.Race);
+            AddStart(new Vector3(-2700f, 0.05f, -22f), Kind.Taxi);
+            AddStart(new Vector3(-3500f, 0.05f, -22f), Kind.Escape);
             hedef = Hedef.Build(transform);
             marker = hedef.gameObject;
             marker.SetActive(false);

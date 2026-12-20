@@ -474,6 +474,20 @@ namespace Kirvana
             Invoke("NextCall", 5f);
         }
 
+        /// <summary>Kurucu paneli: hikaye gorevlerini ve gorev sayacini sifirla (bastan basla).</summary>
+        public void ResetAll()
+        {
+            StopAllCoroutines();
+            CancelInvoke();
+            if (active) End(false);
+            progress = 0;
+            PlayerPrefs.SetInt("hikaye", 0);
+            if (Game.I != null) Game.I.missionsDone = 0;
+            PlayerPrefs.Save();
+            if (Account.I != null) Account.I.MarkDirty();
+            if (Game.I != null) Game.I.Big("GÖREVLER SIFIRLANDI", new Color(1f, 0.6f, 0.3f), 3f);
+        }
+
         /// <summary>Kurucu paneli: tum hikaye gorevlerini bitmis say.</summary>
         public void FinishAll()
         {

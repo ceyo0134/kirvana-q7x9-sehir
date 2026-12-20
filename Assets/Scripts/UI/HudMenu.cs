@@ -74,6 +74,10 @@ namespace Kirvana
             y += bh + gap;
             if (NeonBtn(new Rect(x, y, bw, bh), "GARAJ", new Color(1f, 0.35f, 0.6f))) { menuPage = 7; scrollP = Vector2.zero; }
             y += bh + gap;
+            if (NeonBtn(new Rect(x, y, bw, bh), "HARİTALAR", new Color(0.45f, 0.9f, 1f), "YENİ")) { menuPage = 9; scrollP = Vector2.zero; harTab = 0; HarReload(); }
+            y += bh + gap;
+            if (NeonBtn(new Rect(x, y, bw, bh), "ARKADAŞLAR", new Color(1f, 0.8f, 0.25f))) { menuPage = 8; phonePage = 11; friendTab = 0; scrollP = Vector2.zero; }
+            y += bh + gap;
             if (NeonBtn(new Rect(x, y, bw, bh), "AYARLAR", new Color(0.7f, 0.7f, 0.78f))) menuPage = 1;
             y += bh + gap * 1.5f;
             float sw = (bw - 2 * gap) / 3f;

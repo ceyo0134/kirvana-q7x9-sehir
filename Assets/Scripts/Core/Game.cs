@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Kirvana
 {
-    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi, Title, Photo, Replay }
+    public enum GameState { Playing, Dead, Busted, Paused, Shop, Map, Cutscene, Phone, Taxi, Title, Photo, Replay, Editor }
 
     /// <summary>Oyunun merkezi: kurulum, arac binme/inme, can, para, olum/yakalanma.</summary>
     public class Game : MonoBehaviour
@@ -138,6 +138,7 @@ namespace Kirvana
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Calls>();
             gameObject.AddComponent<PhotoMode>();
+            new GameObject("HaritaYap").AddComponent<HaritaYap>();
             gameObject.AddComponent<Replay>();
             gameObject.AddComponent<Economy>();
             gameObject.AddComponent<Erisim>();
@@ -295,6 +296,7 @@ namespace Kirvana
         /// <summary>Duraklatma menusunden acilis menusune don.</summary>
         public void ToTitle()
         {
+            if (HaritaYap.Active && HaritaYap.I != null) { HaritaYap.I.Leave(); return; }
             SaveAll();
             Hud.menuPage = 0;
             SetState(GameState.Title);
@@ -1021,7 +1023,7 @@ namespace Kirvana
         /// <summary>Dunyadan dusme / arazinin altina gecme / harita disina cikma: en yakin yola geri getir.</summary>
         void FallGuard(float dt)
         {
-            if (Riding || city == null || Galerici.Active) return;
+            if (Riding || city == null || Galerici.Active || HaritaYap.Active) return;
             Vector3 p = PlayerPos;
             float gh = City.GroundHeight(p.x, p.z);
             bool outside = !City.InWorld(p);

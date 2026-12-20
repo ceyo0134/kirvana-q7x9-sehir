@@ -663,6 +663,7 @@ namespace Kirvana
                     foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, 1);
                     PlayerPrefs.Save();
                     return "Tüm arabalar senin!";
+                case 6: if (Story.I != null) Story.I.ResetAll(); return "Görevler sıfırlandı.";
                 case 5:
                     g.health = 100f; g.armor = 100f; g.hasGun = true; g.ammo += 200; g.SaveGear();
                     if (g.inCar && g.car != null) { g.car.health = 1000f; g.car.engineOn = true; g.car.nitro = 1f; }

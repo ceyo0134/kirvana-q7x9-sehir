@@ -292,6 +292,9 @@ namespace Kirvana
                 case "foto":
                     OnPhotoPart(m);
                     break;
+                case "ses":
+                    OnVoicePart(m);
+                    break;
                 case "cenox":
                     {
                         int n = Mathf.Clamp(m.n, 0, 1000000);
@@ -302,6 +305,152 @@ namespace Kirvana
                         break;
                     }
             }
+        }
+
+
+        // ---------------------------------------------------------------- sesli mesaj (kisa ses kaydi, 8 kHz mu-law, parcalar halinde dogrudan karsi tarafa gider)
+        public const int VoiceRate = 8000, VoiceMax = 6;
+        AudioClip rec; float recStart;
+        public bool Recording { get { return rec != null; } }
+        public float RecSeconds { get { return rec != null ? Time.unscaledTime - recStart : 0f; } }
+        AudioSource voiceSrc;
+        public static string VoiceDir { get { return Path.Combine(Application.persistentDataPath, "sesler"); } }
+        public const string VoiceTag = "\u0001ses:";
+        public bool sendingVoice;
+
+        public string StartRecord()
+        {
+            if (Account.I == null || !Account.I.signedIn) return "Önce Hesap'tan giriş yap.";
+            if (Kurucu.Muted("sms")) return Kurucu.MuteText;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
+            {
+                UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Microphone);
+                return "Mikrofon izni ver, sonra tekrar bas.";
+            }
+#endif
+            try
+            {
+                if (Microphone.devices.Length == 0) return "Mikrofon bulunamadı.";
+                rec = Microphone.Start(null, false, VoiceMax, VoiceRate);
+                recStart = Time.unscaledTime;
+                return rec == null ? "Kayıt başlatılamadı." : null;
+            }
+            catch (Exception e) { rec = null; return "Kayıt başlatılamadı: " + e.Message; }
+        }
+
+        /// <summary>Kaydi bitirir ve gonderir (send=false ise iptal). Hata metni ya da null.</summary>
+        public string StopRecord(string toId, string toName, bool send)
+        {
+            if (rec == null) return null;
+            int pos = Microphone.GetPosition(null);
+            Microphone.End(null);
+            AudioClip c = rec; rec = null;
+            if (!send) return null;
+            if (pos < VoiceRate / 3) return "Çok kısa, basılı tutup konuş.";
+            float[] s = new float[pos];
+            c.GetData(s, 0);
+            return SendVoice(toId, toName, s);
+        }
+
+        static byte Mu(float f)
+        {
+            int s = Mathf.Clamp(Mathf.RoundToInt(f * 32767f), -32767, 32767);
+            int sign = (s >> 8) & 0x80;
+            if (sign != 0) s = -s;
+            s += 132;
+            if (s > 32767) s = 32767;
+            int exp = 7;
+            for (int m = 0x4000; (s & m) == 0 && exp > 0; exp--, m >>= 1) { }
+            int man = (s >> (exp + 3)) & 0x0F;
+            return (byte)~(sign | (exp << 4) | man);
+        }
+
+        static float UnMu(byte b)
+        {
+            int u = ~b;
+            int sign = u & 0x80, exp = (u >> 4) & 7, man = u & 0x0F;
+            int s = ((man << 3) + 132) << exp;
+            s -= 132;
+            return (sign != 0 ? -s : s) / 32768f;
+        }
+
+        string SendVoice(string toId, string toName, float[] samples)
+        {
+            if (sendingVoice) return "Bir ses mesajı zaten gönderiliyor.";
+            byte[] mu = new byte[samples.Length];
+            for (int i = 0; i < samples.Length; i++) mu[i] = Mu(samples[i]);
+            string b64 = Convert.ToBase64String(mu);
+            const int chunk = 3000;
+            int total = (b64.Length + chunk - 1) / chunk;
+            if (total > 40) return "Ses çok uzun.";
+            string id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            int secs = Mathf.Max(1, Mathf.RoundToInt(samples.Length / (float)VoiceRate));
+            if (!Arkadas.Send(toId, new ZMsg { t = "ses", a = id, b = b64.Substring(0, Mathf.Min(chunk, b64.Length)), n = total * 1000 })) return "Gönderilemedi: kişi çevrimdışı.";
+            try { Directory.CreateDirectory(VoiceDir); File.WriteAllBytes(Path.Combine(VoiceDir, id + ".mu"), mu); } catch { }
+            Conv cv = GetConv(toId, toName, true);
+            AddSm(cv, true, VoiceTag + id + ":" + secs);
+            StartCoroutine(SendVoiceRest(toId, id, b64, chunk, total));
+            return null;
+        }
+
+        System.Collections.IEnumerator SendVoiceRest(string toId, string id, string b64, int chunk, int total)
+        {
+            sendingVoice = true;
+            for (int i = 1; i < total; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.3f);
+                Arkadas.Send(toId, new ZMsg { t = "ses", a = id, b = b64.Substring(i * chunk, Mathf.Min(chunk, b64.Length - i * chunk)), n = total * 1000 + i });
+            }
+            sendingVoice = false;
+        }
+
+        readonly Dictionary<string, Incoming> voices = new Dictionary<string, Incoming>();
+        void OnVoicePart(ZMsg m)
+        {
+            if (Arkadas.IsBlocked(m.from) || Kurucu.Muted("sms_al")) return;
+            int total = m.n / 1000, idx = m.n % 1000;
+            if (total <= 0 || total > 40 || idx >= total || string.IsNullOrEmpty(m.a) || m.a.Length > 12) return;
+            foreach (char ch in m.a) if (!char.IsLetterOrDigit(ch)) return;
+            string key = m.from + "_" + m.a;
+            Incoming inc;
+            if (!voices.TryGetValue(key, out inc)) { inc = new Incoming { parts = new string[total], name = m.name }; voices[key] = inc; }
+            inc.t = Time.unscaledTime;
+            if (inc.parts.Length != total || inc.parts[idx] != null) return;
+            inc.parts[idx] = m.b ?? "";
+            inc.got++;
+            if (inc.got < total) return;
+            voices.Remove(key);
+            try
+            {
+                byte[] mu = Convert.FromBase64String(string.Concat(inc.parts));
+                if (mu.Length > VoiceRate * (VoiceMax + 1)) return;
+                Directory.CreateDirectory(VoiceDir);
+                File.WriteAllBytes(Path.Combine(VoiceDir, m.a + ".mu"), mu);
+                int secs = Mathf.Max(1, Mathf.RoundToInt(mu.Length / (float)VoiceRate));
+                Conv c = GetConv(m.from, m.name, true);
+                AddSm(c, false, VoiceTag + m.a + ":" + secs);
+                Bildirim.Push("mesaj", m.name, Loc.T("sana sesli mesaj gönderdi."), 17, m.from);
+            }
+            catch (Exception e) { Debug.Log("Gelen ses bozuk: " + e.Message); }
+        }
+
+        public void PlayVoice(string id)
+        {
+            try
+            {
+                string p = Path.Combine(VoiceDir, id + ".mu");
+                if (!File.Exists(p)) return;
+                byte[] mu = File.ReadAllBytes(p);
+                float[] f = new float[mu.Length];
+                for (int i = 0; i < mu.Length; i++) f[i] = UnMu(mu[i]);
+                AudioClip c = AudioClip.Create("ses", f.Length, 1, VoiceRate, false);
+                c.SetData(f, 0);
+                if (voiceSrc == null) { voiceSrc = gameObject.AddComponent<AudioSource>(); voiceSrc.spatialBlend = 0f; voiceSrc.ignoreListenerPause = true; }
+                voiceSrc.Stop();
+                voiceSrc.PlayOneShot(c, 1f);
+            }
+            catch (Exception e) { Debug.Log("Ses calinamadi: " + e.Message); }
         }
 
         // ---------------------------------------------------------------- fotograf paylasma

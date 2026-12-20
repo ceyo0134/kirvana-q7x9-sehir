@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -61,6 +61,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-ceyo") >= 0) t.ceyoOnly = true;
             if (System.Array.IndexOf(a, "-gorunum") >= 0) t.gorOnly = true;
             if (System.Array.IndexOf(a, "-harita") >= 0) t.mapOnly = true;
+            if (System.Array.IndexOf(a, "-haritayap") >= 0) t.hyOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1476,6 +1477,7 @@ namespace Kirvana
             if (ceyoOnly) { yield return CeyoFizikTest(); Application.Quit(); yield break; }
             if (gorOnly) { yield return GorunumTest(); Application.Quit(); yield break; }
             if (mapOnly) { yield return HaritaTest(); Application.Quit(); yield break; }
+            if (hyOnly) { yield return HaritaYapTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -2020,6 +2022,86 @@ namespace Kirvana
                 L("bati nokta " + i + " (" + px[i] + "," + pz[i] + ") aktif parca=" + City.I.GenisActiveCount() + " in=" + City.InWorld(g.PlayerPos));
             }
             L("harita testi bitti");
+        }
+
+
+        /// <summary>Harita Yap: editor, kaydet, sifreli disa/iceri aktar, bozuk dosya reddi, oynama.</summary>
+        IEnumerator HaritaYapTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            HaritaYap hy = HaritaYap.I;
+            L("harita yap: kilit acik=" + HaritaYap.Unlocked + " para=" + g.money);
+            PlayerPrefs.SetInt("harita_ac", 1);
+            HaritaYap.MapData d = HaritaYap.NewMap();
+            d.name = "Test Haritasi"; d.police = false; d.sx = 0f; d.sz = -30f;
+            for (int k = 0; k < 10; k++) d.o.Add(new HaritaYap.Obj { t = 0, x = 0f, z = -20f + 24f * k, yaw = 90f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 9, x = 0f, z = 240f, yaw = 0f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 2, x = 30f, z = 40f, yaw = 0f, s = 1f, v = 1 });
+            d.o.Add(new HaritaYap.Obj { t = 3, x = -34f, z = 60f, yaw = 0f, s = 1f, v = 2 });
+            d.o.Add(new HaritaYap.Obj { t = 4, x = 60f, z = 120f, yaw = 0f, s = 1f, v = 3 });
+            d.o.Add(new HaritaYap.Obj { t = 5, x = -60f, z = 150f, yaw = 0f, s = 1f, v = 4 });
+            d.o.Add(new HaritaYap.Obj { t = 16, x = 40f, z = 190f, yaw = 180f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 14, x = -45f, z = 200f, yaw = 0f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 17, x = 0f, z = 300f, yaw = 0f, s = 1f });
+            for (int k = 0; k < 14; k++) { d.o.Add(new HaritaYap.Obj { t = 6, x = 16f, z = -10f + 20f * k, s = 1f }); d.o.Add(new HaritaYap.Obj { t = 7, x = -16f, z = -10f + 20f * k, s = 1f }); }
+            d.o.Add(new HaritaYap.Obj { t = 8, x = 25f, z = 260f, s = 1f }); d.o.Add(new HaritaYap.Obj { t = 12, x = 14f, z = 20f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 15, x = -30f, z = 100f, yaw = 90f, s = 1f }); d.o.Add(new HaritaYap.Obj { t = 11, x = 40f, z = 20f, s = 1f });
+            d.o.Add(new HaritaYap.Obj { t = 13, x = 55f, z = 60f, s = 1f }); d.o.Add(new HaritaYap.Obj { t = 18, x = 0f, z = 330f, s = 1f }); d.o.Add(new HaritaYap.Obj { t = 10, x = 0f, z = 360f, s = 1f });
+            string r = hy.OpenEditor(d);
+            L("editor acildi: " + (r ?? "tamam") + " durum=" + g.state + " aktif=" + HaritaYap.Active + " parca=" + hy.insts.Count);
+            yield return W(2.5f);
+            yield return Shot("hy_editor_0");
+            // duzenleme islemleri
+            hy.Select(hy.insts[10]); hy.Rotate(45f); hy.Scale(1.15f); hy.Duplicate(); int n1 = d.o.Count; hy.Delete();
+            L("islemler: duplicate sonrasi " + n1 + " delete sonrasi " + d.o.Count);
+            hy.PlaceAt(3, HaritaYap.O + new Vector3(80f, 0f, 20f));
+            L("koy: parca=" + d.o.Count);
+            yield return W(1f);
+            yield return Shot("hy_editor_1");
+            L("kaydet: " + hy.Save());
+            // sifreli dosya turu
+            byte[] enc = HaritaYap.EncodeFile(d);
+            HaritaYap.MapData back = HaritaYap.DecodeFile(enc);
+            L("sifreli dosya: " + enc.Length + " bayt, geri okunan parca=" + (back != null ? back.o.Count : -1) + " ad=" + (back != null ? back.name : "-"));
+            byte[] bad = (byte[])enc.Clone(); bad[bad.Length / 2] ^= 0x5A;
+            L("bozuk dosya reddedildi=" + (HaritaYap.DecodeFile(bad) == null) + "  kisa dosya reddedildi=" + (HaritaYap.DecodeFile(new byte[40]) == null) + "  yanlis dosya reddedildi=" + (HaritaYap.DecodeFile(System.Text.Encoding.UTF8.GetBytes("merhaba dunya bu bir harita degil, yeterince uzun bir yazi olsun")) == null));
+            string tmp = System.IO.Path.Combine(Application.temporaryCachePath, "gelen_test.ceyomap");
+            System.IO.File.WriteAllBytes(tmp, enc);
+            L("iceri al: " + hy.Import(tmp) + "  liste=" + HaritaYap.ListIncoming().Count + " benim=" + HaritaYap.ListMine().Count);
+            // oynat (iceri alinan kopya, sadece oynanir)
+            List<HaritaYap.MapData> inc = HaritaYap.ListIncoming();
+            if (inc.Count > 0)
+            {
+                hy.Leave();
+                yield return W(1.5f);
+                L("cikis sonrasi durum=" + g.state + " aktif=" + HaritaYap.Active);
+                g.StartPlay();
+                yield return W(1f);
+                string pr = hy.PlayMap(inc[0]);
+                L("oynat: " + (pr ?? "tamam") + " durum=" + g.state + " arabada=" + g.inCar + " readOnly=" + hy.readOnly);
+                yield return W(2.5f);
+                yield return Shot("hy_oyun_0");
+                Vector3 p0 = g.PlayerPos;
+                tOn = true; tThr = 1f; tBrk = 0f; tStr = 0f;
+                yield return W(5f);
+                yield return Shot("hy_oyun_1");
+                L("surus: " + Vector3.Distance(p0, g.PlayerPos).ToString("0.0") + " m gitti; aranma=" + (Wanted.I != null ? Wanted.I.stars : -1) + " yeniden=" + HaritaYap.Active);
+                if (Wanted.I != null) { Wanted.I.Crime(5f, g.PlayerPos); L("polis kapali harita: yildiz=" + Wanted.I.stars); }
+                tOn = false;
+                hy.StopPlaying();
+                yield return W(2f);
+                L("harita cikis: durum=" + g.state + " aktif=" + HaritaYap.Active);
+            }
+            foreach (HaritaYap.MapData m in HaritaYap.ListIncoming()) HaritaYap.DeleteIncoming(m);
+            foreach (HaritaYap.MapData m in HaritaYap.ListMine()) HaritaYap.DeleteMine(m);
+            L("harita yap testi bitti");
         }
 
         IEnumerator Modifiye()

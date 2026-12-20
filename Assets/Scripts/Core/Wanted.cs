@@ -24,6 +24,7 @@ namespace Kirvana
         public void Crime(float amount, Vector3 where)
         {
             if (Game.I == null || Game.I.state != GameState.Playing) return;
+            if (HaritaYap.Active && HaritaYap.I != null && HaritaYap.I.cur != null && !HaritaYap.I.cur.police) return;   // harita sahibi polisi kapatmis
             heat = Mathf.Min(5.99f, heat + amount);
             int s = Mathf.Clamp(Mathf.FloorToInt(heat), 0, 5);
             if (s > stars)

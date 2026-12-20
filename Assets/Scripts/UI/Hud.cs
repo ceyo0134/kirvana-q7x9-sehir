@@ -451,6 +451,7 @@ namespace Kirvana
             {
                 case GameState.Title: TitleMenu(g); RefreshOverlay(g); return;
                 case GameState.Photo: return;
+                case GameState.Editor: HarEditor(g); return;
                 case GameState.Replay: return;
                 case GameState.Paused: Menu(g); return;
                 case GameState.Map: BigMap(g); return;
@@ -459,7 +460,8 @@ namespace Kirvana
                 case GameState.Taxi: TaxiFade(g); return;
             }
             bool car = g.inCar;
-            if (Galerici.Active) miniRect = new Rect(14 * S, 70 * S, 300 * S, 0f); else Minimap(g);
+            if (HaritaYap.Active) HarPlayUi(g);
+            if (Galerici.Active || HaritaYap.Active) miniRect = new Rect(14 * S, 70 * S, 300 * S, 0f); else Minimap(g);
             GpsHint();
             Names(g);
             Stats(g);
@@ -2734,7 +2736,7 @@ namespace Kirvana
         {
             Account ac = Account.I;
             if (ac == null || !ac.IsFounder) return;
-            string[] labels = { "+$100.000 PARA", "+$1.000.000 PARA", "TÜM GÖREVLERİ BİTİR", "ARANMAYI SİL", "TÜM ARABALAR BENİM", "CAN + ZIRH + SİLAH" };
+            string[] labels = { "+$100.000 PARA", "+$1.000.000 PARA", "TÜM GÖREVLERİ BİTİR", "ARANMAYI SİL", "TÜM ARABALAR BENİM", "CAN + ZIRH + SİLAH", "GÖREVLERİ SIFIRLA" };
             Shadow(new Rect(x, y, w * 0.66f, 30 * S), "Kurucu ID: " + ac.playerId, St(sLeft, 15, -1, (int)FontStyle.Normal), new Color(1f, 0.85f, 0.3f));
             if (Btn(new Rect(x + w * 0.68f, y - 4 * S, w * 0.32f, 38 * S), "ID KOPYALA", St(sBtn, 14))) { GUIUtility.systemCopyBuffer = ac.playerId; Msg("Kurucu ID kopyalandı."); }
             y += 42 * S;
@@ -2806,11 +2808,12 @@ namespace Kirvana
             Rect a = new Rect(p.x + 24 * S, p.y + 64 * S, p.width - 48 * S, p.height - 64 * S - 20 * S);
             if (menuPage == 3) AccountPage(a.x, a.y, a.width, a);
             else if (menuPage == 4) OnlinePage(a.x, a.y, a.width, a);
+            else if (menuPage == 8) { if (phonePage == 17) ConvPage(g, a.x, a.y, a.width, a); else { phonePage = 11; FriendsPage(g, a.x, a.y, a.width, a); } }
             else CreateRoomPage(a.x, a.y, a.width, a);
             if (!string.IsNullOrEmpty(shopMsg) && Time.realtimeSinceStartup < shopMsgT)
                 Shadow(new Rect(a.x, a.yMax - 120 * S, a.width, 40 * S), shopMsg, St(sCenter, 19), new Color(1f, 0.85f, 0.3f));
             float by = a.yMax - 60 * S;
-            if (Btn(new Rect(a.x, by, a.width * 0.48f, 58 * S), "GERİ", sBtn)) { menuPage = menuPage == 5 ? 4 : 0; scrollP = Vector2.zero; }
+            if (Btn(new Rect(a.x, by, a.width * 0.48f, 58 * S), "GERİ", sBtn)) { if (menuPage == 8 && phonePage == 17) phonePage = 11; else menuPage = menuPage == 5 ? 4 : 0; scrollP = Vector2.zero; }
         }
 
         // ana menudeki Discord dugmesi (bos ise dugme gorunmez)
@@ -2885,6 +2888,8 @@ namespace Kirvana
             if (menuPage == 4) { TitlePanel(g, "ONLINE"); return; }
             if (menuPage == 6) { LevelSelect(g); return; }
             if (menuPage == 7) { TitleGarage(g); return; }
+            if (menuPage == 8) { TitlePanel(g, "ARKADAŞLAR"); return; }
+            if (menuPage == 9) { HarMenu(g); return; }
             if (menuPage == 5) { TitlePanel(g, "ODA KUR"); return; }
             NfsMenu(g);
         }
