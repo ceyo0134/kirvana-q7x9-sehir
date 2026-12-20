@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -60,6 +60,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-modifiye") >= 0) t.modOnly = true;
             if (System.Array.IndexOf(a, "-ceyo") >= 0) t.ceyoOnly = true;
             if (System.Array.IndexOf(a, "-gorunum") >= 0) t.gorOnly = true;
+            if (System.Array.IndexOf(a, "-harita") >= 0) t.mapOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1474,6 +1475,7 @@ namespace Kirvana
             if (modOnly) { yield return Modifiye(); Application.Quit(); yield break; }
             if (ceyoOnly) { yield return CeyoFizikTest(); Application.Quit(); yield break; }
             if (gorOnly) { yield return GorunumTest(); Application.Quit(); yield break; }
+            if (mapOnly) { yield return HaritaTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -1990,6 +1992,36 @@ namespace Kirvana
             }
             Gece.forceMin = -1;
             L("gorunum testi bitti");
+        }
+
+
+        /// <summary>Haritanin yukaridan gorunumu: harita dokusunu ve yukseklik/ust kamera goruntulerini kaydeder.</summary>
+        IEnumerator HaritaTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            try { System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "harita_doku.png"), City.I.mapTex.EncodeToPNG()); } catch (System.Exception e) { L("harita dokusu yazilamadi: " + e.Message); }
+            L("harita: WORLD=" + City.WORLD + " WORLD_E=" + City.WORLD_E + " doku=" + City.I.mapTex.width + "x" + City.I.mapTex.height);
+            Camera c = g.cam;
+            float[] cx = { 460f, -700f, 1500f, 0f };
+            float[] cz = { 0f, 0f, 0f, 1000f };
+            float[] hh = { 3800f, 1600f, 1400f, 1400f };
+            for (int i = 0; i < cx.Length; i++)
+            {
+                c.farClipPlane = 12000f;
+                g.rig.manual = true;
+                c.transform.position = new Vector3(cx[i], hh[i], cz[i]);
+                c.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                yield return W(1.2f);
+                yield return Shot("harita_ust" + i);
+            }
+            L("harita testi bitti");
         }
 
         IEnumerator Modifiye()

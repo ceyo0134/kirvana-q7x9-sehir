@@ -107,7 +107,7 @@ jobs:
           chmod +x "$EXE"
           mkdir -p shots
           export LIBGL_ALWAYS_SOFTWARE=1
-          if [ "${{ inputs.mod }}" = "spoyler" ] || [ "${{ inputs.mod }}" = "kit" ] || [ "${{ inputs.mod }}" = "dunya" ] || [ "${{ inputs.mod }}" = "logo" ] || [ "${{ inputs.mod }}" = "yeni" ] || [ "${{ inputs.mod }}" = "modifiye" ] || [ "${{ inputs.mod }}" = "ceyo" ] || [ "${{ inputs.mod }}" = "gorunum" ]; then
+          if [ "${{ inputs.mod }}" = "spoyler" ] || [ "${{ inputs.mod }}" = "kit" ] || [ "${{ inputs.mod }}" = "dunya" ] || [ "${{ inputs.mod }}" = "logo" ] || [ "${{ inputs.mod }}" = "yeni" ] || [ "${{ inputs.mod }}" = "modifiye" ] || [ "${{ inputs.mod }}" = "ceyo" ] || [ "${{ inputs.mod }}" = "gorunum" ] || [ "${{ inputs.mod }}" = "harita" ]; then
             timeout 2400 xvfb-run -a -s "-screen 0 800x450x24" "$EXE" -tour -${{ inputs.mod }} -shotdir "$PWD/shots" -screen-width 800 -screen-height 450 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
             ls shots | wc -l
             exit 0
