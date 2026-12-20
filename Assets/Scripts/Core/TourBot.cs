@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -62,6 +62,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-gorunum") >= 0) t.gorOnly = true;
             if (System.Array.IndexOf(a, "-harita") >= 0) t.mapOnly = true;
             if (System.Array.IndexOf(a, "-haritayap") >= 0) t.hyOnly = true;
+            if (System.Array.IndexOf(a, "-arabalar") >= 0) t.arbOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1478,6 +1479,7 @@ namespace Kirvana
             if (gorOnly) { yield return GorunumTest(); Application.Quit(); yield break; }
             if (mapOnly) { yield return HaritaTest(); Application.Quit(); yield break; }
             if (hyOnly) { yield return HaritaYapTest(); Application.Quit(); yield break; }
+            if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -2123,6 +2125,39 @@ namespace Kirvana
             foreach (HaritaYap.MapData m in HaritaYap.ListIncoming()) HaritaYap.DeleteIncoming(m);
             foreach (HaritaYap.MapData m in HaritaYap.ListMine()) HaritaYap.DeleteMine(m);
             L("harita yap testi bitti");
+        }
+
+
+        /// <summary>Arkadas paketi (k_) arabalari: yan yana dizip ekran goruntusu.</summary>
+        IEnumerator ArabalarTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            yield return W(2f);
+            Vector3 b0 = g.PlayerPos + new Vector3(0f, 0f, 0f);
+            CarDef[] all = KCars.All;
+            int per = 6, shots = Mathf.Min(14, (all.Length + per - 1) / per);
+            for (int s = 0; s < shots; s++)
+            {
+                List<Vehicle> vs = new List<Vehicle>();
+                for (int k = 0; k < per && s * per + k < all.Length; k++)
+                {
+                    CarDef d = all[s * per + k];
+                    Vector3 pos = b0 + new Vector3(-12f + k * 4.8f, 0.3f, 14f);
+                    Vehicle v = CarLib.Spawn(d, pos, 200f);
+                    vs.Add(v);
+                    L("arac: " + d.model + " " + d.name + " prefab=" + (CarLib.Prefab(d.model) != null));
+                }
+                yield return W(1.2f);
+                Cam(b0 + new Vector3(0f, 3.2f, 3f), b0 + new Vector3(0f, 0.9f, 14f));
+                yield return W(0.6f);
+                yield return Shot("arb_" + s);
+                foreach (Vehicle v in vs) if (v != null) Destroy(v.gameObject);
+            }
+            L("arabalar testi bitti");
         }
 
         IEnumerator Modifiye()

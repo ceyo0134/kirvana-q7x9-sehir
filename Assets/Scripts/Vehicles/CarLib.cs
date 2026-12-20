@@ -98,10 +98,11 @@ namespace Kirvana
         /// <summary>Galeride satilanlar: siradan + super + motosiklet/scooter/bisiklet/tir/cekici.</summary>
         public static CarDef[] ForSale()
         {
-            CarDef[] all = new CarDef[Civil.Length + Heroes.Length + OzelArac.All.Length];
+            CarDef[] all = new CarDef[Civil.Length + Heroes.Length + OzelArac.All.Length + KCars.All.Length];
             Civil.CopyTo(all, 0);
             Heroes.CopyTo(all, Civil.Length);
             OzelArac.All.CopyTo(all, Civil.Length + Heroes.Length);
+            KCars.All.CopyTo(all, Civil.Length + Heroes.Length + OzelArac.All.Length);
             return all;
         }
 
@@ -112,6 +113,7 @@ namespace Kirvana
             if (pb < 0.08) return OzelArac.Bisiklet;
             if (pb < 0.1) return OzelArac.Motor;
             if (r.NextDouble() < 0.05) return Heroes[r.Next(Heroes.Length)];
+            if (r.NextDouble() < 0.3) return KCars.All[r.Next(KCars.All.Length)];
             return Civil[r.Next(Civil.Length)];
         }
 
@@ -120,6 +122,7 @@ namespace Kirvana
             foreach (CarDef d in Heroes) if (d.model == model) return d;
             foreach (CarDef d in Civil) if (d.model == model) return d;
             foreach (CarDef d in PoliceCars) if (d.model == model) return d;
+            if (model != null && model.StartsWith("k_")) foreach (CarDef d in KCars.All) if (d.model == model) return d;
             if (Taxi.model == model) return Taxi;
             foreach (CarDef d in OzelArac.All) if (d.model == model) return d;
             if (model != null && model.StartsWith("av_")) foreach (SuperAv.Av a in SuperAv.Avlar) if (a.def.model == model) return a.def;

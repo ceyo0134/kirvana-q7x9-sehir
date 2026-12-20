@@ -382,6 +382,7 @@ namespace Kirvana
         static readonly HashSet<string> sportCars = new HashSet<string> {
             "taurino_furia", "arrow_strale", "corvallo_rosso", "g_entity", "nisora_kaze", "g_carbonizzare",
             "bavaro_m", "g_dominator", "g_dominator_gtx", "g_alpha", "t_spor", "t_coupe" };
+        static CarMods() { foreach (string k in KCars.Sport) sportCars.Add(k); }
         public const int SpoilerOnly = 2;
         public static bool NoSpoiler(string model) { return !sportCars.Contains(model); }
         public static bool NoKit(string model) { return !sportCars.Contains(model); }
