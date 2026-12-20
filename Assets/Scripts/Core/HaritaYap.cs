@@ -635,6 +635,8 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- duzenleme
+        public void SetView(float h, float lx, float lz) { camH = h; tgt = O + new Vector3(lx, 0f, lz); }
+
         void PlaceCam()
         {
             Game g = Game.I;

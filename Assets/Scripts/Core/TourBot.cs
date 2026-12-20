@@ -2064,6 +2064,9 @@ namespace Kirvana
             L("oto sehir: " + (hy.AutoCity(5, 7) ?? "tamam") + " parca=" + d0.o.Count);
             yield return W(2f);
             yield return Shot("hy_sehir_0");
+            hy.SetView(230f, 0f, 0f); yield return W(1.5f); yield return Shot("hy_sehir_ust");
+            hy.SetView(75f, 31f, 31f); yield return W(1.5f); yield return Shot("hy_sehir_blok");
+            hy.SetView(75f, 0f, 0f); yield return W(1.5f); yield return Shot("hy_sehir_merkez");
             hy.PlaceAt(0, HaritaYap.O + new Vector3(-300f, 0f, 300f));
             HaritaYap.Inst yi = hy.PlaceAt(0, HaritaYap.O + new Vector3(-300f + 30f, 0f, 300f + 4f));
             L("yol hizalama: x=" + yi.d.x + " z=" + yi.d.z + " yaw=" + yi.d.yaw + " (beklenen x=-276 z=300 yaw=0)");
