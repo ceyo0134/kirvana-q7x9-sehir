@@ -2059,7 +2059,25 @@ namespace Kirvana
             yield return W(2.5f);
             yield return Shot("hy_editor_0");
             // duzenleme islemleri
-            hy.Select(hy.insts[10]); hy.Rotate(45f); hy.Scale(1.15f); hy.Duplicate(); int n1 = d.o.Count; hy.Delete();
+            // akilli hizalama + otomatik sehir
+            HaritaYap.MapData d0 = d;
+            L("oto sehir: " + (hy.AutoCity(5, 7) ?? "tamam") + " parca=" + d0.o.Count);
+            yield return W(2f);
+            yield return Shot("hy_sehir_0");
+            hy.PlaceAt(0, HaritaYap.O + new Vector3(-300f, 0f, 300f));
+            HaritaYap.Inst yi = hy.PlaceAt(0, HaritaYap.O + new Vector3(-300f + 30f, 0f, 300f + 4f));
+            L("yol hizalama: x=" + yi.d.x + " z=" + yi.d.z + " yaw=" + yi.d.yaw + " (beklenen x=-276 z=300 yaw=0)");
+            string cl = hy.AutoCity(13, 3);
+            L("cok buyuk sehir: " + (cl ?? "tamam") + " parca=" + d0.o.Count);
+            hy.ClearAll();
+            L("temizlendi: " + d0.o.Count);
+            hy.Select(null);
+            // eski parcalar geri
+            foreach (HaritaYap.Obj o0 in new List<HaritaYap.Obj>(d.o)) { }
+            for (int k = 0; k < 10; k++) d.o.Add(new HaritaYap.Obj { t = 0, x = 0f, z = -20f + 24f * k, yaw = 90f, s = 1f });
+            hy.OpenEditor(d);
+            yield return W(1f);
+            hy.Select(hy.insts[Mathf.Min(10, hy.insts.Count - 1)]); hy.Rotate(45f); hy.Scale(1.15f); hy.Duplicate(); int n1 = d.o.Count; hy.Delete();
             L("islemler: duplicate sonrasi " + n1 + " delete sonrasi " + d.o.Count);
             hy.PlaceAt(3, HaritaYap.O + new Vector3(80f, 0f, 20f));
             L("koy: parca=" + d.o.Count);

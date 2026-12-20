@@ -57,7 +57,7 @@ namespace Kirvana
         Vector3 tgt; float camH = 90f, camYaw;
         int savedTraffic, savedPed;
         Material[] mats;
-        float touchT; Vector2 touchStart; bool touchMoved, touchDragObj; int touchId = -1;
+        Vector2 grabOff; float touchT; Vector2 touchStart; bool touchMoved, touchDragObj; int touchId = -1;
         float lastPinch, lastAng; bool pinching;
 
         public class Inst { public Obj d; public GameObject go; }
@@ -698,17 +698,137 @@ namespace Kirvana
         public Inst PlaceAt(int type, Vector3 world)
         {
             if (insts.Count >= MaxObj) { Say("En fazla " + MaxObj + " parça koyabilirsin."); return null; }
-            Obj d = new Obj { t = type, x = Mathf.Clamp(Snap(world.x - O.x, 2f), -HALF + 4f, HALF - 4f), z = Mathf.Clamp(Snap(world.z - O.z, 2f), -HALF + 4f, HALF - 4f), s = 1f, v = UnityEngine.Random.Range(0, 6) };
+            Obj d = new Obj { t = type, s = 1f, v = UnityEngine.Random.Range(0, 6) };
+            SmartSnap(d, world.x - O.x, world.z - O.z, null);
             cur.o.Add(d);
             Inst it = Spawn(d);
             Select(it);
             return it;
         }
 
-        public void Rotate(float deg) { if (sel == null) return; sel.d.yaw = Mathf.Repeat(sel.d.yaw + deg, 360f); sel.go.transform.localRotation = Quaternion.Euler(0f, sel.d.yaw, 0f); UpdateSelMark(); }
+
+        // ---------------------------------------------------------------- akilli hizalama (yollar birbirine tam oturur)
+        const float RoadLen = 12f, JunHalf = 7f;
+
+        static void Joints(Obj o, List<Vector4> outJ)   // x,y = nokta (x,z), z,w = disari yon
+        {
+            if (o.t == 0)
+            {
+                float r = o.yaw * Mathf.Deg2Rad;
+                Vector2 dir = new Vector2(Mathf.Cos(r), -Mathf.Sin(r));
+                outJ.Add(new Vector4(o.x + dir.x * RoadLen, o.z + dir.y * RoadLen, dir.x, dir.y));
+                outJ.Add(new Vector4(o.x - dir.x * RoadLen, o.z - dir.y * RoadLen, -dir.x, -dir.y));
+            }
+            else if (o.t == 1)
+            {
+                outJ.Add(new Vector4(o.x + JunHalf, o.z, 1f, 0f)); outJ.Add(new Vector4(o.x - JunHalf, o.z, -1f, 0f));
+                outJ.Add(new Vector4(o.x, o.z + JunHalf, 0f, 1f)); outJ.Add(new Vector4(o.x, o.z - JunHalf, 0f, -1f));
+            }
+        }
+
+        /// <summary>d'nin x,z (ve yol ise yon) degerini verilen konuma gore hizalar. lx,lz = arena yerel konumu.</summary>
+        void SmartSnap(Obj d, float lx, float lz, Obj ignore)
+        {
+            float lim = HALF - 4f;
+            if (d.t <= 1)
+            {
+                List<Vector4> js = new List<Vector4>();
+                foreach (Obj o in cur.o) if (o != d && o != ignore && o.t <= 1) Joints(o, js);
+                float best = 24f; bool found = false; float bx = 0, bz = 0, byaw = d.yaw;
+                foreach (Vector4 j in js)
+                {
+                    float off = d.t == 0 ? RoadLen : JunHalf;
+                    float cx = j.x + j.z * off, cz = j.y + j.w * off;
+                    float dist = Mathf.Sqrt((cx - lx) * (cx - lx) + (cz - lz) * (cz - lz));
+                    if (dist >= best) continue;
+                    bool taken = false;
+                    foreach (Obj o in cur.o) if (o != d && o != ignore && o.t <= 1 && Mathf.Abs(o.x - cx) < 1.5f && Mathf.Abs(o.z - cz) < 1.5f) { taken = true; break; }
+                    if (taken) continue;
+                    best = dist; found = true; bx = cx; bz = cz;
+                    if (d.t == 0) byaw = Mathf.Repeat(Mathf.Atan2(-j.w, j.z) * Mathf.Rad2Deg, 180f);
+                }
+                if (found) { d.x = Mathf.Clamp(bx, -lim, lim); d.z = Mathf.Clamp(bz, -lim, lim); if (d.t == 0) d.yaw = byaw; return; }
+                d.x = Mathf.Clamp(Snap(lx, 1f), -lim, lim); d.z = Mathf.Clamp(Snap(lz, 1f), -lim, lim);
+                if (d.t == 0) d.yaw = Mathf.Round(d.yaw / 90f) * 90f;
+                return;
+            }
+            d.x = Mathf.Clamp(Snap(lx, 2f), -lim, lim); d.z = Mathf.Clamp(Snap(lz, 2f), -lim, lim);
+        }
+
+        // ---------------------------------------------------------------- otomatik sehir (kurallara dayali kucuk "yapay zeka")
+        // Yollar 24 m, kavsaklar 14 m: iki kavsak arasi 2 yol parcasi = 62 m. Bloklar 48x48 m.
+        public string AutoCity(int nodes, int seed)
+        {
+            if (cur == null || !Editing) return "Önce editörü aç.";
+            const float PITCH = 62f;
+            nodes = Mathf.Clamp(nodes, 3, 13);
+            System.Random r = new System.Random(seed);
+            List<Obj> n = new List<Obj>();
+            float c0 = (nodes - 1) / 2f;
+            for (int i = 0; i < nodes; i++)
+                for (int j = 0; j < nodes; j++)
+                {
+                    float x = (i - c0) * PITCH, z = (j - c0) * PITCH;
+                    n.Add(new Obj { t = 1, x = x, z = z, s = 1f });
+                    if (i < nodes - 1) { n.Add(new Obj { t = 0, x = x + 19f, z = z, yaw = 0f, s = 1f }); n.Add(new Obj { t = 0, x = x + 43f, z = z, yaw = 0f, s = 1f }); }
+                    if (j < nodes - 1) { n.Add(new Obj { t = 0, x = x, z = z + 19f, yaw = 90f, s = 1f }); n.Add(new Obj { t = 0, x = x, z = z + 43f, yaw = 90f, s = 1f }); }
+                    // kavsak koselerine lamba
+                    foreach (float sx in new[] { -9f, 9f }) foreach (float sz in new[] { -9f, 9f })
+                        if (r.NextDouble() < 0.6) n.Add(new Obj { t = 12, x = x + sx, z = z + sz, yaw = Mathf.Atan2(sx, sz) * Mathf.Rad2Deg + 180f, s = 1f });
+                }
+            float rad = (nodes - 1) * PITCH * 0.5f + 1f;
+            for (int i = 0; i < nodes - 1; i++)
+                for (int j = 0; j < nodes - 1; j++)
+                {
+                    float bx = (i - c0 + 0.5f) * PITCH, bz = (j - c0 + 0.5f) * PITCH;   // blok merkezi (48x48 ic alan)
+                    float dd = Mathf.Sqrt(bx * bx + bz * bz) / Mathf.Max(1f, rad);     // 0 merkez .. 1 kenar
+                    double roll = r.NextDouble();
+                    if (dd < 0.28f && roll < 0.8)
+                        n.Add(new Obj { t = 4, x = bx, z = bz, yaw = 0f, s = 1f, v = r.Next(0, 6) });                       // gokdelen
+                    else if (dd < 0.6f && roll < 0.85)
+                    {
+                        for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
+                            if (r.NextDouble() < 0.85) n.Add(new Obj { t = 3, x = bx + a * 11.5f, z = bz + b * 11.5f, yaw = (b > 0 ? 180f : 0f), s = 1f, v = r.Next(0, 6) }); // apartmanlar (20x16)
+                    }
+                    else if (roll < 0.1) { n.Add(new Obj { t = 14, x = bx, z = bz, s = 1f }); n.Add(new Obj { t = 6, x = bx - 20f, z = bz - 18f, s = 1f }); n.Add(new Obj { t = 6, x = bx + 20f, z = bz + 18f, s = 1f }); }   // havuzlu park
+                    else if (roll < 0.2) { n.Add(new Obj { t = 13, x = bx, z = bz - 12f, s = 1f }); n.Add(new Obj { t = 13, x = bx, z = bz + 12f, s = 1f }); }                                   // otopark
+                    else if (dd > 0.7f && roll < 0.35) n.Add(new Obj { t = 5, x = bx, z = bz, yaw = 0f, s = 1f, v = r.Next(0, 6) });                                                         // depo (34x22)
+                    else if (roll < 0.45) n.Add(new Obj { t = 16, x = bx, z = bz, yaw = 0f, s = 1f });                                                                                          // benzinlik
+                    else
+                    {
+                        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++)
+                        {
+                            double q = r.NextDouble();
+                            float hx = bx + a * 16f, hz = bz + b * 16f;
+                            if (q < 0.72) n.Add(new Obj { t = 2, x = hx, z = hz, yaw = (b >= 0 ? 180f : 0f), s = 1f, v = r.Next(0, 6) });  // evler (12x10)
+                            else if (q < 0.9) n.Add(new Obj { t = r.Next(0, 2) == 0 ? 6 : 7, x = hx, z = hz, s = 1f });
+                        }
+                    }
+                    // blok kenarlarina agac sirasi
+                    if (r.NextDouble() < 0.7) for (float t = -20f; t <= 20f; t += 10f) n.Add(new Obj { t = 6, x = bx + t, z = bz - 22.5f, s = 1f, v = r.Next(0, 6) });
+                }
+            int free = MaxObj - cur.o.Count;
+            if (n.Count > free) return "Çok büyük: en fazla " + free + " parça sığar. Daha küçük seç.";
+            foreach (Obj o in n) { if (Mathf.Abs(o.x) > HALF - 4f || Mathf.Abs(o.z) > HALF - 4f) continue; cur.o.Add(o); Spawn(o); }
+            cur.sx = 0f; cur.sz = Mathf.Round(c0) == c0 ? 19f : 0f;
+            if (nodes % 2 == 0) { cur.sx = -PITCH * 0.5f; cur.sz = -PITCH * 0.5f + 19f; }
+            startMark.transform.localPosition = new Vector3(cur.sx, 0f, cur.sz);
+            Select(null);
+            Say("Şehir kuruldu: " + n.Count + " parça. Kaydetmeyi unutma.");
+            return null;
+        }
+
+        public void ClearAll()
+        {
+            foreach (Inst i in insts) if (i.go != null) Destroy(i.go);
+            insts.Clear(); cur.o.Clear(); Select(null);
+            Say("Harita temizlendi.");
+        }
+
+        public void Rotate(float deg) { if (sel == null) return; if (sel.d.t <= 1) deg = 90f; sel.d.yaw = Mathf.Repeat(sel.d.yaw + deg, 360f); sel.go.transform.localRotation = Quaternion.Euler(0f, sel.d.yaw, 0f); UpdateSelMark(); }
         public void Scale(float k)
         {
-            if (sel == null) return;
+            if (sel == null || sel.d.t <= 1) return;
             sel.d.s = Mathf.Clamp(sel.d.s * k, 0.4f, 4f);
             sel.go.transform.localScale = Vector3.one * sel.d.s;
             UpdateSelMark();
@@ -767,7 +887,15 @@ namespace Kirvana
                     if (t.phase == TouchPhase.Began && !OverUi(t.position))
                     {
                         touchId = t.fingerId; touchStart = t.position; touchMoved = false; touchT = Time.unscaledTime; touchDragObj = false;
-                        if (sel != null && armed < 0) { Inst h = PickInst(t.position); touchDragObj = h == sel; }
+                        if (sel != null && armed < 0)
+                        {
+                            Inst h = PickInst(t.position);
+                            Vector3 sp = Game.I.cam.WorldToScreenPoint(sel.go.transform.position);
+                            float near = Mathf.Max(110f, Screen.height * 0.2f);
+                            touchDragObj = h == sel || (sp.z > 0f && Vector2.Distance(new Vector2(sp.x, sp.y), t.position) < near);
+                            Vector3 g0;
+                            if (touchDragObj && GroundHit(t.position, out g0)) grabOff = new Vector2(sel.d.x + O.x - g0.x, sel.d.z + O.z - g0.z); else grabOff = Vector2.zero;
+                        }
                     }
                     else if (t.fingerId == touchId)
                     {
@@ -781,8 +909,9 @@ namespace Kirvana
                                     Vector3 gp;
                                     if (GroundHit(t.position, out gp))
                                     {
-                                        sel.d.x = Mathf.Clamp(Snap(gp.x - O.x, 1f), -HALF + 4f, HALF - 4f); sel.d.z = Mathf.Clamp(Snap(gp.z - O.z, 1f), -HALF + 4f, HALF - 4f);
+                                        SmartSnap(sel.d, gp.x + grabOff.x - O.x, gp.z + grabOff.y - O.z, sel.d);
                                         sel.go.transform.localPosition = new Vector3(sel.d.x, 0f, sel.d.z);
+                                        sel.go.transform.localRotation = Quaternion.Euler(0f, sel.d.yaw, 0f);
                                         UpdateSelMark();
                                     }
                                 }

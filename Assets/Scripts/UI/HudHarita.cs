@@ -118,7 +118,7 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- editor
-        Vector2 harPalScroll;
+        Vector2 harPalScroll; bool cityOpen, cityConfirm;
         void HarEditor(Game g)
         {
             HaritaYap hy = HaritaYap.I;
@@ -166,6 +166,26 @@ namespace Kirvana
             Shadow(new Rect(12 * S, topH + 6 * S, W - 260 * S, 34 * S), hint, St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.9f));
             if (hy.statusT > 0f) Shadow(new Rect(12 * S, topH + 40 * S, W - 260 * S, 34 * S), hy.status, St(sLeft, 18), new Color(1f, 0.85f, 0.35f));
             Shadow(new Rect(W - 330 * S, topH + 6 * S, 320 * S, 30 * S), hy.cur.o.Count + "/" + HaritaYap.MaxObj, St(sLeft, 16, (int)TextAnchor.MiddleRight, (int)FontStyle.Normal), new Color(1, 1, 1, 0.7f));
+            // otomatik sehir paneli
+            float cy = topH + 80 * S;
+            if (Btn(new Rect(12 * S, cy, 190 * S, 50 * S), cityOpen ? "ŞEHİR ▲" : "ŞEHİR KUR ▼", bs)) cityOpen = !cityOpen;
+            Rect cityBox = new Rect(8 * S, cy - 4 * S, 198 * S, 58 * S);
+            if (cityOpen)
+            {
+                cityBox = new Rect(8 * S, cy - 4 * S, 198 * S, 58 * S + 4 * 56 * S);
+                Box(cityBox, new Color(0.03f, 0.04f, 0.06f, 0.55f));
+                string[] nm2 = { "KÜÇÜK (4x4)", "ORTA (7x7)", "BÜYÜK (10x10)", "TEMİZLE" };
+                int[] sz2 = { 5, 8, 11, 0 };
+                for (int k = 0; k < 4; k++)
+                {
+                    if (Btn(new Rect(12 * S, cy + (k + 1) * 56 * S, 190 * S, 50 * S), nm2[k], bs))
+                    {
+                        if (k == 3) { if (cityConfirm) { hy.ClearAll(); cityConfirm = false; } else { cityConfirm = true; Msg("Tüm parçalar silinecek. Emin misin? Tekrar dokun."); } }
+                        else { cityConfirm = false; string er = hy.AutoCity(sz2[k], System.Environment.TickCount); if (er != null) Msg(er); else cityOpen = false; }
+                    }
+                }
+            }
+            hy.uiRects.Add(cityBox);
             // secili parca araclari
             if (hy.sel != null)
             {
