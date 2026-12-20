@@ -8,19 +8,20 @@ namespace Kirvana
     /// Dagilim: yakin = banliyo, orta = sanayi/carsi, uzak = ciftlik/orman. Hepsi tohumdan uretilir (her seferinde ayni).</summary>
     public partial class City
     {
-        public const float WORLD_W = -4140f;                       // yeni bati siniri
+        public const float WORLD_W = -12000f;                       // yeni bati siniri
         const float G_X0 = -660f, G_CW = 435f;                      // parca ekseni: otoban dis kenarindan batiya
         const float G_Z0 = -1359f, G_CZ = 330f;                     // z cizgileri: -1359 + 330 j (j=4 -> z=-39: ana bati yolu)
-        const int G_COLS = 8, G_ROWS = 6;
+        const int G_COLS = 26, G_ROWS = 8, G_MTN = 8;               // G_MTN: bati dag seridi (x>-4140, z>621) bos birakilir
+        static bool GMtn(int i, int j) { return i < G_MTN && j >= 6; }
         const float G_ART = 7f, G_COL = 5f;                         // anayol / ara yol yari genisligi
-        public const float WMAP_X0 = -4140f, WMAP_X1 = -651f, WMAP_Z0 = -1380f, WMAP_Z1 = 1380f;
+        public const float WMAP_X0 = -12000f, WMAP_X1 = -651f, WMAP_Z0 = -1380f, WMAP_Z1 = 1380f;
         public Texture2D mapTexW;
 
         class GBox { public float x0, z0, x1, z1, h; public int facade; }
         struct GFlat { public float x0, z0, x1, z1; public int kind; }   // 0 altin tarla, 1 sürülmüş, 2 yesil, 3 otopark, 4 patika
         class GChunk
         {
-            public int i, j;
+            public int i, j; public bool dead;
             public float x0, x1, z0, z1;
             public List<GBox> boxes = new List<GBox>();
             public List<Vector4> trees = new List<Vector4>();      // x, z, olcek, cam(1)/agac(0)
@@ -42,16 +43,16 @@ namespace Kirvana
         void AddGenisRoads(float hwOut)
         {
             float xEnd = WORLD_W + 60f;
-            for (int j = 0; j <= 6; j++)
+            for (int j = 0; j <= 8; j++)
             {
                 float z = GArtZ(j);
-                float xs = j == 4 ? -hwOut : G_X0 - 8f;
+                float xs = j == 4 ? -hwOut : (j >= 7 ? GArtX(G_MTN) : G_X0 - 8f);
                 AddRoad(j == 4 ? "Batı ana yolu" : "Batı caddesi " + (j + 1), Line(new Vector3(xs, 0, z), new Vector3(xEnd, 0, z), 6f), G_ART, false);
             }
             for (int i = 1; i < G_COLS; i++)
             {
                 float x = GArtX(i);
-                AddRoad("Batı bulvarı " + i, Line(new Vector3(x, 0, GArtZ(0)), new Vector3(x, 0, GArtZ(6)), 6f), G_ART, false);
+                AddRoad("Batı bulvarı " + i, Line(new Vector3(x, 0, GArtZ(0)), new Vector3(x, 0, GArtZ(i < G_MTN ? 6 : 8)), 6f), G_ART, false);
             }
         }
 
@@ -68,6 +69,7 @@ namespace Kirvana
                     GChunk c = new GChunk { i = i, j = j };
                     c.x1 = G_X0 - G_CW * i; c.x0 = c.x1 - G_CW;
                     c.z0 = G_Z0 + G_CZ * j; c.z1 = c.z0 + G_CZ;
+                    c.dead = GMtn(i, j);
                     gChunks[i, j] = c;
                 }
             // dag arazisi bati ucunda dag agaclari
@@ -77,7 +79,7 @@ namespace Kirvana
             System.Random tr = new System.Random(31337);
             for (int k = 0; k < 900; k++)
             {
-                float wx = (float)(tr.NextDouble() * (-1400f - (WORLD_W + 40f)) + (WORLD_W + 40f)), wz = (float)(760f + tr.NextDouble() * 540f);
+                float wx = (float)(tr.NextDouble() * (-1400f + 4100f) - 4100f), wz = (float)(760f + tr.NextDouble() * 540f);
                 float h = GroundHeight(wx, wz);
                 if (h < 2f || h > 150f) continue;
                 Pine(tb, new Vector3(wx, h - 0.2f, wz), 0.9f + (float)tr.NextDouble() * 0.6f);
@@ -103,6 +105,7 @@ namespace Kirvana
                 for (int j = 0; j < G_ROWS; j++)
                 {
                     GChunk c = gChunks[i, j];
+                    if (c.dead) continue;
                     float dx = Mathf.Max(0f, Mathf.Max(c.x0 - p.x, p.x - c.x1)), dz = Mathf.Max(0f, Mathf.Max(c.z0 - p.z, p.z - c.z1));
                     float d = Mathf.Sqrt(dx * dx + dz * dz);
                     if (d < 520f)
@@ -311,13 +314,14 @@ namespace Kirvana
         // ---------------------------------------------------------------- harita (batı dokusu)
         void MakeMapW()
         {
-            const int W = 1744, H = 1380;               // 2 m / piksel
+            const float MPP = 4f;                         // 4 m / piksel
+            int W = Mathf.RoundToInt((WMAP_X1 - WMAP_X0) / MPP), H = Mathf.RoundToInt((WMAP_Z1 - WMAP_Z0) / MPP);
             Color32[] px = new Color32[W * H];
             Color32 grass = new Color32(64, 96, 58, 255);
             for (int y = 0; y < H; y++)
                 for (int x = 0; x < W; x++)
                 {
-                    float wx = WMAP_X0 + x * 2f, wz = WMAP_Z0 + y * 2f;
+                    float wx = WMAP_X0 + x * MPP, wz = WMAP_Z0 + y * MPP;
                     Color32 col = grass;
                     if (wz > 664f)
                     {
@@ -331,14 +335,15 @@ namespace Kirvana
             Color32 road = new Color32(60, 63, 70, 255);
             System.Action<float, float, float, float, Color32> R = (x0, z0, x1, z1, col) =>
             {
-                int a0 = Mathf.Clamp((int)((x0 - WMAP_X0) / 2f), 0, W - 1), a1 = Mathf.Clamp((int)((x1 - WMAP_X0) / 2f), 0, W - 1);
-                int b0 = Mathf.Clamp((int)((z0 - WMAP_Z0) / 2f), 0, H - 1), b1 = Mathf.Clamp((int)((z1 - WMAP_Z0) / 2f), 0, H - 1);
+                int a0 = Mathf.Clamp((int)((x0 - WMAP_X0) / MPP), 0, W - 1), a1 = Mathf.Clamp((int)((x1 - WMAP_X0) / MPP), 0, W - 1);
+                int b0 = Mathf.Clamp((int)((z0 - WMAP_Z0) / MPP), 0, H - 1), b1 = Mathf.Clamp((int)((z1 - WMAP_Z0) / MPP), 0, H - 1);
                 for (int y = b0; y <= b1; y++) for (int x = a0; x <= a1; x++) px[y * W + x] = col;
             };
             for (int i = 0; i < G_COLS; i++)
                 for (int j = 0; j < G_ROWS; j++)
                 {
                     GChunk c = gChunks[i, j];
+                    if (c.dead) continue;
                     Generate(c);
                     R(c.x0, c.z0, c.x1, c.z1, grass);
                     R(c.cx - G_COL, c.z0, c.cx + G_COL, c.z1, road);
@@ -351,8 +356,8 @@ namespace Kirvana
                     foreach (Vector4 t in c.trees) R(t.x - 2.5f * t.z, t.y - 2.5f * t.z, t.x + 2.5f * t.z, t.y + 2.5f * t.z, t.w > 0.5f ? new Color32(30, 70, 36, 255) : new Color32(48, 100, 44, 255));
                     foreach (GBox b in c.boxes) R(b.x0, b.z0, b.x1, b.z1, new Color32(150, 148, 144, 255));
                 }
-            for (int i = 1; i < G_COLS; i++) R(GArtX(i) - G_ART, GArtZ(0), GArtX(i) + G_ART, GArtZ(6), road);
-            for (int j = 0; j <= 6; j++) R(j == 4 ? -651f : G_X0 - 8f, GArtZ(j) - G_ART, WORLD_W + 60f, GArtZ(j) + G_ART, road);
+            for (int i = 1; i < G_COLS; i++) R(GArtX(i) - G_ART, GArtZ(0), GArtX(i) + G_ART, GArtZ(i < G_MTN ? 6 : 8), road);
+            for (int j = 0; j <= 8; j++) R(j == 4 ? -651f : (j >= 7 ? GArtX(G_MTN) : G_X0 - 8f), GArtZ(j) - G_ART, WORLD_W + 60f, GArtZ(j) + G_ART, road);
             // uretilen veriyi bellekte tutmayalim: parcalar yaklasinca yeniden uretilir
             for (int i = 0; i < G_COLS; i++) for (int j = 0; j < G_ROWS; j++) { GChunk c = gChunks[i, j]; c.boxes.Clear(); c.trees.Clear(); c.flats.Clear(); }
             mapTexW = new Texture2D(W, H, TextureFormat.RGB24, false);

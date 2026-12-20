@@ -889,8 +889,8 @@ namespace Kirvana
             Box(new Rect(0, 0, W, H), new Color(0.05f, 0.06f, 0.08f, 0.94f));
             float size = Mathf.Min(H - 40 * S, W * 0.62f);
             Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
-            float MR = bigZoom ? 330f : 3250f;
-            float mcx = bigZoom ? 0f : -920f;
+            float MR = bigZoom ? 330f : 6900f;
+            float mcx = bigZoom ? 0f : -5300f;
             City.DrawMap(r, mcx, 0f, MR);
             System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x - mcx + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
             if (!bigZoom)

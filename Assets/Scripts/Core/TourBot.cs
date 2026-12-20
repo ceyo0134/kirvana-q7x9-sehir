@@ -2009,9 +2009,9 @@ namespace Kirvana
             yield return W(2f);
             try { File.WriteAllBytes(Path.Combine(dir, "harita_bati.png"), City.I.mapTexW.EncodeToPNG()); } catch (System.Exception e) { L("bati dokusu yazilamadi: " + e.Message); }
             L("harita: WORLD_W=" + City.WORLD_W + " dokuW=" + City.I.mapTexW.width + "x" + City.I.mapTexW.height);
-            float[] px = { -900f, -1800f, -2500f, -3400f, -3900f, -2900f, -3600f, -2500f, -1500f };
-            float[] pz = { -39f, -39f, -39f, -39f, -39f, 291f, -369f, 800f, 621f };
-            float[] yw = { 270f, 270f, 270f, 270f, 270f, 0f, 180f, 270f, 270f };
+            float[] px = { -900f, -2500f, -4500f, -6500f, -8500f, -10500f, -11800f, -7000f, -5000f, -9000f };
+            float[] pz = { -39f, -39f, -39f, -39f, -39f, -39f, -39f, 1100f, 621f, -700f };
+            float[] yw = { 270f, 270f, 270f, 270f, 270f, 270f, 270f, 270f, 270f, 0f };
             for (int i = 0; i < px.Length; i++)
             {
                 float gy = City.GroundHeight(px[i], pz[i]);

@@ -79,7 +79,7 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- arazi (dag) yukseklik alani
-        const float TER_X0 = WORLD_W, TER_X1 = 1380f, TER_Z0 = 664f, TER_Z1 = 1380f, TER_STEP = 8f;
+        const float TER_X0 = -4140f, TER_X1 = 1380f, TER_Z0 = 664f, TER_Z1 = 1380f, TER_STEP = 8f;
         static float[] ter;
         static int terW, terH;
 
