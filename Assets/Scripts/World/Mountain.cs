@@ -373,7 +373,7 @@ namespace Kirvana
             int added = 0;
             for (int k = 0; k < 200 && added < 8; k++)
             {
-                float wx = Rf(TER_X0 + 80f, TER_X1 - 80f), wz = Rf(820f, 1300f);
+                float wx = Rf(-1300f, TER_X1 - 80f), wz = Rf(820f, 1300f);
                 float h = G(wx, wz);
                 if (h < 25f || h > 170f || NearPath(p, wx, wz, 30f) || InSite(wx, wz, 10f)) continue;
                 cashSpots.Add(new Vector3(wx, h + 0.7f, wz));

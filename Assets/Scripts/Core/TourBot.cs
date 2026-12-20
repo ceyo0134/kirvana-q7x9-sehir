@@ -1995,7 +1995,7 @@ namespace Kirvana
         }
 
 
-        /// <summary>Haritanin yukaridan gorunumu: harita dokusunu ve yukseklik/ust kamera goruntulerini kaydeder.</summary>
+        /// <summary>Batiya genisleme: farkli bolgelere isinlanip yerden goruntu alir, harita dokusunu kaydeder.</summary>
         IEnumerator HaritaTest()
         {
             Game g = Game.I;
@@ -2005,21 +2005,19 @@ namespace Kirvana
             g.StartPlay();
             if (Story.I != null) Story.I.FinishAll();
             yield return W(2f);
-            if (Economy.I != null) Economy.I.ClaimDaily();
-            try { System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "harita_doku.png"), City.I.mapTex.EncodeToPNG()); } catch (System.Exception e) { L("harita dokusu yazilamadi: " + e.Message); }
-            L("harita: WORLD=" + City.WORLD + " WORLD_E=" + City.WORLD_E + " doku=" + City.I.mapTex.width + "x" + City.I.mapTex.height);
-            Camera c = g.cam;
-            float[] cx = { 460f, -700f, 1500f, 0f };
-            float[] cz = { 0f, 0f, 0f, 1000f };
-            float[] hh = { 3800f, 1600f, 1400f, 1400f };
-            for (int i = 0; i < cx.Length; i++)
+            try { File.WriteAllBytes(Path.Combine(dir, "harita_bati.png"), City.I.mapTexW.EncodeToPNG()); } catch (System.Exception e) { L("bati dokusu yazilamadi: " + e.Message); }
+            L("harita: WORLD_W=" + City.WORLD_W + " dokuW=" + City.I.mapTexW.width + "x" + City.I.mapTexW.height);
+            float[] px = { -900f, -1800f, -2500f, -3400f, -3900f, -2900f, -3600f, -2500f, -1500f };
+            float[] pz = { -39f, -39f, -39f, -39f, -39f, 291f, -369f, 800f, 621f };
+            float[] yw = { 270f, 270f, 270f, 270f, 270f, 0f, 180f, 270f, 270f };
+            for (int i = 0; i < px.Length; i++)
             {
-                c.farClipPlane = 12000f;
-                g.rig.manual = true;
-                c.transform.position = new Vector3(cx[i], hh[i], cz[i]);
-                c.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                yield return W(1.2f);
-                yield return Shot("harita_ust" + i);
+                float gy = City.GroundHeight(px[i], pz[i]);
+                g.player.Teleport(new Vector3(px[i], gy + 0.4f, pz[i]), yw[i]);
+                g.rig.SnapBehind();
+                yield return W(3.5f);
+                yield return Shot("bati_" + i);
+                L("bati nokta " + i + " (" + px[i] + "," + pz[i] + ") aktif parca=" + City.I.GenisActiveCount() + " in=" + City.InWorld(g.PlayerPos));
             }
             L("harita testi bitti");
         }

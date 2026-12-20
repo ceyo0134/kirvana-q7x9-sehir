@@ -85,6 +85,7 @@ namespace Kirvana
             if (HasProps) BuildSignals();
             PlaceCones();
             BuildWalls();
+            BuildGenis();
             MakeMap();
             StaticBatchingUtility.Combine(root.Find("static").gameObject);
         }
@@ -118,6 +119,7 @@ namespace Kirvana
             if (HasProps) BuildSignals();
             PlaceCones();
             BuildWalls();
+            BuildGenis();
             prog(0.78f);
             yield return null;
             MakeMap();
@@ -156,12 +158,13 @@ namespace Kirvana
             MeshBuilder mb = new MeshBuilder(1);
             mb.Flat(0, -1400, -1400, 1400, 1400, -0.03f, 1f / 8f);
             mb.Flat(0, 1400, -1400, WORLD_E + 20f, 1400, -0.03f, 1f / 8f);
+            mb.Flat(0, WORLD_W - 20f, -1400, -1400, 1400, -0.03f, 1f / 8f);
             mb.Make("zemin", Static(), new[] { Mats.Tex("grass", new Color(0.85f, 0.9f, 0.8f)) }, false);
             GameObject col = new GameObject("zemin_col");
             col.transform.SetParent(root, false);
             BoxCollider bc = col.AddComponent<BoxCollider>();
-            bc.center = new Vector3((WORLD_E - 1400f) * 0.5f, -0.5f, 0);
-            bc.size = new Vector3(WORLD_E + 1400f + 40f, 1f, 2800);
+            bc.center = new Vector3((WORLD_E + WORLD_W) * 0.5f, -0.5f, 0);
+            bc.size = new Vector3(WORLD_E - WORLD_W + 40f, 1f, 2800);
         }
 
         void BuildRoads()
@@ -594,7 +597,7 @@ namespace Kirvana
 
         void BuildWalls()
         {
-            float e = WORLD, xm = (WORLD_E - WORLD) * 0.5f, xw = WORLD_E + WORLD + 4f;
+            float e = WORLD, xm = (WORLD_E + WORLD_W) * 0.5f, xw = WORLD_E - WORLD_W + 4f;
             for (int s = 0; s < 4; s++)
             {
                 GameObject w = new GameObject("duvar");
@@ -604,7 +607,7 @@ namespace Kirvana
                 float sg = s % 2 == 0 ? 1 : -1;
                 // dag arazisi kenarda 250 m'ye kadar yukseliyor: duvar onu da kapatmali (eskiden 30 m'de bitiyor, dagdan disari dusuluyordu)
                 // dogu siniri denizde (ada icin) daha uzakta
-                bc.center = alongX ? new Vector3(xm, 190, sg * e) : new Vector3(sg > 0 ? WORLD_E : -e, 190, 0);
+                bc.center = alongX ? new Vector3(xm, 190, sg * e) : new Vector3(sg > 0 ? WORLD_E : WORLD_W, 190, 0);
                 bc.size = alongX ? new Vector3(xw, 420, 2) : new Vector3(2, 420, 2 * e + 4);
             }
         }

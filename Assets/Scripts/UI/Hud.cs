@@ -738,9 +738,7 @@ namespace Kirvana
             Box(new Rect(r.x - 4 * S, r.y - 4 * S, r.width + 8 * S, r.height + 8 * S), new Color(0, 0, 0, 0.65f));
             Vector3 pp = g.PlayerPos;
             float range = g.inCar ? 230f : 150f;
-            float w = range / (2f * City.MAP_RANGE);
-            Vector2 c = City.MapUV(pp);
-            GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(c.x - w / 2f, c.y - w / 2f, w, w));
+            City.DrawMap(r, pp.x, pp.z, range / 2f);
             float k = r.width / range;
             if (Wanted.I.stars > 0 && !Wanted.I.seen)
             {
@@ -889,11 +887,9 @@ namespace Kirvana
             Box(new Rect(0, 0, W, H), new Color(0.05f, 0.06f, 0.08f, 0.94f));
             float size = Mathf.Min(H - 40 * S, W * 0.62f);
             Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
-            float MR = bigZoom ? 330f : City.MAP_RANGE;
-            float tw = MR / City.MAP_RANGE;
-            float mcx = bigZoom ? 0f : City.MAP_CX;
-            Vector2 muv = City.MapUV(new Vector3(mcx, 0f, 0f));
-            GUI.DrawTextureWithTexCoords(r, g.city.mapTex, new Rect(muv.x - tw / 2f, muv.y - tw / 2f, tw, tw));
+            float MR = bigZoom ? 330f : 3250f;
+            float mcx = bigZoom ? 0f : -920f;
+            City.DrawMap(r, mcx, 0f, MR);
             System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x - mcx + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
             if (!bigZoom)
             {

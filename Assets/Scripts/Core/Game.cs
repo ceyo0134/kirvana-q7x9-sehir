@@ -1035,7 +1035,7 @@ namespace Kirvana
         {
             Vector3 p = PlayerPos;
             float lim = City.WORLD - 40f;
-            p.x = Mathf.Clamp(p.x, -lim, City.WORLD_E - 40f); p.z = Mathf.Clamp(p.z, -lim, lim);
+            p.x = Mathf.Clamp(p.x, City.WORLD_W + 40f, City.WORLD_E - 40f); p.z = Mathf.Clamp(p.z, -lim, lim);
             Vector3 pos, dir; float hw;
             if (!Roads.Nearest(p, 6000f, out pos, out dir, out hw, true)) { pos = city.hospitalSpawn; dir = Vector3.forward; hw = 0f; }
             Vector3 right = new Vector3(dir.z, 0f, -dir.x);

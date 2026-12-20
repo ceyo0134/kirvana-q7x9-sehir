@@ -79,7 +79,7 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- arazi (dag) yukseklik alani
-        const float TER_X0 = -1380f, TER_X1 = 1380f, TER_Z0 = 664f, TER_Z1 = 1380f, TER_STEP = 8f;
+        const float TER_X0 = WORLD_W, TER_X1 = 1380f, TER_Z0 = 664f, TER_Z1 = 1380f, TER_STEP = 8f;
         static float[] ter;
         static int terW, terH;
 
@@ -224,6 +224,7 @@ namespace Kirvana
             AddRoad("Liman yolu", Line(new Vector3(hwOut, 0, 39f), new Vector3(townW, 0, 39f), 6f), LINK_HALF, false);
             AddRoad("Pist yolu", Line(new Vector3(39f, 0, -hwOut), new Vector3(39f, 0, -792f), 6f), LINK_HALF, false);
             AddCoastRoads();
+            AddGenisRoads(hwOut);
 
             // 2) dag arazisi + dag yolu
             BuildMountain(hwOut);
@@ -465,7 +466,7 @@ namespace Kirvana
             trees.transform.SetParent(Static(), false);
             for (int k = 0; k < 520; k++)
             {
-                float wx = Rf(TER_X0 + 30f, TER_X1 - 30f), wz = Rf(760f, 1300f);
+                float wx = Rf(-1350f, TER_X1 - 30f), wz = Rf(760f, 1300f);
                 float h = GroundHeight(wx, wz);
                 if (h < 2f || h > 150f) continue;
                 if (NearPath(p, wx, wz, 16f) || InSite(wx, wz, 8f)) continue;

@@ -25,7 +25,7 @@ namespace Kirvana
 
         public static bool InWorld(Vector3 p, float pad = 4f)
         {
-            return p.x > -WORLD - pad && p.x < WORLD_E + pad && Mathf.Abs(p.z) < WORLD + pad;
+            return p.x > WORLD_W - pad && p.x < WORLD_E + pad && Mathf.Abs(p.z) < WORLD + pad;
         }
 
         public static bool OnIsland(Vector3 p)
