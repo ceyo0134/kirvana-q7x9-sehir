@@ -105,7 +105,7 @@ namespace Kirvana
                     GChunk c = gChunks[i, j];
                     float dx = Mathf.Max(0f, Mathf.Max(c.x0 - p.x, p.x - c.x1)), dz = Mathf.Max(0f, Mathf.Max(c.z0 - p.z, p.z - c.z1));
                     float d = Mathf.Sqrt(dx * dx + dz * dz);
-                    if (d < 650f)
+                    if (d < 520f)
                     {
                         if (c.go == null)
                         {
@@ -119,8 +119,8 @@ namespace Kirvana
                     }
                     else if (c.go != null)
                     {
-                        if (d > 2400f) { Destroy(c.go); c.go = null; c.active = false; }
-                        else if (d > 800f && c.active) { c.go.SetActive(false); c.active = false; }
+                        if (d > 2000f) { Destroy(c.go); c.go = null; c.active = false; }
+                        else if (d > 680f && c.active) { c.go.SetActive(false); c.active = false; }
                     }
                 }
         }
