@@ -2136,25 +2136,28 @@ namespace Kirvana
             g.ApplyQuality(1);
             yield return W(3f);
             g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
             yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            yield return W(1f);
             Vector3 b0 = g.PlayerPos + new Vector3(0f, 0f, 0f);
             CarDef[] all = KCars.All;
-            int per = 6, shots = Mathf.Min(14, (all.Length + per - 1) / per);
+            int per = 3, shots = Mathf.Min(16, (all.Length + per - 1) / per);
             for (int s = 0; s < shots; s++)
             {
                 List<Vehicle> vs = new List<Vehicle>();
                 for (int k = 0; k < per && s * per + k < all.Length; k++)
                 {
                     CarDef d = all[s * per + k];
-                    Vector3 pos = b0 + new Vector3(-12f + k * 4.8f, 0.3f, 14f);
+                    Vector3 pos = b0 + new Vector3(-5.2f + k * 5.2f, 0.3f, 12f);
                     Vehicle v = CarLib.Spawn(d, pos, 200f);
                     vs.Add(v);
                     L("arac: " + d.model + " " + d.name + " prefab=" + (CarLib.Prefab(d.model) != null));
                 }
                 yield return W(1.2f);
-                Cam(b0 + new Vector3(0f, 3.2f, 3f), b0 + new Vector3(0f, 0.9f, 14f));
+                Cam(b0 + new Vector3(0f, 2.4f, 2f), b0 + new Vector3(0f, 0.9f, 12f));
                 yield return W(0.6f);
-                yield return Shot("arb_" + s);
+                yield return Shot("arb_" + (s * 5 % all.Length < 0 ? 0 : s));
                 foreach (Vehicle v in vs) if (v != null) Destroy(v.gameObject);
             }
             L("arabalar testi bitti");
