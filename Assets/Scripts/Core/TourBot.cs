@@ -2140,6 +2140,7 @@ namespace Kirvana
             yield return W(2f);
             if (Economy.I != null) Economy.I.ClaimDaily();
             yield return W(1f);
+            Gece.forceMin = 13 * 60; Hava.forceState = 0;
             Vector3 b0 = g.PlayerPos + new Vector3(0f, 0f, 0f);
             CarDef[] all = KCars.All;
             int per = 3, shots = Mathf.Min(16, (all.Length + per - 1) / per);
