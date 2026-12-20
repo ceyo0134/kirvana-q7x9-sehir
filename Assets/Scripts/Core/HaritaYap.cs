@@ -553,6 +553,7 @@ namespace Kirvana
             if (!Active)
             {
                 Active = true;
+                Gece.forceMin = 13 * 60; Hava.forceState = 0;       // harita her zaman gunduz ve acik hava
                 if (Population.I != null) { savedTraffic = Population.I.trafficTarget; savedPed = Population.I.pedTarget; Population.I.trafficTarget = 0; Population.I.pedTarget = 0; }
                 if (Missions.I != null) { Missions.I.external = true; Missions.I.ClearTarget(); }
                 if (g.inCar) g.ExitCar(true);
@@ -616,6 +617,7 @@ namespace Kirvana
             Game g = Game.I;
             if (!Active) return;
             Active = false; Editing = false;
+            Gece.forceMin = -1; Hava.forceState = -1;
             foreach (Inst i in insts) if (i.go != null) Destroy(i.go);
             insts.Clear();
             if (arena != null) { Destroy(arena); arena = null; }
@@ -790,7 +792,11 @@ namespace Kirvana
                     else if (dd < 0.6f && roll < 0.85)
                     {
                         for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2)
-                            if (r.NextDouble() < 0.85) n.Add(new Obj { t = 3, x = bx + a * 11.5f, z = bz + b * 11.5f, yaw = (b > 0 ? 180f : 0f), s = 1f, v = r.Next(0, 6) }); // apartmanlar (20x16)
+                        {
+                            float ax = bx + a * 12f, az = bz + b * 12.5f;
+                            if (r.NextDouble() < 0.7) n.Add(new Obj { t = 3, x = ax, z = az, yaw = (b > 0 ? 180f : 0f), s = 1f, v = r.Next(0, 6) }); // apartmanlar (20x16)
+                            else { n.Add(new Obj { t = 6, x = ax - 4f, z = az, s = 1f }); n.Add(new Obj { t = 6, x = ax + 4f, z = az + 3f, s = 1f }); n.Add(new Obj { t = 7, x = ax, z = az - 4f, s = 1f }); }
+                        }
                     }
                     else if (roll < 0.1) { n.Add(new Obj { t = 14, x = bx, z = bz, s = 1f }); n.Add(new Obj { t = 6, x = bx - 20f, z = bz - 18f, s = 1f }); n.Add(new Obj { t = 6, x = bx + 20f, z = bz + 18f, s = 1f }); }   // havuzlu park
                     else if (roll < 0.2) { n.Add(new Obj { t = 13, x = bx, z = bz - 12f, s = 1f }); n.Add(new Obj { t = 13, x = bx, z = bz + 12f, s = 1f }); }                                   // otopark
