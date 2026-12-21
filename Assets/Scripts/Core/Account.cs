@@ -661,6 +661,7 @@ namespace Kirvana
                 case 4:
                     foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, 1);
                     foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, 1);
+                    foreach (CarDef c in KCars.All) PlayerPrefs.SetInt("own_" + c.model, 1);
                     PlayerPrefs.Save();
                     return "Tüm arabalar senin!";
                 case 6: if (Story.I != null) Story.I.ResetAll(); return "Görevler sıfırlandı.";
