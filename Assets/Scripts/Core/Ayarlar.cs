@@ -14,6 +14,7 @@ namespace Kirvana
         public static bool speedFov = true;    // hizlaninca gorus acisi acilsin
         public static bool en;                 // false = Turkce, true = Ingilizce
         public static bool smoke = true;       // drift dumani
+        public static bool alwaysDay;          // hep gunduz (saat ilerlemez gibi: ogle)
         // ---- erisilebilirlik
         public static bool epi;                // epilepsi guvenli modu: yanip sonen isik / flas yok, yumusak kamera
         public static bool epiAsked;           // ilk acilis uyarisi gosterildi mi
@@ -73,6 +74,7 @@ namespace Kirvana
             autoCenter = PlayerPrefs.GetInt("a_ortala", 1) == 1;
             speedFov = PlayerPrefs.GetInt("a_hizfov", 1) == 1;
             smoke = PlayerPrefs.GetInt("a_duman", 1) == 1;
+            alwaysDay = PlayerPrefs.GetInt("a_hepgunduz", 0) == 1;
             int defLang = Application.systemLanguage == SystemLanguage.Turkish ? 0 : 1;
             en = PlayerPrefs.GetInt("a_dil", defLang) == 1;
             epi = PlayerPrefs.GetInt("e_epi", 0) == 1;
@@ -113,6 +115,7 @@ namespace Kirvana
             PlayerPrefs.SetInt("a_ortala", autoCenter ? 1 : 0);
             PlayerPrefs.SetInt("a_hizfov", speedFov ? 1 : 0);
             PlayerPrefs.SetInt("a_duman", smoke ? 1 : 0);
+            PlayerPrefs.SetInt("a_hepgunduz", alwaysDay ? 1 : 0);
             PlayerPrefs.SetInt("a_dil", en ? 1 : 0);
             btnScale = Mathf.Clamp(btnScale, 0.8f, 1.4f);
             colorBlind = Mathf.Clamp(colorBlind, 0, 2); textSize = Mathf.Clamp(textSize, 0, 2); slow = Mathf.Clamp(slow, 0, 2);

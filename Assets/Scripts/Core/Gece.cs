@@ -25,6 +25,7 @@ namespace Kirvana
             get
             {
                 if (forceMin >= 0) return forceMin;
+                if (Ayarlar.alwaysDay) return 13 * 60;
                 long s = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 return (int)((s + 9 * 60) % 1440);   // acilista sabah olmasin diye kucuk kayma
             }

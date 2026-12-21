@@ -883,7 +883,9 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- buyuk harita
-        public static bool bmInit, bmLegend, bmMoved, bmDown;
+        public static bool bmInit, bmLegend = true, bmMoved, bmDown;
+        static float bmLegH, bmPingT;
+        static Vector3 bmPing;
         public static float bmCx = -5300f, bmCz = 0f, bmHalf = 6900f;
         static Vector2 bmLegScroll, bmDownPos;
 
@@ -993,35 +995,62 @@ namespace Kirvana
             // baslik
             Shadow(new Rect(20 * S, 14 * S, W * 0.6f, 50 * S), "CEYO CITY HARİTASI", St(sLeft, 32), Color.white);
             Shadow(new Rect(20 * S, 56 * S, W * 0.6f, 30 * S), "Kaydır: sürükle  •  Yakınlaştır: iki parmak / + −  •  Dokun: GPS hedefi", St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
-            // lejant paneli
+            // lejant paneli (sagda; satira dokun = haritada orayi goster)
             if (bmLegend)
             {
                 Box(legR, new Color(0.05f, 0.06f, 0.09f, 0.92f));
-                Rect view = new Rect(legR.x + 8 * S, legR.y + 8 * S, legR.width - 16 * S, legR.height - 16 * S);
-                Rect content = new Rect(0, 0, view.width - 24 * S, 46 * 31 * S);
+                Shadow(new Rect(legR.x + 12 * S, legR.y + 4 * S, legR.width - 24 * S, 30 * S), "Dokun: haritada nerede olduğunu göster", St(sLeft, 16, -1, (int)FontStyle.Normal), new Color(1f, 0.85f, 0.3f));
+                Rect view = new Rect(legR.x + 8 * S, legR.y + 36 * S, legR.width - 16 * S, legR.height - 44 * S);
+                Rect content = new Rect(0, 0, view.width - 24 * S, bmLegH > 0f ? bmLegH : 2000 * S);
                 bmLegScroll = DragScroll(view, bmLegScroll, content);
-                float lx = 0f, ly = 0f, lw = content.width;
-                GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
-                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", ls);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM (banka)", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası (F: feribot)", ls);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı · O: otopark", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema · Y: burger · W: yıkama", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.3f, 0.1f), "D", "Dyno · E: ehliyet kursu", ls);
-                LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls);
-                LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls);
-                if (st != null && st.progress < Story.Count)
-                    LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
-                else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "C", "Yan görevler (taksi, teslimat, yarış)", ls);
-                for (int i = 0; i < Shops.Names.Length; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
-                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
-                LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
+                float ly = 0f, lw = content.width;
+                System.Collections.Generic.List<Vector3> one = new System.Collections.Generic.List<Vector3>();
+                System.Func<Vector3, System.Collections.Generic.List<Vector3>> L1 = v => { System.Collections.Generic.List<Vector3> l = new System.Collections.Generic.List<Vector3>(1); l.Add(v); return l; };
+                LegRow(ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", "Sahil kasabası", L1(City.townCenter), g);
+                LegRow(ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring", "Yarış pisti", L1(new Vector3(-120f, 0, -800f)), g);
+                LegRow(ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ zirvesi", "Dağ yolunun en tepesi", L1(City.summit), g);
+                if (City.mtnGrid.Count > 0) LegRow(ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı", "Dağ yarışının başladığı yer", L1(City.mtnGrid[0]), g);
+                if (Economy.I != null) LegRow(ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM", "Bankadaki parana bak / çek", new System.Collections.Generic.List<Vector3>(Economy.I.Atms), g);
+                LegRow(ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası", "Feribotla (F) gidilen ada", L1(City.IslandC), g);
+                LegRow(ref ly, lw, Color.white, "F", "Feribot", "Adaya geçiş iskelesi", L1(City.FerryMain), g);
+                LegRow(ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı", "Araba buluşması", L1(City.MeetC), g);
+                LegRow(ref ly, lw, new Color(0.6f, 0.62f, 0.7f), "O", "Otopark", "Arabanı park et", L1(City.GarageC), g);
+                LegRow(ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema", "Film izle", L1(City.CinemaC), g);
+                LegRow(ref ly, lw, new Color(0.95f, 0.35f, 0.2f), "Y", "Burger", "Arabadan yemek al", L1(City.ThruC), g);
+                LegRow(ref ly, lw, new Color(0.2f, 0.7f, 0.95f), "W", "Oto yıkama", "Arabanı yıka", L1(City.WashC), g);
+                LegRow(ref ly, lw, new Color(0.95f, 0.3f, 0.1f), "D", "Dyno", "Arabanın gücünü ölç", L1(Atolye.DynoC), g);
+                LegRow(ref ly, lw, new Color(0.2f, 0.6f, 1f), "E", "Ehliyet kursu", "Sürüş sınavları", L1(Atolye.KursC), g);
+                System.Collections.Generic.List<Vector3> dr = new System.Collections.Generic.List<Vector3>(), cp = new System.Collections.Generic.List<Vector3>();
+                foreach (City.MtnSite ms in City.mtnSites) { if (ms.kind == City.SiteDrift) dr.Add(ms.c); else if (ms.kind == City.SiteCamp) cp.Add(ms.c); }
+                if (dr.Count > 0) LegRow(ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı", "Rampalı drift alanı", dr, g);
+                if (cp.Count > 0) LegRow(ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe", "Göl ve seyir noktası", cp, g);
+                if (st != null && st.progress < Story.Count && st.giverVisible)
+                    LegRow(ref ly, lw, st.giverColor, st.giverLetter, "Hikâye " + (st.progress + 1) + "/" + Story.Count, "Sıradaki hikâye görevi", L1(st.giverPos), g);
+                if (m != null && !m.external && !m.Busy && m.startPoints.Count > 0)
+                    LegRow(ref ly, lw, new Color(1f, 0.8f, 0.1f), "C", "Yan görevler", "Taksi, teslimat, yarış", new System.Collections.Generic.List<Vector3>(m.startPoints), g);
+                string[] shopDesc = { "Araba satın al", "Arabanı tamir et, aranmayı sil", "Silah ve mermi al", "Arabanı sat / hurdaya ver", "Arabanı çektir", "Spoiler, kit, boya, jant", "Arabalarını sakla", "Oyuncuların arabaları" };
+                if (sh != null)
+                    for (int i = 0; i < Shops.Names.Length; i++)
+                    {
+                        System.Collections.Generic.List<Vector3> sp = new System.Collections.Generic.List<Vector3>();
+                        for (int k = 0; k < sh.pos.Count; k++) if ((int)sh.kinds[k] == i) sp.Add(sh.pos[k]);
+                        if (sp.Count > 0) LegRow(ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], i < shopDesc.Length ? shopDesc[i] : "", sp, g);
+                    }
+                LegRow(ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", "Tutuklanınca buraya gelirsin", L1(g.city.policeSpawn), g);
+                LegRow(ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", "Ölünce buradan başlarsın", L1(g.city.hospitalSpawn), g);
+                if (g.hasWaypoint) LegRow(ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi", "Haritaya dokunarak koyduğun yer", L1(g.waypoint), g);
+                bmLegH = ly + 10 * S;
                 GUI.EndScrollView();
+            }
+            // secilen yeri yanip sonen halkayla goster
+            if (Time.unscaledTime < bmPingT)
+            {
+                Vector2 pp2 = P(bmPing);
+                float a2 = Mathf.Repeat(Time.unscaledTime * 2f, 1f);
+                float rr2 = (30f + 40f * a2) * S;
+                GUI.color = new Color(1f, 1f, 1f, 1f - a2);
+                GUI.DrawTexture(new Rect(pp2.x - rr2, pp2.y - rr2, rr2 * 2, rr2 * 2), tRing);
+                GUI.color = Color.white;
             }
             // alt cubuk: her zaman gorunur
             Box(new Rect(0, by0 - 8 * S, W, bh + 24 * S), new Color(0.04f, 0.05f, 0.07f, 0.78f));
@@ -1036,6 +1065,26 @@ namespace Kirvana
             if (Btn(new Rect(W - 96 * S, by0, 80 * S, bh), "+", St(sBtn, 34))) bmHalf *= 0.6f;
             if (Btn(new Rect(W - 186 * S, by0, 80 * S, bh), "−", St(sBtn, 34))) bmHalf *= 1.6f;
             if (Btn(new Rect(W - 86 * S, 14 * S, 72 * S, 64 * S), "X", St(sBtn, 26))) { bmInit = false; g.SetState(GameState.Playing); }
+        }
+
+        void LegRow(ref float y, float w, Color c, string letter, string title, string desc, System.Collections.Generic.List<Vector3> spots, Game g)
+        {
+            float rh = 52 * S;
+            Rect row = new Rect(0, y, w, rh - 4 * S);
+            Box(row, new Color(1, 1, 1, 0.04f));
+            Blip(new Rect(), new Vector2(18 * S, y + rh * 0.45f), c, 24, letter);
+            Shadow(new Rect(42 * S, y + 2 * S, w - 46 * S, 26 * S), title + (spots != null && spots.Count > 1 ? "  (" + spots.Count + ")" : ""), St(sLeft, 19), Color.white);
+            Shadow(new Rect(42 * S, y + 25 * S, w - 46 * S, 22 * S), desc, St(sLeft, 15, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.7f));
+            if (spots != null && spots.Count > 0 && GUI.Button(row, "", GUIStyle.none) && !dragMoved)
+            {
+                // en yakin olani goster
+                Vector3 pp = g.PlayerPos, best = spots[0];
+                float bd = float.MaxValue;
+                foreach (Vector3 v in spots) { float d = (v - pp).sqrMagnitude; if (d < bd) { bd = d; best = v; } }
+                bmCx = best.x; bmCz = best.z; bmHalf = Mathf.Min(bmHalf, 700f);
+                bmPing = best; bmPingT = Time.unscaledTime + 3f;
+            }
+            y += rh;
         }
 
         void LegendRow(float x, ref float y, float w, Color c, string letter, string text, GUIStyle st)
@@ -3063,6 +3112,7 @@ namespace Kirvana
                 y += 66 * S;
                 ToggleRow(a, ref y, "FPS sayacı", showFps, () => { showFps = !showFps; PlayerPrefs.SetInt("fpsgoster", showFps ? 1 : 0); });
                 ToggleRow(a, ref y, "Drift dumanı", Ayarlar.smoke, () => Ayarlar.smoke = !Ayarlar.smoke);
+                ToggleRow(a, ref y, "Hep gündüz", Ayarlar.alwaysDay, () => Ayarlar.alwaysDay = !Ayarlar.alwaysDay);
                 SettingRow(a, ref y, "Gösterge teması", Ayarlar.GaugeNames[Ayarlar.gauge], () => Ayarlar.gauge--, () => Ayarlar.gauge++);
             }
             else if (setTab == 1)
