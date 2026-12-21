@@ -80,6 +80,11 @@ namespace Kirvana
         readonly Cine liveDir = new Cine();
 
         string msg = ""; float msgT;
+        // kurucu duzenleme: kayittaki arabayi degistir
+        string playPath;
+        bool carPick, edited;
+        float carScroll;
+        CarDef[] pickList;
         Texture2D white;
 
         void Awake()
@@ -181,12 +186,12 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- dosya
-        static string Save(Clip c)
+        static string Save(Clip c, string toPath = null)
         {
             try
             {
                 Directory.CreateDirectory(Dir);
-                string path = Path.Combine(Dir, "kayit_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".ckr");
+                string path = toPath ?? Path.Combine(Dir, "kayit_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".ckr");
                 using (FileStream fs = File.Create(path))
                 using (GZipStream gz = new GZipStream(fs, System.IO.Compression.CompressionLevel.Fastest))
                 using (BinaryWriter w = new BinaryWriter(gz))
@@ -320,7 +325,7 @@ namespace Kirvana
             if (Recording) StopRec();
             Clip c = Load(path);
             if (c == null || c.frames.Count < 2) return "Kayıt açılamadı.";
-            play = c;
+            play = c; playPath = path; carPick = false; edited = false;
             playT = 0f; lastPlayT = 0f; playSpeed = 1f; paused = false;
             ghostRoot = new GameObject("kayit_hayaletleri").transform;
             targetId = 0;
@@ -738,7 +743,7 @@ namespace Kirvana
         }
 
         // ================================================================ arayuz
-        GUIStyle sBtn, sLab, sSmall;
+        GUIStyle sBtn, sLab, sSmall, sSmallBtn;
 
         bool B(Rect r, string t, GUIStyle st = null)
         {
@@ -759,6 +764,7 @@ namespace Kirvana
             if (sBtn == null || Event.current.type == EventType.Layout)
             {
                 sBtn = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(20 * S), fontStyle = FontStyle.Bold };
+                sSmallBtn = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(16 * S), fontStyle = FontStyle.Bold, wordWrap = true };
                 sLab = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(21 * S), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
                 sSmall = new GUIStyle(sLab) { fontSize = Mathf.RoundToInt(17 * S), fontStyle = FontStyle.Normal };
             }
@@ -833,6 +839,21 @@ namespace Kirvana
             GUI.Label(new Rect(mx + 6 * S, ty, mw - 6 * S, 34 * S), TargetName(), sSmall);
             if (B(new Rect(mx, ty + 38 * S, mw * 0.48f, 46 * S), "<")) NextTarget(-1);
             if (B(new Rect(mx + mw * 0.52f, ty + 38 * S, mw * 0.48f, 46 * S), ">")) NextTarget(1);
+            // kurucuya ozel: kayittaki arabayi degistir + kaydet
+            if (Account.I != null && Account.I.IsFounder)
+            {
+                Info tinf;
+                bool tcar = play.info.TryGetValue(targetId, out tinf) && tinf.type == 0;
+                float ey = ty + 92 * S;
+                if (tcar && B(new Rect(mx, ey, mw, 50 * S), carPick ? "LİSTEYİ KAPAT" : "ARABAYI DEĞİŞTİR", sSmallBtn)) { carPick = !carPick; carScroll = 0f; }
+                if (edited && B(new Rect(mx, ey + 56 * S, mw, 50 * S), "KAYDET", sSmallBtn))
+                {
+                    string savedTo = Save(play, playPath);
+                    Say(savedTo != null ? "Kayıt kaydedildi." : "Kaydedilemedi.");
+                    if (savedTo != null) edited = false;
+                }
+                if (carPick && tcar) CarPicker(tinf, W, H, S);
+            }
 
             // serbest kamera: yukari/asagi
             upHold = 0f;
@@ -873,6 +894,64 @@ namespace Kirvana
             float nt = GUI.HorizontalSlider(sl, playT, 0f, Mathf.Max(0.01f, play.Len), track, thumb);
             if (Mathf.Abs(nt - playT) > 0.001f) Seek(nt);
             if (msgT > 0f) Toast(W, H, S);
+        }
+
+        // test kancalari
+        public void TestPick(bool on) { carPick = on; }
+        public string TestSwap(string model)
+        {
+            Info inf; CarDef d = CarLib.Find(model);
+            if (play == null || d == null || !play.info.TryGetValue(targetId, out inf) || inf.type != 0) return "yok";
+            SwapCar(inf, d); carPick = false; return d.name;
+        }
+        public string TestSave() { return Save(play, playPath) != null ? "tamam" : "hata"; }
+
+        void CarPicker(Info tinf, float W, float H, float S)
+        {
+            if (pickList == null)
+            {
+                pickList = CarLib.ForSale();
+                System.Array.Sort(pickList, (a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+            }
+            Rect panel = new Rect(W - 470 * S, 70 * S, 450 * S, H - 70 * S - 140 * S);
+            ui.Add(panel);
+            Box(panel, new Color(0.04f, 0.05f, 0.08f, 0.92f));
+            GUI.Label(new Rect(panel.x + 12 * S, panel.y + 4 * S, panel.width - 24 * S, 40 * S), Loc.T("Kayıttaki araba: ") + TargetName(), sSmall);
+            Rect view = new Rect(panel.x + 8 * S, panel.y + 48 * S, panel.width - 16 * S, panel.height - 56 * S);
+            float rowH = 54 * S;
+            float maxS = Mathf.Max(0f, pickList.Length * rowH - view.height);
+            Event e = Event.current;
+            if (e.type == EventType.MouseDrag && view.Contains(e.mousePosition)) { carScroll = Mathf.Clamp(carScroll - e.delta.y, 0f, maxS); e.Use(); }
+            if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition)) { carScroll = Mathf.Clamp(carScroll + e.delta.y * 30f, 0f, maxS); e.Use(); }
+            GUI.BeginGroup(view);
+            int first = Mathf.Max(0, (int)(carScroll / rowH));
+            int last = Mathf.Min(pickList.Length, first + (int)(view.height / rowH) + 2);
+            for (int i = first; i < last; i++)
+            {
+                CarDef d = pickList[i];
+                Rect row = new Rect(0, i * rowH - carScroll, view.width, rowH - 6 * S);
+                bool cur = d.model == tinf.model;
+                if (cur) Box(row, new Color(1f, 0.8f, 0.2f, 0.5f));
+                if (GUI.Button(row, d.name, sSmallBtn) && !cur) SwapCar(tinf, d);
+            }
+            GUI.EndGroup();
+        }
+
+        void SwapCar(Info tinf, CarDef d)
+        {
+            string oldName = TargetName();
+            tinf.model = d.model;
+            tinf.mods = "";
+            if (tinf.label == oldName) tinf.label = "";
+            Ghost gh;
+            if (ghosts.TryGetValue(tinf.id, out gh))
+            {
+                if (gh.go != null) Destroy(gh.go);
+                ghosts.Remove(tinf.id);
+            }
+            edited = true;
+            cine.Reset();
+            Say("Araba değişti: " + d.name + "  (kalıcı olması için KAYDET)");
         }
 
         void UpDownHold(Rect up, Rect dn, float H)

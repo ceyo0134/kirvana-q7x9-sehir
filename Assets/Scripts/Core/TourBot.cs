@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -63,6 +63,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-harita") >= 0) t.mapOnly = true;
             if (System.Array.IndexOf(a, "-haritayap") >= 0) t.hyOnly = true;
             if (System.Array.IndexOf(a, "-arabalar") >= 0) t.arbOnly = true;
+            if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1480,6 +1481,7 @@ namespace Kirvana
             if (mapOnly) { yield return HaritaTest(); Application.Quit(); yield break; }
             if (hyOnly) { yield return HaritaYapTest(); Application.Quit(); yield break; }
             if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
+            if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -2143,6 +2145,60 @@ namespace Kirvana
 
 
         /// <summary>Arkadas paketi (k_) arabalari: yan yana dizip ekran goruntusu.</summary>
+        /// <summary>Kurucu: kayittaki arabayi degistir, kaydet, yeniden ac.</summary>
+        IEnumerator KayitDuzenTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(1);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            Gece.forceMin = 13 * 60; Hava.forceState = 0;
+            Account.testFounder = true;
+            Vehicle v = CarLib.Spawn(CarLib.Find("t_sedan") ?? CarLib.ForSale()[0], g.PlayerPos + new Vector3(4f, 0.4f, 6f), 0f);
+            yield return W(1f);
+            g.EnterCar(v);
+            yield return W(1f);
+            PutCar(v, City.Node(2, 3) + Vector3.right * 3.5f, Vector3.forward);
+            yield return W(1f);
+            string e = Replay.I.StartRec();
+            float t0 = Time.time;
+            while (Time.time - t0 < 6f) { v.rb.velocity = v.transform.forward * 12f; yield return null; }
+            e = Replay.I.StopRec();
+            v.rb.velocity = Vector3.zero;
+            yield return W(2f);
+            System.Collections.Generic.List<Replay.Header> l = Replay.I.List();
+            L("kayit: " + (e ?? "tamam") + " dosya=" + l.Count);
+            if (l.Count == 0) yield break;
+            e = Replay.I.Play(l[0].path);
+            L("oynat: " + (e ?? "tamam"));
+            Replay.I.SetCamMode(1);
+            yield return W(1.5f);
+            L("once: " + Replay.I.TargetName());
+            yield return Shot("kayit_duzen_0_once");
+            Replay.I.TestPick(true);
+            yield return W(0.8f);
+            yield return Shot("kayit_duzen_1_liste");
+            string nm = Replay.I.TestSwap("k_s_countach");
+            yield return W(1.5f);
+            L("degisti: " + nm + " hedef=" + Replay.I.TargetName());
+            yield return Shot("kayit_duzen_2_sonra");
+            L("kaydet: " + Replay.I.TestSave());
+            Replay.I.StopPlay();
+            yield return W(1f);
+            e = Replay.I.Play(l[0].path);
+            Replay.I.SetCamMode(1);
+            yield return W(1.5f);
+            L("yeniden acildi: " + (e ?? "tamam") + " hedef=" + Replay.I.TargetName());
+            yield return Shot("kayit_duzen_3_yeniden");
+            Replay.I.StopPlay();
+            Account.testFounder = false;
+            L("kayit duzen testi bitti");
+        }
+
         IEnumerator ArabalarTest()
         {
             Game g = Game.I;
