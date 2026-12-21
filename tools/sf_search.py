@@ -25,7 +25,7 @@ Q = {
 }
 if len(sys.argv) > 2 and sys.argv[2].strip():
     Q = json.loads(sys.argv[2])   # istege bagli: {"anahtar": "arama"}
-LIC = ['by', 'cc0']
+LIC = ['by', 'cc0', 'by-sa', 'by-nc', 'by-nc-sa']
 
 def get(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'ceyo-city-asset-search'})
@@ -54,7 +54,7 @@ for key, q in Q.items():
     for r in res:
         if r['uid'] in seen: continue
         seen.add(r['uid']); uniq.append(r)
-    uniq = uniq[:16]
+    uniq = uniq[:24]
     summary[key] = uniq
     # pano: 4x4
     W, H = 320, 240
