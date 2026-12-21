@@ -1032,6 +1032,7 @@ public static class KirvanaBuild
             if (met > 0.7f && sm < 0.1f) { met = 0.3f; sm = 0.6f; }
             if (glass) { sm = 0.96f; }
             else if (n.Contains("chrome") || n.Contains("rim") || n.Contains("alumin") || n.Contains("exhaust")) { met = Mathf.Max(met, 0.85f); sm = Mathf.Max(sm, 0.8f); }
+            else if (n.Contains("paint") && m.mainTexture == null) { sm = 0.42f; met = 0.08f; }      // arkadas paketi (k_): duz boya, aynasiz
             else if (i == paint) { sm = Mathf.Max(sm, m.mainTexture != null ? 0.78f : 0.88f); met = Mathf.Clamp(met, 0.15f, 0.4f); }
             else if (n.Contains("tire") || n.Contains("tyre") || n.Contains("rubber")) { sm = 0.25f; met = 0f; }
             else if (lum < 0.04f) { sm = Mathf.Min(Mathf.Max(sm, 0.3f), 0.45f); }
