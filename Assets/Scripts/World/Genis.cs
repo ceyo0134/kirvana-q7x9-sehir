@@ -398,7 +398,7 @@ namespace Kirvana
             t += Time.unscaledDeltaTime;
             if (t < 0.3f) return;
             t = 0f;
-            if (City.I == null || Game.I == null) return;
+            if (City.I == null || Game.I == null || !Game.I.Loaded) return;
             City.I.GenisTick(Game.I.PlayerPos, 2);
         }
     }

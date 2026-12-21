@@ -65,7 +65,7 @@ namespace Kirvana
         Vector3 respawnAt;
         int nativeW, nativeH;
 
-        public Vector3 PlayerPos { get { return inCar && car != null ? car.transform.position : player.transform.position; } }
+        public Vector3 PlayerPos { get { return inCar && car != null ? car.transform.position : (player != null ? player.transform.position : Vector3.zero); } }
         public Vector3 PlayerVel { get { return inCar && car != null ? car.rb.velocity : (player != null && player.cc != null ? player.cc.velocity : Vector3.zero); } }
 
         public float loadProgress;
