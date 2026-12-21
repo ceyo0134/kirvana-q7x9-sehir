@@ -52,18 +52,15 @@ namespace Kirvana
             new CarDef("k_w_b4e5a4c5", "Ceyo Spor 30", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_b6a04764", "Ceyo Spor 31", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_b9b69099", "Ceyo Sedan 14", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_c548815b", "Ceyo Kompakt 12", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_c657f51f", "Ceyo Spor 32", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_c9b36bc8", "Ceyo Kompakt 13", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_cf851ecb", "Ceyo Kompakt 14", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_d0c64b49", "Ceyo Kompakt 15", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
-            new CarDef("k_w_d38868e3", "Ceyo Spor 33", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_d805bec0", "Ceyo Spor 34", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_d99bb7b0", "Ceyo Spor 35", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_da2a656b", "Ceyo Spor 36", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_dcb6c0e1", "Ceyo Kompakt 16", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_e06683c2", "Ceyo Sedan 16", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_e08f2486", "Ceyo Sedan 17", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
             new CarDef("k_w_e1486bac", "Ceyo Kompakt 17", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_ec0f00b7", "Ceyo Spor 37", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_ee082e41", "Ceyo Spor 38", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
@@ -90,6 +87,6 @@ namespace Kirvana
         };
 
 
-        public static readonly string[] Sport = { "k_w_091551ed", "k_w_0bafa5fd", "k_w_0ede9426", "k_w_1cc15628", "k_w_26b6b60c", "k_w_2935f8fa", "k_w_374890e6", "k_w_3fa89e6b", "k_w_4016c97b", "k_w_40216c29", "k_w_4b5d5bf7", "k_w_505241c8", "k_w_52d13d3b", "k_w_56c780a9", "k_w_66b93b79", "k_w_7655ffbe", "k_w_80b0cdeb", "k_w_82fd2008", "k_w_8bae74bd", "k_w_8ebbd203", "k_w_8f9c9f63", "k_w_a2f62937", "k_w_a6a35613", "k_w_adae2edc", "k_w_b4183ce6", "k_w_b4e5a4c5", "k_w_b6a04764", "k_w_c657f51f", "k_w_d38868e3", "k_w_d805bec0", "k_w_d99bb7b0", "k_w_da2a656b", "k_w_ec0f00b7", "k_w_ee082e41", "k_w_fa3fd5ee", "k_s_malibu", "k_s_apollo", "k_s_s13", "k_s_vgt", "k_s_e92", "k_s_roma", "k_s_s15", "k_s_rx7", "k_s_e34", "k_s_r32", "k_s_c8", "k_s_fiesta", "k_s_mp4", "k_s_r34", "k_s_countach", "k_s_gt500", "k_s_m1", "k_s_gt40", "k_s_a90" };
+        public static readonly string[] Sport = { "k_w_091551ed", "k_w_0bafa5fd", "k_w_0ede9426", "k_w_1cc15628", "k_w_26b6b60c", "k_w_2935f8fa", "k_w_374890e6", "k_w_3fa89e6b", "k_w_4016c97b", "k_w_40216c29", "k_w_4b5d5bf7", "k_w_505241c8", "k_w_52d13d3b", "k_w_56c780a9", "k_w_66b93b79", "k_w_7655ffbe", "k_w_80b0cdeb", "k_w_82fd2008", "k_w_8bae74bd", "k_w_8ebbd203", "k_w_8f9c9f63", "k_w_a2f62937", "k_w_a6a35613", "k_w_adae2edc", "k_w_b4183ce6", "k_w_b4e5a4c5", "k_w_b6a04764", "k_w_c657f51f", "k_w_d805bec0", "k_w_d99bb7b0", "k_w_da2a656b", "k_w_ec0f00b7", "k_w_ee082e41", "k_w_fa3fd5ee", "k_s_malibu", "k_s_apollo", "k_s_s13", "k_s_vgt", "k_s_e92", "k_s_roma", "k_s_s15", "k_s_rx7", "k_s_e34", "k_s_r32", "k_s_c8", "k_s_fiesta", "k_s_mp4", "k_s_r34", "k_s_countach", "k_s_gt500", "k_s_m1", "k_s_gt40", "k_s_a90" };
     }
 }

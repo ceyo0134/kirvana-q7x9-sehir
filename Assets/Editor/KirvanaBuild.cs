@@ -467,6 +467,7 @@ public static class KirvanaBuild
         if (key == "bavaro_m") paintIdx = 0;
         // kitli modellerde otomatik secim tutmayanlar: boya malzemesi adiyla
         if (key == "g_entity_kit" && n > 15) paintIdx = 15;   // kirmizi govde (malzeme adlari anlamsiz)
+        { int ov = PaintOverride(key); if (ov >= 0 && ov < n) paintIdx = ov; }   // tools: gorunur dis yuzeye gore secilmis boya
         TuneCarMats(mats, area, paintIdx);
         FixBavaro(key, mats);
         FixCivil(key, mats);
@@ -612,6 +613,7 @@ public static class KirvanaBuild
         Kirvana.CarMeta meta = root.AddComponent<Kirvana.CarMeta>();
         meta.paint = paintIdx >= 0 ? mats[paintIdx].name : "";
         meta.paintTexKeep = paintIdx >= 0 && mats[paintIdx].mainTexture != null && !string.IsNullOrEmpty(texName[paintIdx]) && Lum(AvgTex(texName[paintIdx])) > 0.5f;
+        if (meta.paintTexKeep && key.StartsWith("k_")) meta.paintGray = GrayPaintTex(key, texName[paintIdx]);
         meta.rims = rimL.ToArray();
         meta.glass = glassL.ToArray();
         meta.heads = headL.ToArray();
@@ -1001,6 +1003,59 @@ public static class KirvanaBuild
             if (s > rs) { rs = s; rim = i; }
         }
         return rim;
+    }
+
+    static Dictionary<string, int> paintOv;
+    static int PaintOverride(string key)
+    {
+        if (paintOv == null)
+        {
+            paintOv = new Dictionary<string, int>();
+            string f = CarDir + "/boya_secim.txt";
+            if (File.Exists(f))
+                foreach (string line in File.ReadAllLines(f))
+                {
+                    string[] a = line.Trim().Split(' ');
+                    int v;
+                    if (a.Length == 2 && int.TryParse(a[1], out v)) paintOv[a[0]] = v;
+                }
+        }
+        int r;
+        return paintOv.TryGetValue(key, out r) ? r : -1;
+    }
+
+    /// <summary>Boyanirken renk carpilsin diye boya dokusunun gri (parlaklik) kopyasi: renkli dokuda boya rengi bozulmasin.</summary>
+    static Texture2D GrayPaintTex(string key, string tex)
+    {
+        string f = CarDir + "/" + tex + ".png";
+        if (!File.Exists(f)) f = CarDir + "/" + tex + ".jpg";
+        if (!File.Exists(f)) return null;
+        Texture2D src = new Texture2D(2, 2);
+        if (!src.LoadImage(File.ReadAllBytes(f))) return null;
+        int w = src.width, h = src.height, st = 1;
+        while (w / st > 512 || h / st > 512) st *= 2;
+        int W2 = Mathf.Max(1, w / st), H2 = Mathf.Max(1, h / st);
+        Color32[] px = src.GetPixels32();
+        float[] L = new float[W2 * H2];
+        double sum = 0;
+        for (int y = 0; y < H2; y++)
+            for (int x = 0; x < W2; x++)
+            {
+                Color32 c = px[(y * st) * w + x * st];
+                float l = (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) / 255f;
+                L[y * W2 + x] = l; sum += l;
+            }
+        float k = 0.92f / Mathf.Max(0.05f, (float)(sum / L.Length));
+        Color32[] o = new Color32[L.Length];
+        for (int i = 0; i < L.Length; i++) { byte v = (byte)Mathf.Clamp(L[i] * k * 255f, 0f, 255f); o[i] = new Color32(v, v, v, 255); }
+        Texture2D t = new Texture2D(W2, H2, TextureFormat.RGBA32, true);
+        t.SetPixels32(o); t.Apply(true);
+        EditorUtility.CompressTexture(t, TextureFormat.ETC2_RGB, 50);
+        string ap = GenMat + "/" + key + "_boya_gri.asset";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(ap) != null) AssetDatabase.DeleteAsset(ap);
+        AssetDatabase.CreateAsset(t, ap);
+        UnityEngine.Object.DestroyImmediate(src);
+        return t;
     }
 
     static int TuneCarMats(Material[] mats, float[] area, int given)

@@ -9,7 +9,8 @@ namespace Kirvana
     public class CarMeta : MonoBehaviour
     {
         public string paint = "";            // boya malzemesinin adi
-        public bool paintTexKeep;            // boya dokusu acik renkli: boyarken doku kalsin (renk carpilir)
+        public bool paintTexKeep;
+        public Texture2D paintGray;          // boya dokusunun gri kopyasi (renkli dokuda boya rengi dogru ciksin)            // boya dokusu acik renkli: boyarken doku kalsin (renk carpilir)
         public string[] rims = new string[0];    // jant malzemeleri
         public string[] glass = new string[0];   // camlar
         public string[] heads = new string[0];   // on farlar (isikli)

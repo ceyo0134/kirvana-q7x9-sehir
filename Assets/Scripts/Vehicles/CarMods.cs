@@ -1226,6 +1226,7 @@ namespace Kirvana
             Color c = m.paint >= 0 ? CarMods.Colors[m.paint] : b.color;
             p.color = new Color(c.r, c.g, c.b, 1f);
             p.mainTexture = (m.paint >= 0 && (meta == null || !meta.paintTexKeep)) ? null : b.mainTexture;
+            if (m.paint >= 0 && meta != null && meta.paintTexKeep && meta.paintGray != null) p.mainTexture = meta.paintGray;
             float met, sm;
             switch (m.finish)
             {
