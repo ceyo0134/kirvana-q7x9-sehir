@@ -24,20 +24,17 @@ namespace Kirvana
             new CarDef("k_w_4016c97b", "Bontiac Bonnevile (paslı)", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_40216c29", "Mugatti Veiron Polis", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_4223fcc8", "Vord Mustank 67", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_4b5d5bf7", "Gaguar C-X75", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_504ce391", "Wolvo V60 Polastar", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
             new CarDef("k_w_505241c8", "Cercedes 300 SL Martı Kapı", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_52320661", "Borsche 911 RWB", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
             new CarDef("k_w_52d13d3b", "Gerrari F430", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_56c780a9", "Mitsubushi Starian", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_5708f2ac", "Cercedes C-Coupe DTM", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_5de32912", "Missan 370Z Z34", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_66b93b79", "Shevrolet Kamaro GS Yarış", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_675e7831", "Hyunday Ionik 5", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
             new CarDef("k_w_7655ffbe", "Rambordini Estoke", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_7a246b18", "KDV Tip 38", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
             new CarDef("k_w_7e359874", "Zkoda Karok", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_80b0cdeb", "Gerrari F40 1987", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_82fd2008", "Roadster 00", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_83bcb308", "Alfa Romero Klasik (paslı)", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_8bae74bd", "Koenigzegg Gemora", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
@@ -52,7 +49,6 @@ namespace Kirvana
             new CarDef("k_w_b4e5a4c5", "Koenigzegg One:1", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_b6a04764", "BNW M3 GTR", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_b9b69099", "Beugeot 405 GLX", 30000, 1400, 6.6f, 215, 1.4f, 34, 0, false),
-            new CarDef("k_w_c657f51f", "Koenigzegg Jezko", 90000, 1400, 9.0f, 285, 1.4f, 34, 0, false),
             new CarDef("k_w_c9b36bc8", "Vord Mustank Hurda", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_cf851ecb", "Missan 370Z RC Fairlaby", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
             new CarDef("k_w_d0c64b49", "Mitsubushi Lanser Evo", 14000, 1400, 5.8f, 185, 1.4f, 34, 0, false),
@@ -87,6 +83,6 @@ namespace Kirvana
         };
 
 
-        public static readonly string[] Sport = { "k_w_091551ed", "k_w_0bafa5fd", "k_w_0ede9426", "k_w_1cc15628", "k_w_26b6b60c", "k_w_2935f8fa", "k_w_374890e6", "k_w_3fa89e6b", "k_w_4016c97b", "k_w_40216c29", "k_w_4b5d5bf7", "k_w_505241c8", "k_w_52d13d3b", "k_w_56c780a9", "k_w_66b93b79", "k_w_7655ffbe", "k_w_80b0cdeb", "k_w_82fd2008", "k_w_8bae74bd", "k_w_8ebbd203", "k_w_8f9c9f63", "k_w_a2f62937", "k_w_a6a35613", "k_w_adae2edc", "k_w_b4183ce6", "k_w_b4e5a4c5", "k_w_b6a04764", "k_w_c657f51f", "k_w_d805bec0", "k_w_d99bb7b0", "k_w_da2a656b", "k_w_ec0f00b7", "k_w_ee082e41", "k_w_fa3fd5ee", "k_s_malibu", "k_s_apollo", "k_s_s13", "k_s_vgt", "k_s_e92", "k_s_roma", "k_s_s15", "k_s_rx7", "k_s_e34", "k_s_r32", "k_s_c8", "k_s_fiesta", "k_s_mp4", "k_s_r34", "k_s_countach", "k_s_gt500", "k_s_m1", "k_s_gt40", "k_s_a90" };
+        public static readonly string[] Sport = { "k_w_091551ed", "k_w_0bafa5fd", "k_w_0ede9426", "k_w_1cc15628", "k_w_26b6b60c", "k_w_2935f8fa", "k_w_374890e6", "k_w_3fa89e6b", "k_w_4016c97b", "k_w_40216c29", "k_w_505241c8", "k_w_52d13d3b", "k_w_56c780a9", "k_w_66b93b79", "k_w_7655ffbe", "k_w_82fd2008", "k_w_8bae74bd", "k_w_8ebbd203", "k_w_8f9c9f63", "k_w_a2f62937", "k_w_a6a35613", "k_w_adae2edc", "k_w_b4183ce6", "k_w_b4e5a4c5", "k_w_b6a04764", "k_w_d805bec0", "k_w_d99bb7b0", "k_w_da2a656b", "k_w_ec0f00b7", "k_w_ee082e41", "k_w_fa3fd5ee", "k_s_malibu", "k_s_apollo", "k_s_s13", "k_s_vgt", "k_s_e92", "k_s_roma", "k_s_s15", "k_s_rx7", "k_s_e34", "k_s_r32", "k_s_c8", "k_s_fiesta", "k_s_mp4", "k_s_r34", "k_s_countach", "k_s_gt500", "k_s_m1", "k_s_gt40", "k_s_a90" };
     }
 }
