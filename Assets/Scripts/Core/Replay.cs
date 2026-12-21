@@ -63,6 +63,7 @@ namespace Kirvana
         public int camMode;            // 0 sinematik, 1 takip, 2 serbest, 3 kaput
         public static readonly string[] CamModes = { "SİNEMATİK", "TAKİP", "SERBEST", "KAPUT" };
         int targetId;
+        bool followMe;
         readonly List<int> targetList = new List<int>();
         Vector3 tPos, tVel, tFwd; bool tCar; float tSize = 4.5f, tRoof = 1.4f; bool tValid;
         readonly Cine cine = new Cine();
@@ -330,7 +331,8 @@ namespace Kirvana
             playT = 0f; lastPlayT = 0f; playSpeed = 1f; paused = false;
             ghostRoot = new GameObject("kayit_hayaletleri").transform;
             targetId = 0;
-            foreach (Ent e in c.frames[0].e) if ((e.fl & 1) != 0) { targetId = e.id; break; }
+            followMe = false;
+            foreach (Ent e in c.frames[0].e) if ((e.fl & 1) != 0) { targetId = e.id; followMe = true; break; }
             if (targetId == 0)
                 foreach (Ent e in c.frames[0].e) { Info inf; if (c.info.TryGetValue(e.id, out inf) && inf.type == 0) { targetId = e.id; break; } }
             if (targetId == 0 && c.frames[0].e.Length > 0) targetId = c.frames[0].e[0].id;
@@ -478,6 +480,13 @@ namespace Kirvana
             float k = b.t > a.t ? Mathf.Clamp01((playT - a.t) / (b.t - a.t)) : 0f;
             bmap.Clear();
             foreach (Ent e in b.e) bmap[e.id] = e;
+            // "ben" takip ediliyorsa ve araba kayit sirasinda degistiyse yeni arabaya gec
+            if (followMe)
+            {
+                bool present = false; int meId = 0;
+                foreach (Ent ea in a.e) { if (ea.id == targetId) present = true; if ((ea.fl & 1) != 0) meId = ea.id; }
+                if (!present && meId != 0 && meId != targetId) { targetId = meId; cine.Reset(); }
+            }
             seen.Clear();
             tCars.Clear(); tPeople.Clear();
             tValid = false;
@@ -561,6 +570,7 @@ namespace Kirvana
             int i = targetList.IndexOf(targetId);
             i = (i + dir + targetList.Count) % targetList.Count;
             targetId = targetList[i];
+            followMe = false;
             cine.Reset();
         }
 
