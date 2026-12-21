@@ -106,5 +106,6 @@ namespace Kirvana
             new CarDef("k_yotoya_mk4_supprrr_pw_edition", "Ceyo MK4 Supprrr Pw", 242000, 1450, 10.0f, 315, 1.5f, 34, 0, true),
         };
 
+        public static readonly string[] Sport = { "k_s_rx7", "k_s_e34", "k_s_r32", "k_s_c8", "k_s_fiesta", "k_s_mp4", "k_s_r34", "k_s_countach", "k_s_gt500", "k_s_m1", "k_s_gt40", "k_s_a90", "k_aodi_a88", "k_aodi_b3_sport", "k_aodi_kabri", "k_aodi_rs6", "k_bmm_n3_gt", "k_burgati_chorin", "k_caliddac_bts_v", "k_doge_challangar", "k_doge_chargar", "k_doge_chargar_69", "k_doge_chargar_69_dt_edition", "k_hunda_crx", "k_lamrgoni_avantokar", "k_lamrgoni_gollard", "k_lamrgoni_murcela", "k_lamrgoni_usur", "k_lord_mustarag", "k_lord_mustarag_e", "k_lord_shel_mustarag", "k_matzerati_grandturis", "k_mutsibisi_evol", "k_nercedes_e_cuope", "k_nercedes_sprint", "k_nercedes_srl", "k_poncitak_fire_formul", "k_porch_911", "k_porch_930", "k_rissan_350s", "k_rissan_350s_ug_edition", "k_rissan_gr34", "k_rissan_gr34_nixmo_edition", "k_rissan_gr35", "k_rissan_t22", "k_saburu_impres_trx_st", "k_tesra_m3", "k_yotaya_a486", "k_yotaya_g86", "k_yotaya_gt86", "k_yotaya_supprrr", "k_yotoya_mk4_supprrr", "k_yotoya_mk4_supprrr_pw_edition" };
     }
 }
