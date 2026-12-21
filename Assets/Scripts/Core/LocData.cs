@@ -429,6 +429,10 @@ namespace Kirvana
             t["Kaydırarak arabayı döndür"] = "Swipe to rotate the car";
             t["BOYA"] = "PAINT";
             t["JANT"] = "WHEELS";
+            t["LEJANT"] = "LEGEND";
+            t["LEJANTI GİZLE"] = "HIDE LEGEND";
+            t["BENİM YERİM"] = "MY LOCATION";
+            t["Kaydır: sürükle  •  Yakınlaştır: iki parmak / + −  •  Dokun: GPS hedefi"] = "Pan: drag  •  Zoom: two fingers / + −  •  Tap: GPS target";
             t["KALİPER"] = "CALIPERS";
             t["SPOYLER"] = "SPOILER";
             t["SÜSPANSİYON"] = "SUSPENSION";
