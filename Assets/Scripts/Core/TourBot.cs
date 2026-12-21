@@ -2023,6 +2023,20 @@ namespace Kirvana
                 yield return Shot("bati_" + i);
                 L("bati nokta " + i + " (" + px[i] + "," + pz[i] + ") aktif parca=" + City.I.GenisActiveCount() + " in=" + City.InWorld(g.PlayerPos));
             }
+            // yeni buyuk harita ekrani
+            g.player.Teleport(new Vector3(-900f, City.GroundHeight(-900f, -39f) + 0.4f, -39f), 270f);
+            yield return W(2f);
+            Hud.bmInit = true; Hud.bmCx = -900f; Hud.bmCz = -39f; Hud.bmHalf = 1100f; Hud.bmLegend = false;
+            g.SetState(GameState.Map);
+            yield return W(1.5f);
+            yield return Shot("harita_ui_0");
+            Hud.bmCx = -5300f; Hud.bmCz = 0f; Hud.bmHalf = 7000f;
+            yield return W(1f);
+            yield return Shot("harita_ui_1");
+            Hud.bmCx = 0f; Hud.bmCz = 0f; Hud.bmHalf = 700f; Hud.bmLegend = true;
+            yield return W(1f);
+            yield return Shot("harita_ui_2");
+            g.SetState(GameState.Playing);
             L("harita testi bitti");
         }
 

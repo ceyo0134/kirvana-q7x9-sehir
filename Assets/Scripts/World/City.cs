@@ -620,6 +620,32 @@ namespace Kirvana
             return new Vector2((p.x - MAP_CX + MAP_RANGE) / (2 * MAP_RANGE), (p.z + MAP_RANGE) / (2 * MAP_RANGE));
         }
 
+        /// <summary>Harita dokusunu GTA tarzi (acik gri-mavi, beyaz yollar) boyar.</summary>
+        public static void StyleMap(Color32[] px)
+        {
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color32 c = px[i];
+                int r = c.r, g = c.g, b = c.b;
+                Color32 o;
+                if (r == 60 && g == 63 && b == 70) o = new Color32(252, 252, 247, 255);                 // yol
+                else if (r == 150 && g == 150 && b == 146) o = new Color32(212, 210, 202, 255);         // kaldirim
+                else if (r == 118 && g == 122 && b == 130) o = new Color32(194, 197, 204, 255);         // arsa
+                else if (r == 82 && g == 86 && b == 100) o = new Color32(148, 154, 172, 255);           // bina
+                else if (r == 96 && g == 100 && b == 108) o = new Color32(174, 176, 184, 255);          // otopark
+                else if ((r == 78 && g == 138 && b == 62) || (r == 88 && g == 130 && b == 60) || (r == 96 && g == 140 && b == 78)) o = new Color32(150, 192, 128, 255);   // park
+                else if ((r == 56 && g == 84 && b == 52) || (r == 64 && g == 96 && b == 58)) o = new Color32(134, 162, 122, 255);       // cevre cimi
+                else if (b > r + 30 && b > g + 5) o = new Color32(98, 152, 212, 255);                   // su
+                else if (r > 225 && g > 225 && b > 225) o = c;                                           // kar
+                else
+                {
+                    float gr = (r + g + b) / 3f;
+                    o = new Color32((byte)Mathf.Min(255, (r * 0.65f + gr * 0.35f) * 1.2f + 14f), (byte)Mathf.Min(255, (g * 0.65f + gr * 0.35f) * 1.2f + 14f), (byte)Mathf.Min(255, (b * 0.65f + gr * 0.35f) * 1.2f + 14f), 255);
+                }
+                px[i] = o;
+            }
+        }
+
         void MakeMap()
         {
             int S = 2560;
@@ -664,6 +690,7 @@ namespace Kirvana
                     if (kinds[bx, bz] == BlockKind.Police) fill(BC(bx) - 6, BC(bz) - 2, BC(bx) + 6, BC(bz) + 10, pol);
                     if (kinds[bx, bz] == BlockKind.Hospital) fill(BC(bx) - 6, BC(bz) - 2, BC(bx) + 6, BC(bz) + 10, hos);
                 }
+            StyleMap(px);
             mapTex = new Texture2D(S, S, TextureFormat.RGB24, false);
             mapTex.wrapMode = TextureWrapMode.Clamp;
             mapTex.filterMode = FilterMode.Bilinear;

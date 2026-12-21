@@ -360,6 +360,7 @@ namespace Kirvana
             for (int j = 0; j <= 8; j++) R(j == 4 ? -651f : (j >= 7 ? GArtX(G_MTN) : G_X0 - 8f), GArtZ(j) - G_ART, WORLD_W + 60f, GArtZ(j) + G_ART, road);
             // uretilen veriyi bellekte tutmayalim: parcalar yaklasinca yeniden uretilir
             for (int i = 0; i < G_COLS; i++) for (int j = 0; j < G_ROWS; j++) { GChunk c = gChunks[i, j]; c.boxes.Clear(); c.trees.Clear(); c.flats.Clear(); }
+            City.StyleMap(px);
             mapTexW = new Texture2D(W, H, TextureFormat.RGB24, false);
             mapTexW.wrapMode = TextureWrapMode.Clamp;
             mapTexW.filterMode = FilterMode.Bilinear;

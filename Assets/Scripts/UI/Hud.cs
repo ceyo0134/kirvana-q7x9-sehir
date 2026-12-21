@@ -883,45 +883,77 @@ namespace Kirvana
         }
 
         // ---------------------------------------------------------------- buyuk harita
-        static bool bigZoom;
+        public static bool bmInit, bmLegend, bmMoved, bmDown;
+        public static float bmCx = -5300f, bmCz = 0f, bmHalf = 6900f;
+        static Vector2 bmLegScroll, bmDownPos;
+
+        void BBlip(Rect r, Vector2 p, Color c, float size, string letter = null)
+        {
+            if (p.x < -40f || p.x > W + 40f || p.y < -40f || p.y > H + 40f) return;
+            Blip(r, p, c, size, letter);
+        }
+
         void BigMap(Game g)
         {
-            Box(new Rect(0, 0, W, H), new Color(0.05f, 0.06f, 0.08f, 0.94f));
-            float size = Mathf.Min(H - 40 * S, W * 0.62f);
-            Rect r = new Rect(20 * S, (H - size) / 2f, size, size);
-            float MR = bigZoom ? 330f : 6900f;
-            float mcx = bigZoom ? 0f : -5300f;
-            City.DrawMap(r, mcx, 0f, MR);
-            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x - mcx + MR) / (2 * MR) * r.width, r.y + (1f - (w.z + MR) / (2 * MR)) * r.height);
-            if (!bigZoom)
+            if (!bmInit) { bmInit = true; bmCx = g.PlayerPos.x; bmCz = g.PlayerPos.z; bmHalf = 1100f; }
+            Event ev0 = Event.current;
+            Box(new Rect(0, 0, W, H), new Color(0.43f, 0.58f, 0.75f, 1f));
+            float L = Mathf.Max(W, H);
+            Rect r = new Rect((W - L) / 2f, (H - L) / 2f, L, L);
+            // iki parmakla yakinlastirma
+            if (ev0.type == EventType.Repaint && Input.touchCount == 2)
             {
-                Blip(r, P(City.townCenter), new Color(0.3f, 0.75f, 1f), 22, "L");
-                Blip(r, P(new Vector3(-120f, 0, -800f)), new Color(1f, 0.3f, 0.3f), 22, "R");
-                Blip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
-                Blip(r, P(City.LotCenter), Shops.Colors[(int)ShopKind.Pazar], 20, "O");
-                foreach (City.MtnSite ms in City.mtnSites) Blip(r, P(ms.c), MtnColor(ms.kind), 18, MtnLetter(ms.kind));
-                if (Economy.I != null) foreach (Vector3 am in Economy.I.Atms) Blip(r, P(am), new Color(0.2f, 0.6f, 1f), 16, "B");
-                if (City.mtnGrid.Count > 0) Blip(r, P(City.mtnGrid[0]), new Color(1f, 0.85f, 0.15f), 18, "Y");
-                Blip(r, P(City.IslandC), new Color(0.95f, 0.85f, 0.5f), 20, "A");
-                Blip(r, P(City.FerryMain), new Color(1f, 1f, 1f), 16, "F");
-                Blip(r, P(City.FerryIsland), new Color(1f, 1f, 1f), 16, "F");
-                Blip(r, P(City.GarageC), new Color(0.6f, 0.62f, 0.7f), 16, "O");
-                Blip(r, P(City.MeetC), new Color(1f, 0.5f, 0.1f), 16, "M");
-                Blip(r, P(City.CinemaC), new Color(0.7f, 0.3f, 0.9f), 16, "S");
-                Blip(r, P(City.ThruC), new Color(0.95f, 0.35f, 0.2f), 16, "Y");
-                Blip(r, P(City.WashC), new Color(0.2f, 0.7f, 0.95f), 16, "W");
-                Blip(r, P(Atolye.DynoC), new Color(0.95f, 0.3f, 0.1f), 16, "D");
-                Blip(r, P(Atolye.KursC), new Color(0.2f, 0.6f, 1f), 16, "E");
+                Touch ta = Input.GetTouch(0), tb = Input.GetTouch(1);
+                float d1 = (ta.position - tb.position).magnitude, d0 = ((ta.position - ta.deltaPosition) - (tb.position - tb.deltaPosition)).magnitude;
+                if (d0 > 2f && d1 > 2f) bmHalf *= d0 / d1;
+            }
+            bmHalf = Mathf.Clamp(bmHalf, 220f, 9500f);
+            float MR = bmHalf;
+            // UI alanlari (haritaya dokunma/surukleme bunlarin ustunde sayilmaz)
+            float bh = 70 * S, by0 = H - bh - 16 * S;
+            Rect legR = new Rect(W - 500 * S, 96 * S, 484 * S, by0 - 96 * S - 12 * S);
+            Rect barR = new Rect(0, by0 - 8 * S, W, bh + 24 * S);
+            Rect topR = new Rect(0, 0, W, 90 * S);
+            // kaydir / dokununca GPS
+            if (ev0.type == EventType.MouseDown) { bmDown = !barR.Contains(ev0.mousePosition) && !topR.Contains(ev0.mousePosition) && !(bmLegend && legR.Contains(ev0.mousePosition)); bmMoved = false; bmDownPos = ev0.mousePosition; }
+            else if (ev0.type == EventType.MouseDrag && bmDown && Input.touchCount < 2)
+            {
+                if ((ev0.mousePosition - bmDownPos).magnitude > 14f * S) bmMoved = true;
+                if (bmMoved) { float k0 = 2f * MR / L; bmCx -= ev0.delta.x * k0; bmCz += ev0.delta.y * k0; }
+            }
+            bmCx = Mathf.Clamp(bmCx, -12000f, 2300f); bmCz = Mathf.Clamp(bmCz, -2000f, 2000f);
+            City.DrawMap(r, bmCx, bmCz, MR);
+            System.Func<Vector3, Vector2> P = w => new Vector2(r.x + (w.x - bmCx + MR) / (2 * MR) * r.width, r.y + (1f - (w.z - bmCz + MR) / (2 * MR)) * r.height);
+            bool bigZoom = false;
+            if (bmHalf < 4200f)
+            {
+                BBlip(r, P(City.townCenter), new Color(0.3f, 0.75f, 1f), 22, "L");
+                BBlip(r, P(new Vector3(-120f, 0, -800f)), new Color(1f, 0.3f, 0.3f), 22, "R");
+                BBlip(r, P(City.summit), new Color(0.9f, 0.9f, 0.95f), 20, "Z");
+                BBlip(r, P(City.LotCenter), Shops.Colors[(int)ShopKind.Pazar], 20, "O");
+                foreach (City.MtnSite ms in City.mtnSites) BBlip(r, P(ms.c), MtnColor(ms.kind), 18, MtnLetter(ms.kind));
+                if (Economy.I != null) foreach (Vector3 am in Economy.I.Atms) BBlip(r, P(am), new Color(0.2f, 0.6f, 1f), 16, "B");
+                if (City.mtnGrid.Count > 0) BBlip(r, P(City.mtnGrid[0]), new Color(1f, 0.85f, 0.15f), 18, "Y");
+                BBlip(r, P(City.IslandC), new Color(0.95f, 0.85f, 0.5f), 20, "A");
+                BBlip(r, P(City.FerryMain), new Color(1f, 1f, 1f), 16, "F");
+                BBlip(r, P(City.FerryIsland), new Color(1f, 1f, 1f), 16, "F");
+                BBlip(r, P(City.GarageC), new Color(0.6f, 0.62f, 0.7f), 16, "O");
+                BBlip(r, P(City.MeetC), new Color(1f, 0.5f, 0.1f), 16, "M");
+                BBlip(r, P(City.CinemaC), new Color(0.7f, 0.3f, 0.9f), 16, "S");
+                BBlip(r, P(City.ThruC), new Color(0.95f, 0.35f, 0.2f), 16, "Y");
+                BBlip(r, P(City.WashC), new Color(0.2f, 0.7f, 0.95f), 16, "W");
+                BBlip(r, P(Atolye.DynoC), new Color(0.95f, 0.3f, 0.1f), 16, "D");
+                BBlip(r, P(Atolye.KursC), new Color(0.2f, 0.6f, 1f), 16, "E");
             }
             Shops sh = Shops.I;
             if (sh != null)
-                for (int i = 0; i < sh.pos.Count; i++) Blip(r, P(sh.pos[i]), Shops.Colors[(int)sh.kinds[i]], 20, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
+                for (int i = 0; i < sh.pos.Count; i++) BBlip(r, P(sh.pos[i]), Shops.Colors[(int)sh.kinds[i]], 20, Shops.Names[(int)sh.kinds[i]].Substring(0, 1));
             Missions m = Missions.I;
             if (m != null && !m.external && !m.Busy)
-                foreach (Vector3 s in m.startPoints) Blip(r, P(s), new Color(1f, 0.8f, 0.1f), 18, "C");
-            Blip(r, P(g.city.policeSpawn), new Color(0.3f, 0.5f, 1f), 16, "P");
-            Blip(r, P(g.city.hospitalSpawn), new Color(1f, 0.35f, 0.35f), 16, "+");
-            foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) Blip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
+                foreach (Vector3 s in m.startPoints) BBlip(r, P(s), new Color(1f, 0.8f, 0.1f), 18, "C");
+            BBlip(r, P(g.city.policeSpawn), new Color(0.3f, 0.5f, 1f), 16, "P");
+            BBlip(r, P(g.city.hospitalSpawn), new Color(1f, 0.35f, 0.35f), 16, "+");
+            foreach (PoliceAI p in PoliceAI.All) if (p != null && !p.leaving) BBlip(r, P(p.transform.position), new Color(1f, 0.15f, 0.15f), 10);
             if (Gps.active && Gps.route.Count > 1)
             {
                 Color rc = Gps.mission ? Gps.color : new Color(0.75f, 0.35f, 1f);
@@ -932,16 +964,16 @@ namespace Kirvana
                 Shadow(new Rect(r.x + 8 * S, r.yMax - 34 * S, r.width, 30 * S), "Rota: " + Mathf.RoundToInt(Gps.total) + " m", St(sLeft, 18), Color.white);
             }
             Story st = Story.I;
-            if (st != null && st.giverVisible) Blip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
+            if (st != null && st.giverVisible) BBlip(r, P(st.giverPos), st.giverColor, 28, st.giverLetter);
             if (m != null && m.raceCps != null)
             {
                 for (int i = Mathf.Max(1, m.raceIdx + 1); i < m.raceCps.Count; i++)
                     Line(P(m.raceCps[i - 1]), P(m.raceCps[i]), 5f * S, new Color(1f, 0.8f, 0.15f, 0.8f));
                 GUI.color = Color.white;
-                for (int i = m.raceIdx + 1; i < m.raceCps.Count; i++) Blip(r, P(m.raceCps[i]), new Color(1f, 0.8f, 0.15f), 18, (i + 1).ToString());
+                for (int i = m.raceIdx + 1; i < m.raceCps.Count; i++) BBlip(r, P(m.raceCps[i]), new Color(1f, 0.8f, 0.15f), 18, (i + 1).ToString());
             }
-            if (m != null && m.hasTarget) Blip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 24, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
-            if (g.hasWaypoint) Blip(r, P(g.waypoint), new Color(0.8f, 0.4f, 1f), 20, "X");
+            if (m != null && m.hasTarget) BBlip(r, P(m.target), new Color(1f, 0.95f, 0.2f), 24, m.raceCps != null ? (m.raceIdx + 1).ToString() : null);
+            if (g.hasWaypoint) BBlip(r, P(g.waypoint), new Color(0.8f, 0.4f, 1f), 20, "X");
             Vector2 pp = P(g.PlayerPos);
             float yaw = g.inCar && g.car != null ? g.car.transform.eulerAngles.y : g.player.transform.eulerAngles.y;
             Matrix4x4 old = GUI.matrix;
@@ -949,54 +981,61 @@ namespace Kirvana
             GUI.DrawTexture(new Rect(pp.x - 14 * S, pp.y - 14 * S, 28 * S, 28 * S), tArrow);
             GUI.matrix = old;
 
-            // dokununca GPS
-            Event e = Event.current;
-            if (e.type == EventType.MouseDown && r.Contains(e.mousePosition))
+            if (ev0.type == EventType.MouseUp && bmDown && !bmMoved)
             {
-                float u = (e.mousePosition.x - r.x) / r.width, v = 1f - (e.mousePosition.y - r.y) / r.height;
-                g.waypoint = new Vector3(u * 2 * MR - MR + mcx, 0f, v * 2 * MR - MR);
+                float u = (ev0.mousePosition.x - r.x) / r.width, v = 1f - (ev0.mousePosition.y - r.y) / r.height;
+                g.waypoint = new Vector3(u * 2 * MR - MR + bmCx, 0f, v * 2 * MR - MR + bmCz);
                 g.hasWaypoint = true;
-                e.Use();
+                bmDown = false;
             }
+            if (ev0.type == EventType.MouseUp) bmDown = false;
 
-            // lejant
-            float lx = r.xMax + 24 * S, ly = 30 * S, lw = W - lx - 20 * S;
-            Shadow(new Rect(lx, ly, lw, 44 * S), "CEYO CITY HARİTASI", St(sLeft, 30), new Color(1f, 0.85f, 0.25f));
-            ly += 50 * S;
-            if (Btn(new Rect(lx, ly, Mathf.Min(lw, 360 * S), 50 * S), bigZoom ? "TÜM BÖLGEYİ GÖSTER" : "ŞEHRE YAKINLAŞ", St(sBtn, 18))) bigZoom = !bigZoom;
-            ly += 60 * S;
-            if (!bigZoom)
+            // baslik
+            Shadow(new Rect(20 * S, 14 * S, W * 0.6f, 50 * S), "CEYO CITY HARİTASI", St(sLeft, 32), Color.white);
+            Shadow(new Rect(20 * S, 56 * S, W * 0.6f, 30 * S), "Kaydır: sürükle  •  Yakınlaştır: iki parmak / + −  •  Dokun: GPS hedefi", St(sLeft, 17, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
+            // lejant paneli
+            if (bmLegend)
             {
-                GUIStyle ls0 = St(sLeft, 19, -1, (int)FontStyle.Normal);
-                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", ls0);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls0);
-                LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls0);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls0);
-                LegendRow(lx, ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM (banka)", ls0);
-                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası (F: feribot)", ls0);
-                LegendRow(lx, ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı · O: otopark", ls0);
-                LegendRow(lx, ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema · Y: burger · W: yıkama", ls0);
-                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.3f, 0.1f), "D", "Dyno · E: ehliyet kursu", ls0);
-                LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls0);
-                LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls0);
+                Box(legR, new Color(0.05f, 0.06f, 0.09f, 0.92f));
+                Rect view = new Rect(legR.x + 8 * S, legR.y + 8 * S, legR.width - 16 * S, legR.height - 16 * S);
+                Rect content = new Rect(0, 0, view.width - 24 * S, 46 * 31 * S);
+                bmLegScroll = DragScroll(view, bmLegScroll, content);
+                float lx = 0f, ly = 0f, lw = content.width;
+                GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
+                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.75f, 1f), "L", "Liman Kasabası", ls);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.3f, 0.3f), "R", "Ceyo Ring yarış pisti", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.9f, 0.9f, 0.95f), "Z", "Dağ yolu zirvesi", ls);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.15f), "Y", "Dağ yarışı başlangıcı", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.2f, 0.6f, 1f), "B", "ATM (banka)", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.85f, 0.5f), "A", "Zıp Adası (F: feribot)", ls);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.5f, 0.1f), "M", "Buluşma alanı · O: otopark", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.7f, 0.3f, 0.9f), "S", "Sinema · Y: burger · W: yıkama", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.95f, 0.3f, 0.1f), "D", "Dyno · E: ehliyet kursu", ls);
+                LegendRow(lx, ref ly, lw, MtnColor(City.SiteDrift), "D", "Dağ Drift Parkı (rampalar)", ls);
+                LegendRow(lx, ref ly, lw, MtnColor(City.SiteCamp), "K", "Kamp / Kulübe / Gölet / Seyir", ls);
+                if (st != null && st.progress < Story.Count)
+                    LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
+                else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "C", "Yan görevler (taksi, teslimat, yarış)", ls);
+                for (int i = 0; i < Shops.Names.Length; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
+                LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
+                LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
+                LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
+                GUI.EndScrollView();
             }
-            GUIStyle ls = St(sLeft, 19, -1, (int)FontStyle.Normal);
-            if (st != null && st.progress < Story.Count)
-            {
-                LegendRow(lx, ref ly, lw, st.giverColor, st.giverLetter, "Hikâye: " + (st.progress + 1) + "/" + Story.Count + (st.active ? " (devam ediyor)" : ""), ls);
-            }
-            else LegendRow(lx, ref ly, lw, new Color(1f, 0.85f, 0.25f), "★", "Hikâye tamamlandı!", ls);
-            LegendRow(lx, ref ly, lw, new Color(1f, 0.8f, 0.1f), "C", "Yan görevler (taksi, teslimat, yarış)", ls);
-            for (int i = 0; i < Shops.Names.Length; i++) LegendRow(lx, ref ly, lw, Shops.Colors[i], Shops.Names[i].Substring(0, 1), Shops.Names[i], ls);
-            LegendRow(lx, ref ly, lw, new Color(0.3f, 0.5f, 1f), "P", "Polis merkezi", ls);
-            LegendRow(lx, ref ly, lw, new Color(1f, 0.35f, 0.35f), "+", "Hastane", ls);
-            LegendRow(lx, ref ly, lw, new Color(0.8f, 0.4f, 1f), "X", "GPS hedefi (haritaya dokun)", ls);
-            // dugmeler hep ekranin altinda sabit (lejant uzasa da kaybolmaz)
-            float bw = Mathf.Min((lw - 12 * S) / 2f, 300 * S), by = H - 92 * S;
-            if (Btn(new Rect(lx, by, bw, 74 * S), "KAPAT", sBtn)) g.SetState(GameState.Playing);
-            if (g.hasWaypoint && Btn(new Rect(lx + bw + 12 * S, by, bw, 74 * S), "GPS SİL", sBtn)) g.hasWaypoint = false;
-            // sag ust kosede de kapatma
-            if (Btn(new Rect(W - 86 * S, 14 * S, 72 * S, 64 * S), "X", St(sBtn, 26))) g.SetState(GameState.Playing);
+            // alt cubuk: her zaman gorunur
+            Box(new Rect(0, by0 - 8 * S, W, bh + 24 * S), new Color(0.04f, 0.05f, 0.07f, 0.78f));
+            float bx = 16 * S, bw2 = 190 * S;
+            if (Btn(new Rect(bx, by0, bw2, bh), "KAPAT", sBtn)) { bmInit = false; g.SetState(GameState.Playing); return; }
+            bx += bw2 + 10 * S;
+            if (Btn(new Rect(bx, by0, bw2, bh), "BENİM YERİM", St(sBtn, 20))) { bmCx = g.PlayerPos.x; bmCz = g.PlayerPos.z; bmHalf = 1100f; }
+            bx += bw2 + 10 * S;
+            if (Btn(new Rect(bx, by0, bw2, bh), bmLegend ? "LEJANTI GİZLE" : "LEJANT", St(sBtn, 20))) bmLegend = !bmLegend;
+            bx += bw2 + 10 * S;
+            if (g.hasWaypoint && Btn(new Rect(bx, by0, bw2, bh), "GPS SİL", St(sBtn, 20))) g.hasWaypoint = false;
+            if (Btn(new Rect(W - 96 * S, by0, 80 * S, bh), "+", St(sBtn, 34))) bmHalf *= 0.6f;
+            if (Btn(new Rect(W - 186 * S, by0, 80 * S, bh), "−", St(sBtn, 34))) bmHalf *= 1.6f;
+            if (Btn(new Rect(W - 86 * S, 14 * S, 72 * S, 64 * S), "X", St(sBtn, 26))) { bmInit = false; g.SetState(GameState.Playing); }
         }
 
         void LegendRow(float x, ref float y, float w, Color c, string letter, string text, GUIStyle st)
