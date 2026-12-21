@@ -431,6 +431,8 @@ namespace Kirvana
             t["JANT"] = "WHEELS";
             t["LEJANT"] = "LEGEND";
             t["ARABAYI DEĞİŞTİR"] = "CHANGE CAR";
+            t["ARABA DEĞİŞ"] = "SWAP CAR";
+            t["Kayıt sürüyor • arabayı seç"] = "Recording • pick a car";
             t["LİSTEYİ KAPAT"] = "CLOSE LIST";
             t["Kayıttaki araba: "] = "Car in replay: ";
             t["Kayıt kaydedildi."] = "Replay saved.";

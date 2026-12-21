@@ -82,7 +82,8 @@ namespace Kirvana
         string msg = ""; float msgT;
         // kurucu duzenleme: kayittaki arabayi degistir
         string playPath;
-        bool carPick, edited;
+        bool carPick, edited, liveSwap;
+        float liveScroll;
         float carScroll;
         CarDef[] pickList;
         Texture2D white;
@@ -798,6 +799,16 @@ namespace Kirvana
                     GUI.Label(new Rect(cr.x + 14 * S, cr.y, bw - 14 * S, bh), Loc.T("SİNEMA"), sLab);
                     if (GUI.Button(cr, "", GUIStyle.none)) ToggleLiveCine();
                 }
+                // kurucuya ozel: kayit surerken arabayi aninda degistir (kayit durmaz)
+                if (rec != null && g.inCar && g.car != null && Account.I != null && Account.I.IsFounder)
+                {
+                    Rect sr = new Rect(x, y + 2 * (bh + 8 * S), bw, bh);
+                    Box(sr, liveSwap ? new Color(0.95f, 0.65f, 0.1f, 0.9f) : new Color(0.15f, 0.1f, 0.35f, 0.8f));
+                    GUI.Label(new Rect(sr.x + 10 * S, sr.y, bw - 10 * S, bh), Loc.T("ARABA DEĞİŞ"), sLab);
+                    if (GUI.Button(sr, "", GUIStyle.none)) { liveSwap = !liveSwap; }
+                    if (liveSwap) LiveSwapPanel(g, W, H, S);
+                }
+                else liveSwap = false;
             }
             if (msgT > 0f && g.state != GameState.Title) Toast(W, H, S);
         }
@@ -905,6 +916,61 @@ namespace Kirvana
             SwapCar(inf, d); carPick = false; return d.name;
         }
         public string TestSave() { return Save(play, playPath) != null ? "tamam" : "hata"; }
+
+        void LiveSwapPanel(Game g, float W, float H, float S)
+        {
+            if (pickList == null)
+            {
+                pickList = CarLib.ForSale();
+                System.Array.Sort(pickList, (a, b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+            }
+            Rect panel = new Rect(W * 0.5f - 230 * S, 70 * S, 460 * S, H * 0.62f);
+            Box(panel, new Color(0.04f, 0.05f, 0.08f, 0.9f));
+            GUI.Label(new Rect(panel.x + 12 * S, panel.y + 2 * S, panel.width - 24 * S, 40 * S), Loc.T("Kayıt sürüyor • arabayı seç"), sSmall);
+            Rect view = new Rect(panel.x + 8 * S, panel.y + 44 * S, panel.width - 16 * S, panel.height - 52 * S);
+            float rowH = 52 * S;
+            float maxS = Mathf.Max(0f, pickList.Length * rowH - view.height);
+            Event e = Event.current;
+            if (e.type == EventType.MouseDrag && view.Contains(e.mousePosition)) { liveScroll = Mathf.Clamp(liveScroll - e.delta.y, 0f, maxS); e.Use(); }
+            if (e.type == EventType.ScrollWheel && view.Contains(e.mousePosition)) { liveScroll = Mathf.Clamp(liveScroll + e.delta.y * 30f, 0f, maxS); e.Use(); }
+            GUI.BeginGroup(view);
+            int first = Mathf.Max(0, (int)(liveScroll / rowH));
+            int last = Mathf.Min(pickList.Length, first + (int)(view.height / rowH) + 2);
+            for (int i = first; i < last; i++)
+            {
+                CarDef d = pickList[i];
+                Rect row = new Rect(0, i * rowH - liveScroll, view.width, rowH - 6 * S);
+                bool cur = g.car != null && g.car.def != null && g.car.def.model == d.model;
+                if (cur) Box(row, new Color(1f, 0.8f, 0.2f, 0.5f));
+                if (GUI.Button(row, d.name, sSmallBtn) && !cur) { LiveSwap(d); liveSwap = false; }
+            }
+            GUI.EndGroup();
+        }
+
+        /// <summary>Kurucu: surulen arabayi ayni yer/yon/hizla baska arabayla degistirir. Kayit durmaz.</summary>
+        public string LiveSwap(CarDef d)
+        {
+            Game g = Game.I;
+            if (g == null || !g.inCar || g.car == null || d == null) return "yok";
+            Vehicle old = g.car;
+            Vector3 p = old.transform.position;
+            Quaternion r = old.transform.rotation;
+            Vector3 vel = old.rb != null ? old.rb.velocity : Vector3.zero, ang = old.rb != null ? old.rb.angularVelocity : Vector3.zero;
+            foreach (Collider c in old.GetComponentsInChildren<Collider>()) c.enabled = false;
+            old.SetPlayer(false);
+            g.car = null; g.inCar = false;
+            Vehicle nv = CarLib.Spawn(d, p + Vector3.up * 0.12f, r.eulerAngles.y);
+            if (nv == null) { g.EnterCar(old); return "yok"; }
+            nv.transform.rotation = r;
+            nv.owned = Shops.Owned(d.model);
+            if (nv.owned) { try { CarMods.Apply(nv, CarMods.Load(d.model)); } catch (Exception) { } }
+            g.EnterCar(nv);
+            nv.engineOn = true;
+            if (nv.rb != null) { nv.rb.velocity = vel; nv.rb.angularVelocity = ang; }
+            Destroy(old.gameObject);
+            Say(d.name);
+            return d.name;
+        }
 
         void CarPicker(Info tinf, float W, float H, float S)
         {

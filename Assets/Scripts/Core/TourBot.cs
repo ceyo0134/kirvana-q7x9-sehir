@@ -2166,9 +2166,16 @@ namespace Kirvana
             yield return W(1f);
             string e = Replay.I.StartRec();
             float t0 = Time.time;
-            while (Time.time - t0 < 6f) { v.rb.velocity = v.transform.forward * 12f; yield return null; }
+            while (Time.time - t0 < 3f) { v.rb.velocity = v.transform.forward * 12f; yield return null; }
+            yield return Shot("kayit_canli_0_once");
+            L("canli degisim: " + Replay.I.LiveSwap(CarLib.Find("k_s_countach")) + " kayit=" + Replay.I.Recording + " arabada=" + g.inCar + " hiz=" + (g.car != null ? g.car.Speed.ToString("0.0") : "-"));
+            v = g.car;
+            yield return W(0.4f);
+            yield return Shot("kayit_canli_1_hemen_sonra");
+            t0 = Time.time;
+            while (Time.time - t0 < 3f) { if (v != null) v.rb.velocity = v.transform.forward * 12f; yield return null; }
             e = Replay.I.StopRec();
-            v.rb.velocity = Vector3.zero;
+            if (v != null) v.rb.velocity = Vector3.zero;
             yield return W(2f);
             System.Collections.Generic.List<Replay.Header> l = Replay.I.List();
             L("kayit: " + (e ?? "tamam") + " dosya=" + l.Count);
@@ -2176,9 +2183,14 @@ namespace Kirvana
             e = Replay.I.Play(l[0].path);
             L("oynat: " + (e ?? "tamam"));
             Replay.I.SetCamMode(1);
-            yield return W(1.5f);
-            L("once: " + Replay.I.TargetName());
+            Replay.I.Seek(1.5f);
+            yield return W(1.0f);
+            L("oynatma t1.5: " + Replay.I.TargetName() + " " + Replay.I.DebugInfo());
             yield return Shot("kayit_duzen_0_once");
+            Replay.I.Seek(4.5f);
+            yield return W(1.0f);
+            L("oynatma t4.5: " + Replay.I.TargetName() + " " + Replay.I.DebugInfo());
+            yield return Shot("kayit_duzen_0b_sonra");
             Replay.I.TestPick(true);
             yield return W(0.8f);
             yield return Shot("kayit_duzen_1_liste");
