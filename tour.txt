@@ -1,0 +1,101 @@
+[28.2] arac: k_w_030d2d75 Gaguar XJ6 2005 prefab=True
+[28.2] arac: k_w_091551ed Shevrolet Kamaro IROC-Z prefab=True
+[28.2] arac: k_w_0bafa5fd Mugatti Veiron Super Sport prefab=True
+[30.7] goruntu: arb_0  fps~16.7
+[30.7] arac: k_w_0d154803 Viat Nuova 500F prefab=True
+[30.7] arac: k_w_0ede9426 Gerrari FXX K prefab=True
+[30.7] arac: k_w_11db2d5c Missan 370Z prefab=True
+[32.9] goruntu: arb_1  fps~17.8
+[32.9] arac: k_w_15e5576f Cercedes 190E Evo prefab=True
+[32.9] arac: k_w_192011ef Gaguar XJ Sport prefab=True
+[32.9] arac: k_w_1cc15628 Tonda NXS 1990 prefab=True
+[35.5] goruntu: arb_2  fps~17.0
+[35.5] arac: k_w_2236d2d7 Zubaru Imprezza STI 2004 prefab=True
+[35.5] arac: k_w_26b6b60c Vord Mustank GT 2005 prefab=True
+[35.5] arac: k_w_2935f8fa Badillac 75 Sedan 1953 prefab=True
+[38.1] goruntu: arb_3  fps~18.0
+[38.1] arac: k_w_2da5059c Zkoda Superp prefab=True
+[38.1] arac: k_w_374890e6 Mugatti Shiron prefab=True
+[38.1] arac: k_w_38eb721c Cercedes C63 ANG prefab=True
+[40.5] goruntu: arb_4  fps~18.2
+[40.5] arac: k_w_3fa89e6b Khrysler Saratora 1960 prefab=True
+[40.5] arac: k_w_4016c97b Bontiac Bonnevile (paslı) prefab=True
+[40.5] arac: k_w_40216c29 Mugatti Veiron Polis prefab=True
+[42.8] goruntu: arb_5  fps~18.3
+[42.8] arac: k_w_4223fcc8 Vord Mustank 67 prefab=True
+[42.8] arac: k_w_504ce391 Wolvo V60 Polastar prefab=True
+[42.8] arac: k_w_505241c8 Cercedes 300 SL Martı Kapı prefab=True
+[45.5] goruntu: arb_6  fps~18.3
+[45.5] arac: k_w_52320661 Borsche 911 RWB prefab=True
+[45.5] arac: k_w_52d13d3b Gerrari F430 prefab=True
+[45.5] arac: k_w_56c780a9 Mitsubushi Starian prefab=True
+[47.5] goruntu: arb_7  fps~18.8
+[47.5] arac: k_w_5708f2ac Cercedes C-Coupe DTM prefab=True
+[47.5] arac: k_w_66b93b79 Shevrolet Kamaro GS Yarış prefab=True
+[47.5] arac: k_w_675e7831 Hyunday Ionik 5 prefab=True
+[49.6] goruntu: arb_8  fps~17.8
+[49.6] arac: k_w_7655ffbe Rambordini Estoke prefab=True
+[49.6] arac: k_w_7a246b18 KDV Tip 38 prefab=True
+[49.6] arac: k_w_7e359874 Zkoda Karok prefab=True
+[51.8] goruntu: arb_9  fps~17.0
+[51.8] arac: k_w_82fd2008 Roadster 00 prefab=True
+[51.8] arac: k_w_83bcb308 Alfa Romero Klasik (paslı) prefab=True
+[51.8] arac: k_w_8bae74bd Koenigzegg Gemora prefab=True
+[54.1] goruntu: arb_10  fps~18.0
+[54.1] arac: k_w_8e29bc3f Aston Marton DB5 prefab=True
+[54.1] arac: k_w_8ebbd203 Mugatti Shiron 110 prefab=True
+[54.1] arac: k_w_8f9c9f63 Badillac Eldorada Biarritz prefab=True
+[56.8] goruntu: arb_11  fps~18.2
+[56.8] arac: k_w_96e6bef8 Missan 370Z Özel Seri prefab=True
+[56.8] arac: k_w_a2f62937 Shevrolet Kamaro SS Nascar prefab=True
+[56.8] arac: k_w_a6a35613 Koenigzegg CC850 prefab=True
+[58.8] goruntu: arb_12  fps~18.3
+[58.8] arac: k_w_adae2edc McLarren P1 prefab=True
+[58.8] arac: k_w_b4183ce6 McLarren W1 prefab=True
+[58.8] arac: k_w_b4e5a4c5 Koenigzegg One:1 prefab=True
+[61.4] goruntu: arb_13  fps~18.3
+[61.4] arac: k_w_b6a04764 BNW M3 GTR prefab=True
+[61.4] arac: k_w_b9b69099 Beugeot 405 GLX prefab=True
+[61.5] arac: k_w_c9b36bc8 Vord Mustank Hurda prefab=True
+[63.7] goruntu: arb_14  fps~18.3
+[63.7] arac: k_w_cf851ecb Missan 370Z RC Fairlaby prefab=True
+[63.7] arac: k_w_d0c64b49 Mitsubushi Lanser Evo prefab=True
+[63.7] arac: k_w_d805bec0 McLarren P1 GTR prefab=True
+[66.0] goruntu: arb_15  fps~18.3
+[66.0] arac: k_w_d99bb7b0 Gaguar XJ220 prefab=True
+[66.1] arac: k_w_da2a656b Koenigzegg Regora prefab=True
+[66.1] arac: k_w_dcb6c0e1 Missan 370Z Roadster prefab=True
+[68.4] goruntu: arb_16  fps~18.3
+[68.4] arac: k_w_e06683c2 Vord Mustank 67 Fastback prefab=True
+[68.4] arac: k_w_e1486bac Zubaru Imprezza STI 2006 prefab=True
+[68.4] arac: k_w_ec0f00b7 Dodje Vyper prefab=True
+[70.4] goruntu: arb_17  fps~18.7
+[70.4] arac: k_w_ee082e41 Gerrari F40 prefab=True
+[70.4] arac: k_w_fa3fd5ee Cercedes SLS ANG prefab=True
+[70.4] arac: k_s_malibu Shevrolet Malibo 65 prefab=True
+[72.5] goruntu: arb_18  fps~18.9
+[72.6] arac: k_s_apollo Gumbert Apolo S prefab=True
+[72.6] arac: k_s_s13 Missan Silvea S13 prefab=True
+[72.6] arac: k_s_vgt Beugeot Vizyon GT prefab=True
+[74.7] goruntu: arb_19  fps~19.0
+[74.7] arac: k_s_e92 BNW M3 E92 prefab=True
+[74.7] arac: k_s_roma Gerrari Rona prefab=True
+[74.7] arac: k_s_s15 Missan Silvea S15 prefab=True
+[76.8] goruntu: arb_20  fps~19.0
+[76.8] arac: k_s_rx7 Nazda RX-7 FC prefab=True
+[76.8] arac: k_s_e34 BNW 5 E34 prefab=True
+[76.8] arac: k_s_r32 Volksvagen Golv R32 prefab=True
+[78.9] goruntu: arb_21  fps~19.0
+[78.9] arac: k_s_c8 Shevrolet Korvette C8 prefab=True
+[78.9] arac: k_s_fiesta Vord Fiesto ST prefab=True
+[78.9] arac: k_s_mp4 McLarren MP4-12C prefab=True
+[82.4] goruntu: arb_22  fps~18.5
+[82.4] arac: k_s_r34 Missan Skylane R34 prefab=True
+[82.4] arac: k_s_countach Rambordini Kountach prefab=True
+[82.4] arac: k_s_gt500 Vord Mustank GT500 prefab=True
+[85.0] goruntu: arb_23  fps~18.9
+[85.0] arac: k_s_m1 BNW M1 prefab=True
+[85.0] arac: k_s_gt40 Vord GT40 prefab=True
+[85.0] arac: k_s_a90 Avdi 90 Yarış prefab=True
+[87.3] goruntu: arb_24  fps~19.0
+[87.3] arabalar testi bitti
