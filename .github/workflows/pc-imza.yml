@@ -1,0 +1,31 @@
+name: PC imza anahtari
+
+# Bir kez calisir: PC imza anahtarini uretir (varsa dokunmaz) ve ACIK anahtari "pc-anahtar" dalina yazar.
+on:
+  workflow_dispatch:
+  push:
+    branches: [pc]
+    paths: ['.github/workflows/pc-imza.yml', '.github/scripts/pc-imza.sh']
+
+permissions:
+  contents: write
+
+concurrency: pc-imza
+
+jobs:
+  anahtar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          URET: 1
+        run: |
+          bash .github/scripts/pc-imza.sh "$RUNNER_TEMP/pc.pem"
+          mkdir a; openssl pkey -in "$RUNNER_TEMP/pc.pem" -pubout -out a/pc_acik.pem; rm -f "$RUNNER_TEMP/pc.pem"
+          cat a/pc_acik.pem
+          cd a; git init -q; git checkout -q -b pc-anahtar; git add pc_acik.pem
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "acik anahtar"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pc-anahtar
