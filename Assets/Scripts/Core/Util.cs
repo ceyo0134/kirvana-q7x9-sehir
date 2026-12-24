@@ -69,7 +69,7 @@ namespace Kirvana
             m = new Material(cutout);
             Texture2D t = Resources.Load<Texture2D>("Tex/agac");
             if (t != null) m.mainTexture = t;
-            m.color = UnityEngine.Color.white;
+            m.color = new UnityEngine.Color(0.74f, 0.80f, 0.70f);
             m.EnableKeyword("_ALPHATEST_ON");
             m.EnableKeyword("_YAPRAK");
             m.SetFloat("_Cutoff", 0.45f);
