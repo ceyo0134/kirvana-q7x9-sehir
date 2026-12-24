@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: test-goruntu
+  group: test-goruntu-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -106,7 +106,7 @@ jobs:
           chmod +x "$EXE"
           mkdir -p shots
           export LIBGL_ALWAYS_SOFTWARE=1
-          if [ "${{ inputs.mod }}" = "spoyler" ] || [ "${{ inputs.mod }}" = "kit" ] || [ "${{ inputs.mod }}" = "dunya" ] || [ "${{ inputs.mod }}" = "logo" ] || [ "${{ inputs.mod }}" = "yeni" ] || [ "${{ inputs.mod }}" = "modifiye" ] || [ "${{ inputs.mod }}" = "ceyo" ] || [ "${{ inputs.mod }}" = "gorunum" ] || [ "${{ inputs.mod }}" = "harita" ] || [ "${{ inputs.mod }}" = "haritayap" ] || [ "${{ inputs.mod }}" = "arabalar" ] || [ "${{ inputs.mod }}" = "kayit" ]; then
+          if [ "${{ inputs.mod }}" = "spoyler" ] || [ "${{ inputs.mod }}" = "kit" ] || [ "${{ inputs.mod }}" = "dunya" ] || [ "${{ inputs.mod }}" = "logo" ] || [ "${{ inputs.mod }}" = "yeni" ] || [ "${{ inputs.mod }}" = "modifiye" ] || [ "${{ inputs.mod }}" = "ceyo" ] || [ "${{ inputs.mod }}" = "gorunum" ] || [ "${{ inputs.mod }}" = "harita" ] || [ "${{ inputs.mod }}" = "haritayap" ] || [ "${{ inputs.mod }}" = "arabalar" ] || [ "${{ inputs.mod }}" = "kayit" ] || [ "${{ inputs.mod }}" = "kalite" ]; then
             timeout 2400 xvfb-run -a -s "-screen 0 800x450x24" "$EXE" -tour -${{ inputs.mod }} -shotdir "$PWD/shots" -screen-width 800 -screen-height 450 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
             ls shots | wc -l
             exit 0
@@ -129,4 +129,5 @@ jobs:
           git checkout -q -b shots
           git add -A
           git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "test ${{ github.run_number }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots
+          HEDEF=shots; [ "${{ github.ref_name }}" = "main" ] || HEDEF="shots-${{ github.ref_name }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "shots:$HEDEF"

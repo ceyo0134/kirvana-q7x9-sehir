@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -65,6 +65,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-arabalar") >= 0) t.arbOnly = true;
             if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
+            if (System.Array.IndexOf(a, "-kalite") >= 0) t.kalOnly = true;
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -1483,6 +1484,7 @@ namespace Kirvana
             if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
             if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
+            if (kalOnly) { yield return KaliteTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
             L("insan prefab sayisi: " + Resources.LoadAll<GameObject>("People").Length + "  araba prefab: " + Resources.LoadAll<GameObject>("Cars").Length);
@@ -1954,6 +1956,55 @@ namespace Kirvana
 
 
         /// <summary>Kalite kademelerini gece/gunduz yan yana ekran goruntusuyle karsilastirir (renk, gece gorusu, yansima).</summary>
+        /// <summary>Goruntu kalitesi karsilastirmasi: ayni yerler, ayni saatler. Once/sonra farki gormek icin.</summary>
+        IEnumerator KaliteTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            if (!g.inCar && g.startCar != null) g.EnterCar(g.startCar);
+            yield return W(1f);
+            Vehicle v = g.car;
+            if (v == null) { L("araba yok"); yield break; }
+            v.health = 1000f;
+            int[] qs = { 2, 3, 0 };
+            foreach (int q in qs)
+            {
+                g.ApplyQuality(q);
+                Hava.forceState = 0; Gece.forceMin = 13 * 60;
+                yield return W(3f);
+                string k = "kal_q" + q + "_";
+                yield return ChaseShot(k + "1_cadde", v, City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), Vector3.forward);
+                Cam(v.transform.position + v.transform.forward * 4.6f + v.transform.right * 3.2f + Vector3.up * 1.1f, v.transform.position + Vector3.up * 0.55f);
+                yield return W(0.6f);
+                yield return Shot(k + "2_araba");
+                if (q == 0) continue;
+                yield return ChaseShot(k + "3_dukkan", v, City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), Vector3.right);
+                if (q == 2)
+                {
+                    List<Vector3> hp = City.outRoads[0].pts;
+                    yield return ChaseShot(k + "4_otoban", v, hp[hp.Count / 3], hp[hp.Count / 3 + 2] - hp[hp.Count / 3]);
+                    List<Vector3> mp = City.mountain.pts;
+                    yield return ChaseShot(k + "5_dag", v, mp[mp.Count / 2], mp[mp.Count / 2 + 3] - mp[mp.Count / 2]);
+                }
+                Gece.forceMin = 17 * 60 + 25; yield return W(3.5f);
+                yield return ChaseShot(k + "6_aksam", v, City.Node(1, 3) + new Vector3(24f, 0f, -3.5f), Vector3.right);
+                Gece.forceMin = 23 * 60; yield return W(3.5f);
+                yield return ChaseShot(k + "7_gece", v, City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), Vector3.forward);
+                Hava.forceState = 2; yield return W(6f);
+                yield return ChaseShot(k + "8_yagmur", v, City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), Vector3.right);
+                Cam(v.transform.position - v.transform.forward * 4.6f + v.transform.right * 3f + Vector3.up * 1.2f, v.transform.position + Vector3.up * 0.55f);
+                yield return W(0.6f);
+                yield return Shot(k + "9_araba_gece");
+            }
+            Gece.forceMin = -1; Hava.forceState = -1;
+            L("kalite testi bitti");
+        }
+
         IEnumerator GorunumTest()
         {
             Game g = Game.I;
