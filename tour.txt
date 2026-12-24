@@ -1,0 +1,45 @@
+[43.6] kal_q2_1_cadde: araba=(-35.5, 0.5, -171.0) zemin=0.0
+[46.3] goruntu: kal_q2_1_cadde  fps~16.7
+[46.3] ISTATISTIK kal_q2_1_cadde: gorunur renderer=675 (statik 311, iskeletli 2)  malzeme cizimi~1285  dinamik ucgen=1259369
+[47.3] goruntu: kal_q2_2_araba  fps~19.1
+[49.2] kal_q2_3_dukkan: araba=(-171.0, 0.1, 113.5) zemin=0.0
+[50.1] goruntu: kal_q2_3_dukkan  fps~18.4
+[50.1] ISTATISTIK kal_q2_3_dukkan: gorunur renderer=448 (statik 289, iskeletli 1)  malzeme cizimi~906  dinamik ucgen=750260
+[50.7] kal_q2_4_otoban: araba=(-640.0, 0.3, 338.3) zemin=0.0
+[51.1] goruntu: kal_q2_4_otoban  fps~18.6
+[51.1] ISTATISTIK kal_q2_4_otoban: gorunur renderer=177 (statik 126, iskeletli 0)  malzeme cizimi~360  dinamik ucgen=593661
+[52.4] kal_q2_5_dag: araba=(-139.1, 143.1, 1284.8) zemin=143.0
+[52.7] goruntu: kal_q2_5_dag  fps~17.1
+[52.7] ISTATISTIK kal_q2_5_dag: gorunur renderer=23 (statik 6, iskeletli 0)  malzeme cizimi~60  dinamik ucgen=394347
+[59.0] kal_q2_6_aksam: araba=(-171.0, 0.0, -42.5) zemin=0.0
+[59.4] goruntu: kal_q2_6_aksam  fps~16.7
+[59.4] ISTATISTIK kal_q2_6_aksam: gorunur renderer=573 (statik 276, iskeletli 0)  malzeme cizimi~1149  dinamik ucgen=853809
+[64.1] kal_q2_7_gece: araba=(-35.5, 0.3, -171.0) zemin=0.0
+[65.9] goruntu: kal_q2_7_gece  fps~16.7
+[66.0] ISTATISTIK kal_q2_7_gece: gorunur renderer=636 (statik 285, iskeletli 1)  malzeme cizimi~1163  dinamik ucgen=905239
+[72.5] kal_q2_8_yagmur: araba=(-171.0, 0.3, 113.5) zemin=0.0
+[73.7] goruntu: kal_q2_8_yagmur  fps~16.8
+[73.7] ISTATISTIK kal_q2_8_yagmur: gorunur renderer=556 (statik 258, iskeletli 3)  malzeme cizimi~1016  dinamik ucgen=1034106
+[74.7] goruntu: kal_q2_9_araba_gece  fps~20.0
+[85.2] kal_q3_1_cadde: araba=(-35.5, 0.2, -171.0) zemin=0.0
+[86.2] goruntu: kal_q3_1_cadde  fps~17.1
+[86.3] ISTATISTIK kal_q3_1_cadde: gorunur renderer=655 (statik 341, iskeletli 0)  malzeme cizimi~1219  dinamik ucgen=944295
+[86.8] goruntu: kal_q3_2_araba  fps~20.3
+[89.0] kal_q3_3_dukkan: araba=(-171.0, 0.0, 113.5) zemin=0.0
+[90.0] goruntu: kal_q3_3_dukkan  fps~17.6
+[90.0] ISTATISTIK kal_q3_3_dukkan: gorunur renderer=549 (statik 303, iskeletli 2)  malzeme cizimi~1083  dinamik ucgen=915002
+[94.9] kal_q3_6_aksam: araba=(-171.0, 0.4, -42.5) zemin=0.0
+[96.0] goruntu: kal_q3_6_aksam  fps~17.0
+[96.0] ISTATISTIK kal_q3_6_aksam: gorunur renderer=447 (statik 289, iskeletli 0)  malzeme cizimi~924  dinamik ucgen=793454
+[100.8] kal_q3_7_gece: araba=(-35.5, 0.3, -171.0) zemin=0.0
+[101.9] goruntu: kal_q3_7_gece  fps~17.3
+[101.9] ISTATISTIK kal_q3_7_gece: gorunur renderer=758 (statik 390, iskeletli 1)  malzeme cizimi~1410  dinamik ucgen=945918
+[109.1] kal_q3_8_yagmur: araba=(-171.0, 0.3, 113.5) zemin=0.0
+[110.3] goruntu: kal_q3_8_yagmur  fps~16.8
+[110.3] ISTATISTIK kal_q3_8_yagmur: gorunur renderer=563 (statik 307, iskeletli 1)  malzeme cizimi~1087  dinamik ucgen=818010
+[111.6] goruntu: kal_q3_9_araba_gece  fps~16.8
+[115.6] kal_q0_1_cadde: araba=(-35.5, 0.0, -171.0) zemin=0.0
+[115.9] goruntu: kal_q0_1_cadde  fps~16.8
+[115.9] ISTATISTIK kal_q0_1_cadde: gorunur renderer=144 (statik 98, iskeletli 0)  malzeme cizimi~291  dinamik ucgen=397527
+[116.5] goruntu: kal_q0_2_araba  fps~18.2
+[116.5] kalite testi bitti
