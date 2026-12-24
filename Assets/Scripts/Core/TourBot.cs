@@ -1989,6 +1989,20 @@ namespace Kirvana
             g.ApplyQuality(3);
             Gece.forceMin = 23 * 60; yield return W(4f);
             yield return ChaseShot("pc_6_gece_ultra", v, City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), Vector3.right);
+            // launcher arka planlari: arayuzsuz sinema kareleri
+            Hud.hideAll = true;
+            int[] saat = { 17 * 60 + 30, 23 * 60, 13 * 60 };
+            for (int i = 0; i < saat.Length; i++)
+            {
+                Gece.forceMin = saat[i]; Hava.forceState = i == 1 ? 2 : 0;
+                yield return W(5f);
+                Vector3 f = v.transform.forward, r = v.transform.right, c = v.transform.position;
+                Cam(c + f * 5.2f - r * 2.6f + Vector3.up * 0.75f, c + r * 1.7f + Vector3.up * 0.95f); yield return W(1.2f);
+                yield return Shot("fon_" + (i + 1) + "a");
+                Cam(c - f * 5.4f - r * 2.4f + Vector3.up * 1.0f, c + r * 1.5f + f * 1.5f + Vector3.up * 1.0f); yield return W(1.2f);
+                yield return Shot("fon_" + (i + 1) + "b");
+            }
+            Hud.hideAll = false;
             g.rig.manual = false;
             g.SetState(GameState.Map); yield return W(1f);
             yield return Shot("pc_7_harita");
