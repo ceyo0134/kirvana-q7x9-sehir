@@ -456,7 +456,7 @@ namespace Kirvana
                     t.Add(i1); t.Add(i2); t.Add(i3);
                 }
             GameObject tg = mb.Make("dag_arazi", Static(), new[] {
-                Mats.Tex("grass", new Color(0.78f, 0.86f, 0.7f)), Mats.Tex("asphalt", new Color(0.62f, 0.56f, 0.5f), 0.05f), Mats.Color(new Color(0.93f, 0.94f, 0.97f), 0f, 0.2f) }, false);
+                Mats.Tex("grass", new Color(0.78f, 0.86f, 0.7f)), Mats.Tex("kaya", Color.white, 0.05f), Mats.Color(new Color(0.93f, 0.94f, 0.97f), 0f, 0.2f) }, false);
             MeshCollider tc = tg.AddComponent<MeshCollider>();
             tc.sharedMesh = tg.GetComponent<MeshFilter>().sharedMesh;
 

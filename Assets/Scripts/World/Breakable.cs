@@ -9,6 +9,8 @@ namespace Kirvana
         public bool broken;
         float brokenAt;
 
+        void Awake() { enabled = false; }   // yuzlerce saglam esya bos yere her kare Update calistirmasin (carpma yine algilanir)
+
         void OnTriggerEnter(Collider other)
         {
             if (broken) return;
@@ -24,6 +26,7 @@ namespace Kirvana
         public void Break(Vector3 vel, Vehicle by)
         {
             broken = true;
+            enabled = true;
             brokenAt = Time.time;
             if (Gece.I != null) Gece.I.LambaSondur(transform);
             Collider c = GetComponent<Collider>();

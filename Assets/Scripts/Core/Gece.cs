@@ -58,7 +58,7 @@ namespace Kirvana
                 float r = 9.5f;
                 Vector3 y = new Vector3(h.x, l.position.y + 0.03f, h.z);
                 int b = V.Count;
-                Goruntu.Hale(V, U, E, C, y, 0f, 0.34f, yer);
+                Goruntu.Hale(V, U, E, C, y, 0f, 0.30f, yer);
                 V[b] = y + new Vector3(-r, 0f, -r); V[b + 1] = y + new Vector3(r, 0f, -r); V[b + 2] = y + new Vector3(r, 0f, r); V[b + 3] = y + new Vector3(-r, 0f, r);
             }
             if (V.Count == 0) { glow = null; return; }
@@ -113,7 +113,7 @@ namespace Kirvana
             Color dayC = new Color(1f, 0.93f, 0.82f), duskC = new Color(1f, 0.55f, 0.3f), nightC = new Color(0.45f, 0.55f, 0.85f);
             Color sc = elev > 0f ? Color.Lerp(dayC, duskC, dusk) : nightC;
             sun.color = sc;
-            sun.intensity = Mathf.Lerp(0.24f, 1.7f, Day) * Mathf.Lerp(1f, 0.55f, wx);
+            sun.intensity = Mathf.Lerp(0.24f, 1.85f, Day) * Mathf.Lerp(1f, 0.55f, wx);
             sun.shadowStrength = Mathf.Lerp(0.35f, 0.8f, Day) * Mathf.Lerp(1f, 0.4f, wx);
             float amb = Mathf.Lerp(0.28f, 1f, Day) * Mathf.Lerp(1f, 0.8f, wx);
             RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.2f, 0.25f, 0.42f), Color.Lerp(new Color(0.56f, 0.68f, 0.9f), new Color(0.6f, 0.62f, 0.66f), wx), Day) * Mathf.Max(amb, 0.55f);

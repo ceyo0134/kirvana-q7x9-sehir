@@ -50,7 +50,7 @@ namespace Kirvana
             Texture2D t = Resources.Load<Texture2D>("Tex/" + tex);
             if (t != null) m.mainTexture = t;
             // yuzey turu: cim tekrar etmez, yolda su birikir, cephede gece pencere yanar
-            if (tex == "grass") m.EnableKeyword("_ZEMIN");
+            if (tex == "grass" || tex == "kaya") m.EnableKeyword("_ZEMIN");
             else if (tex == "road" || tex == "asphalt" || tex == "sidewalk") m.EnableKeyword("_YOL");
             else if (tex.StartsWith("facade_")) m.EnableKeyword("_PENCERE");
             m.color = tint;

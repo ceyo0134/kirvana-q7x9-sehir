@@ -1288,6 +1288,7 @@ public static class KirvanaBuild
                         m.SetFloat("_Glossiness", 0.24f);
                     }
                     if (hasTex) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                    foreach (string kk in new[] { "r_lamp", "r_bench", "r_trash", "r_hydrant", "r_dumpster", "r_box" }) if (key.StartsWith(kk)) m.enableInstancing = true;   // yuzlerce ayni esya tek cizimde
                     if (Bina(key) && mode == 0) m.EnableKeyword("_PENCERE");
                     if (Yaprakli(key) && mode == 1)
                     {

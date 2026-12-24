@@ -21,7 +21,7 @@ namespace Kirvana
             Texture2D t = Resources.Load<Texture2D>("Tex/gurultu");
             if (t != null) Shader.SetGlobalTexture(idGurultu, t);
             Shader.SetGlobalFloat(idTon, 1f);
-            Shader.SetGlobalFloat(idPoz, 1.25f);
+            Shader.SetGlobalFloat(idPoz, 1.5f);
             Shader.SetGlobalFloat(idGece, 0f);
             Shader.SetGlobalFloat(idIslak, 0f);
             Shader.SetGlobalFloat(idGunduz, 1f);
@@ -43,7 +43,7 @@ namespace Kirvana
             Shader.SetGlobalColor(idRenk, r);
             Shader.SetGlobalFloat(idGece, 1f - Mathf.Clamp01(day * 1.6f));
             Shader.SetGlobalFloat(idGunduz, Mathf.Lerp(0.12f, 1f, day));
-            Shader.SetGlobalFloat(idPoz, Mathf.Lerp(1.95f, 1.25f, day));
+            Shader.SetGlobalFloat(idPoz, Mathf.Lerp(2.05f, 1.5f, day));
             Material sky = RenderSettings.skybox;
             if (sky != null && sky.HasProperty(idUst))
             {
@@ -143,7 +143,7 @@ namespace Kirvana
                 }
                 else if (yuz < -0.08f)
                 {
-                    float k = on * -yuz * (v.brake > 0.1f ? 0.95f : 0.34f) * (ben ? 0.7f : 1f);
+                    float k = on * -yuz * (v.brake > 0.1f ? 0.95f : 0.34f) * (ben ? 0.55f : 1f);
                     for (int s = -1; s <= 1; s += 2) { Hale(V, U, E, C, t.TransformPoint(new Vector3(s * hx, 0.78f, -hz - 0.08f)), v.brake > 0.1f ? 0.5f : 0.36f, k, new Color(1f, 0.05f, 0.04f)); n++; }
                 }
             }

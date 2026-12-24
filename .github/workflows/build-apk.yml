@@ -103,12 +103,13 @@ jobs:
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          retention-days: 1
+          retention-days: 3
           name: CeyoCity-apk
           path: build/Android/*.apk
           if-no-files-found: error
 
       - name: APK'yı Release olarak yayınla
+        if: github.ref_name == 'main' || github.ref_name == 'unity6'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

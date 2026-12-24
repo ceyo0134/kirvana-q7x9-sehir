@@ -89,13 +89,14 @@ Shader "Ceyo/Standart"
                 c.rgb *= 0.86 + leke * 0.28;
                 half duz = saturate(n.y * 4.0 - 3.0);
                 half su = tex2D(_CeyoGurultu, IN.worldPos.xz * 0.031 + 0.21).g;
-                su = smoothstep(0.62 - 0.2 * _CeyoIslak, 0.70 - 0.16 * _CeyoIslak, su) * _CeyoIslak * duz;
+                su = smoothstep(0.70 - 0.2 * _CeyoIslak, 0.78 - 0.16 * _CeyoIslak, su) * _CeyoIslak * duz;
                 c.rgb *= lerp(1.0, 0.45, su);
                 sm = lerp(sm, 0.97, su);
                 met = lerp(met, 0.32, su);
             #endif
             #if defined(_YAPRAK)
-                em += c.rgb * 0.16 * _CeyoGunduz;
+                c.rgb *= half3(0.80, 0.86, 0.74);
+                em += c.rgb * 0.08 * _CeyoGunduz;
             #endif
             #if defined(_PENCERE)
                 // gece pencereler: doku koyuysa cam say, oda oda rastgele yak
@@ -103,15 +104,15 @@ Shader "Ceyo/Standart"
                 {
                     float yan = abs(n.x) > abs(n.z) ? IN.worldPos.z : IN.worldPos.x;
                     float derin = abs(n.x) > abs(n.z) ? IN.worldPos.x : IN.worldPos.z;
-                    float2 g = float2(yan / 2.7, IN.worldPos.y / 3.2);
+                    float2 g = float2(yan / 1.9, IN.worldPos.y / 3.1);
                     float3 oda = float3(floor(g), floor(derin / 9.0));
                     float r = Rast(oda + 11.0), r2 = Rast(oda.yzx + 37.0);
                     float2 k = frac(g);
                     half cer = smoothstep(0.10, 0.14, k.x) * smoothstep(0.90, 0.86, k.x) * smoothstep(0.20, 0.24, k.y) * smoothstep(0.88, 0.84, k.y);
                     half koyu = smoothstep(0.30, 0.05, dot(c.rgb, half3(0.33, 0.34, 0.33)));
-                    half ac = step(0.70, r) * step(abs(n.y), 0.35) * cer * koyu * _CeyoGece;
+                    half ac = step(0.80, r) * step(abs(n.y), 0.35) * cer * koyu * _CeyoGece;
                     half3 renk = r > 0.95 ? half3(0.50, 0.72, 1.0) : lerp(half3(1.0, 0.58, 0.22), half3(1.0, 0.82, 0.55), r2);
-                    em += renk * ac * (0.55 + r2 * 0.9);
+                    em += renk * ac * (0.30 + r2 * r2 * 1.1) * (0.55 + 0.6 * k.y);
                 }
             #endif
 

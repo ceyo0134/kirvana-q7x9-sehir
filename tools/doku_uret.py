@@ -60,3 +60,11 @@ im += .05 * (fb(N, 6, 4, 90) - .5) + r.normal(0, .022, (N, N))
 yy, xx = np.mgrid[0:N, 0:N]; e = np.minimum(np.minimum(xx % q, q - 1 - xx % q), np.minimum(yy % q, q - 1 - yy % q))
 im *= np.where(e < 2, .62, np.where(e < 4, .88, 1)); im += np.where((e >= 4) & (e < 6), .03, 0)
 kaydet(np.stack([im, im * .99, im * .965], -1), 'sidewalk.jpg')
+
+# kaya: katmanli, catlakli dag tasi
+w = fb(N, 5, 5, 120); k = np.arange(N)[:, None] / N
+kat = .5 + .5 * np.sin((k * 9 + w * 1.6) * 2 * np.pi)
+cat = np.abs(fb(N, 7, 5, 140) - .5) * 2; cat2 = np.abs(fb(N, 18, 4, 150) - .5) * 2
+v = .34 * fb(N, 10, 6, 130, .62) + .16 * kat + .30 * np.clip(cat * 2.2, 0, 1) + .20 * np.clip(cat2 * 2, 0, 1)
+v += np.random.default_rng(4).normal(0, .03, (N, N)); v = (v - v.min()) / (v.max() - v.min())
+kaydet(gec(v * 1.15 - .05, [[58, 52, 46], [96, 88, 78], [134, 125, 112], [168, 160, 147]]), 'kaya.jpg')

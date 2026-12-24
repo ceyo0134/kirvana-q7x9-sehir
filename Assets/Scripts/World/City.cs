@@ -535,21 +535,37 @@ namespace Kirvana
                     {
                         Vector3 p = n + (c == 0 ? new Vector3(o, CURB, o) : new Vector3(-o, CURB, -o));
                         float yaw = c == 0 ? 225f : 45f;
-                        GameObject g = new GameObject("lamba");
-                        g.transform.SetParent(lamps.transform, false);
-                        g.transform.position = p;
-                        g.transform.rotation = Quaternion.Euler(0, yaw, 0);
-                        g.AddComponent<MeshFilter>().sharedMesh = lamp;
-                        MeshRenderer gmr = g.AddComponent<MeshRenderer>();
-                        if (lampMats != null) gmr.sharedMaterials = lampMats; else gmr.sharedMaterial = lm;
-                        BoxCollider bc = g.AddComponent<BoxCollider>();
-                        bc.center = new Vector3(0, 3.2f, 0);
-                        bc.size = new Vector3(0.3f, 6.4f, 0.3f);
-                        bc.isTrigger = true;
-                        g.AddComponent<Breakable>().mass = 60f;
-                        g.layer = LayerFurn;
+                        LambaKoy(lamps.transform, lamp, lampMats, lm, p, yaw);
                     }
                 }
+            // cadde boyunca karsilikli kaydirmali lambalar: gece yol aydinlik gorunur (isiklar tek mesh, bkz. Gece)
+            float kn = ROAD_HALF + 0.75f;
+            for (int a = 0; a <= N; a++)
+                for (int b = 0; b < N; b++)
+                    for (int c = 0; c < 2; c++)
+                    {
+                        float yan = a == 0 ? 1f : (a == N ? -1f : (c == 0 ? 1f : -1f));
+                        float bo = BC(b) + (c == 0 ? -12f : 12f);
+                        LambaKoy(lamps.transform, lamp, lampMats, lm, new Vector3(bo, CURB, R(a) + yan * kn), yan > 0f ? 180f : 0f);
+                        LambaKoy(lamps.transform, lamp, lampMats, lm, new Vector3(R(a) + yan * kn, CURB, bo), yan > 0f ? 270f : 90f);
+                    }
+        }
+
+        void LambaKoy(Transform ust, Mesh lamp, Material[] lampMats, Material lm, Vector3 p, float yaw)
+        {
+            GameObject g = new GameObject("lamba");
+            g.transform.SetParent(ust, false);
+            g.transform.position = p;
+            g.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            g.AddComponent<MeshFilter>().sharedMesh = lamp;
+            MeshRenderer gmr = g.AddComponent<MeshRenderer>();
+            if (lampMats != null) gmr.sharedMaterials = lampMats; else gmr.sharedMaterial = lm;
+            BoxCollider bc = g.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0, 3.2f, 0);
+            bc.size = new Vector3(0.3f, 6.4f, 0.3f);
+            bc.isTrigger = true;
+            g.AddComponent<Breakable>().mass = 60f;
+            g.layer = LayerFurn;
         }
 
         void Cone(Transform parent, GameObject prefab, Vector3 p)
