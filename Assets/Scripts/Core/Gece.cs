@@ -17,7 +17,6 @@ namespace Kirvana
         Light head;
         Vehicle headCar;
         bool lampsBuilt;
-        float baseExposure = -1f;
 
         public static int forceMin = -1;   // test turu icin
         public static int Minutes
@@ -41,20 +40,58 @@ namespace Kirvana
             if (City.I == null) return;
             Transform lamps = City.I.transform.Find("lambalar");
             if (lamps == null) return;
-            glow = Mats.EmitUnique(new Color(1f, 0.85f, 0.55f), 0f);
-            Mesh m = Prims.LowSphere();
+            // hepsi tek mesh, tek cizim: ampul halesi + yere dusen isik halkasi (eskiden lamba basina ayri nesneydi)
+            glow = Goruntu.IsikMalzemesi();
+            if (glow == null) return;
+            List<Vector3> V = new List<Vector3>();
+            List<Vector2> U = new List<Vector2>(), E = new List<Vector2>();
+            List<Color> C = new List<Color>();
+            Color sari = new Color(1f, 0.78f, 0.46f), yer = new Color(1f, 0.62f, 0.3f);
             foreach (Transform l in lamps)
             {
-                GameObject g = new GameObject("lamba_isik");
-                g.transform.SetParent(l, false);
-                g.transform.localPosition = new Vector3(0f, 6.05f, 2.2f);
-                g.transform.localScale = new Vector3(0.55f, 0.25f, 0.7f);
-                g.AddComponent<MeshFilter>().sharedMesh = m;
-                MeshRenderer r = g.AddComponent<MeshRenderer>();
-                r.sharedMaterial = glow;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                g.layer = City.LayerFurn;
+                MeshFilter mf = l.GetComponent<MeshFilter>();
+                bool model = mf != null && mf.sharedMesh != null && mf.sharedMesh.bounds.max.y > 7f;
+                Vector3 h = l.TransformPoint(model ? new Vector3(0f, 6.62f, 2.5f) : new Vector3(0f, 6.1f, 2.2f));
+                lambaIdx[l] = V.Count;
+                Goruntu.Hale(V, U, E, C, h, 0.5f, 1.5f, new Color(1f, 0.93f, 0.8f));
+                Goruntu.Hale(V, U, E, C, h, 2.1f, 0.42f, sari);
+                float r = 9.5f;
+                Vector3 y = new Vector3(h.x, l.position.y + 0.03f, h.z);
+                int b = V.Count;
+                Goruntu.Hale(V, U, E, C, y, 0f, 0.34f, yer);
+                V[b] = y + new Vector3(-r, 0f, -r); V[b + 1] = y + new Vector3(r, 0f, -r); V[b + 2] = y + new Vector3(r, 0f, r); V[b + 3] = y + new Vector3(-r, 0f, r);
             }
+            if (V.Count == 0) { glow = null; return; }
+            lambaMesh = new Mesh();
+            lambaMesh.name = "lamba_isiklari";
+            lambaMesh.SetVertices(V); lambaMesh.SetUVs(0, U); lambaMesh.SetUVs(1, E); lambaMesh.SetColors(C);
+            lambaMesh.SetTriangles(Goruntu.Ucgenler(V.Count / 4), 0);
+            Bounds bb = lambaMesh.bounds; bb.Expand(6f); lambaMesh.bounds = bb;
+            lambaV = V;
+            GameObject g = new GameObject("lamba_isiklari");
+            g.AddComponent<MeshFilter>().sharedMesh = lambaMesh;
+            lambaR = g.AddComponent<MeshRenderer>();
+            lambaR.sharedMaterial = glow;
+            lambaR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lambaR.receiveShadows = false;
+            lambaR.enabled = false;
+        }
+
+        Mesh lambaMesh;
+        MeshRenderer lambaR;
+        List<Vector3> lambaV;
+        readonly Dictionary<Transform, int> lambaIdx = new Dictionary<Transform, int>();
+
+        /// <summary>Araba carpip lambayi devirince isigi da soner.</summary>
+        public void LambaSondur(Transform l)
+        {
+            int b;
+            if (lambaMesh == null || l == null || !lambaIdx.TryGetValue(l, out b)) return;
+            for (int k = 0; k < 12; k++) lambaV[b + k] = new Vector3(0f, -500f, 0f);
+            Bounds bb = lambaMesh.bounds;
+            lambaMesh.SetVertices(lambaV);
+            lambaMesh.bounds = bb;
+            lambaIdx.Remove(l);
         }
 
         void Update()
@@ -76,28 +113,24 @@ namespace Kirvana
             Color dayC = new Color(1f, 0.93f, 0.82f), duskC = new Color(1f, 0.55f, 0.3f), nightC = new Color(0.45f, 0.55f, 0.85f);
             Color sc = elev > 0f ? Color.Lerp(dayC, duskC, dusk) : nightC;
             sun.color = sc;
-            sun.intensity = Mathf.Lerp(0.22f, 1.45f, Day) * Mathf.Lerp(1f, 0.55f, wx);
+            sun.intensity = Mathf.Lerp(0.24f, 1.7f, Day) * Mathf.Lerp(1f, 0.55f, wx);
             sun.shadowStrength = Mathf.Lerp(0.35f, 0.8f, Day) * Mathf.Lerp(1f, 0.4f, wx);
             float amb = Mathf.Lerp(0.28f, 1f, Day) * Mathf.Lerp(1f, 0.8f, wx);
-            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.2f, 0.25f, 0.42f), Color.Lerp(new Color(0.66f, 0.75f, 0.9f), new Color(0.6f, 0.62f, 0.66f), wx), Day) * Mathf.Max(amb, 0.55f);
-            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.16f, 0.18f, 0.28f), new Color(0.62f, 0.64f, 0.66f), Day) * Mathf.Max(amb, 0.55f);
+            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.2f, 0.25f, 0.42f), Color.Lerp(new Color(0.56f, 0.68f, 0.9f), new Color(0.6f, 0.62f, 0.66f), wx), Day) * Mathf.Max(amb, 0.55f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.16f, 0.18f, 0.28f), new Color(0.55f, 0.57f, 0.6f), Day) * Mathf.Max(amb, 0.55f);
             RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.1f, 0.1f, 0.13f), new Color(0.36f, 0.34f, 0.31f), Day);
             RenderSettings.reflectionIntensity = Mathf.Lerp(0.3f, 1f, Day);
             Color fog = Color.Lerp(new Color(0.08f, 0.1f, 0.18f), Color.Lerp(new Color(0.68f, 0.77f, 0.89f), new Color(0.95f, 0.65f, 0.45f), dusk * 0.6f), Day);
             fog = Color.Lerp(fog, new Color(0.6f, 0.63f, 0.66f) * Mathf.Max(0.3f, Day), wx * 0.7f);
             RenderSettings.fogColor = fog;
             if (g.cam != null && g.cam.clearFlags == CameraClearFlags.SolidColor) g.cam.backgroundColor = fog;
-            Material sky = RenderSettings.skybox;
-            if (sky != null && sky.HasProperty("_Exposure"))
-            {
-                if (baseExposure < 0f) baseExposure = sky.GetFloat("_Exposure");
-                sky.SetFloat("_Exposure", baseExposure * Mathf.Lerp(0.12f, 1f, Day) * Mathf.Lerp(1f, 0.7f, wx));
-            }
+            Goruntu.Gun(sun, Day, dusk, wx, elev > 0f);
             // sokak lambalari
             if (glow != null)
             {
                 float on = Mathf.Clamp01((0.55f - Day) * 4f);
-                glow.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.5f) * (on * 2.2f));
+                glow.SetFloat("_Guc", on);
+                if (lambaR != null && lambaR.enabled != on > 0.01f) lambaR.enabled = on > 0.01f;
             }
             g.SetNightExposure(Day);
             Headlights(g);

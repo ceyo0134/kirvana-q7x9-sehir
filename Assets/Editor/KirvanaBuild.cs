@@ -182,6 +182,13 @@ public static class KirvanaBuild
             bool prop = p.Contains("/PropData/");
             bool car = p.StartsWith(CarDir + "/");
             bool splash = p.Contains("/Icon/splash_");
+            if (p.EndsWith("/Tex/gurultu.png"))
+            {
+                // golgelendirici gurultusu: renk degil veri (dogrusal, sikistirmasiz)
+                if (ti.sRGBTexture || ti.textureCompression != TextureImporterCompression.Uncompressed)
+                { ti.sRGBTexture = false; ti.textureCompression = TextureImporterCompression.Uncompressed; ti.maxTextureSize = 512; ti.mipmapEnabled = true; ti.wrapMode = TextureWrapMode.Repeat; ti.SaveAndReimport(); }
+                continue;
+            }
             if (splash)
             {
                 if (ti.textureType != TextureImporterType.Sprite) { ti.textureType = TextureImporterType.Sprite; ti.spriteImportMode = SpriteImportMode.Single; ti.mipmapEnabled = false; ti.maxTextureSize = 2048; ti.SaveAndReimport(); }
@@ -285,9 +292,12 @@ public static class KirvanaBuild
         m.SetFloat("_Mode", mode);
     }
 
+    static Shader ceyoSh;
     static Material NewStd(string name)
     {
-        Material m = new Material(Shader.Find("Standard"));
+        if (ceyoSh == null) ceyoSh = Shader.Find("Ceyo/Standart");
+        if (ceyoSh == null) { Debug.LogError("[KIRVANA] Ceyo/Standart bulunamadi, Standard kullaniliyor"); ceyoSh = Shader.Find("Standard"); }
+        Material m = new Material(ceyoSh);
         m.name = name;
         return m;
     }
@@ -308,6 +318,9 @@ public static class KirvanaBuild
         Material t = NewStd("Transparent"); SetMode(t, 3); t.color = new Color(1, 1, 1, 0.3f); Save(t, ResMat + "/Transparent.mat");
         // dokulu sablon (ana doku varyanti icin)
         Material ot = NewStd("OpaqueTex"); SetMode(ot, 0); ot.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Tex/asphalt.jpg"); Save(ot, ResMat + "/OpaqueTex.mat");
+        Shader ish = Shader.Find("Ceyo/Isik");
+        if (ish != null) { Material im = new Material(ish); im.name = "Isik"; Save(im, ResMat + "/Isik.mat"); }
+        else Debug.LogError("[KIRVANA] Ceyo/Isik bulunamadi");
         Log("Malzeme sablonlari olusturuldu");
     }
 
@@ -471,6 +484,7 @@ public static class KirvanaBuild
         TuneCarMats(mats, area, paintIdx);
         FixBavaro(key, mats);
         FixCivil(key, mats);
+        if (paintIdx >= 0 && paintIdx < n && mats[paintIdx].HasProperty("_Vernik")) mats[paintIdx].SetFloat("_Vernik", 1f);   // cila katmani
 
         // --- modifiye icin malzeme rolleri: boya, jant, cam, on far (bunlar palete girmez, calisirken boyanir)
         bool[] own = new bool[n];
@@ -552,6 +566,7 @@ public static class KirvanaBuild
             mesh.RecalculateBounds();
             MeshUtility.Optimize(mesh);
             drawAfter += order.Count;
+            MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Low);   // APK'da yer: gozle fark edilmez
             string mp = GenMesh + "/" + key + "_" + cp.name + ".asset";
             if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
             AssetDatabase.CreateAsset(mesh, mp);
@@ -901,6 +916,7 @@ public static class KirvanaBuild
         mesh.RecalculateBounds();
         MeshUtility.Optimize(mesh);
         triCount = T.Count / 3;
+        MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Low);
         string mp = GenMesh + "/" + key + "_lod1.asset";
         if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
         AssetDatabase.CreateAsset(mesh, mp);
@@ -1152,10 +1168,10 @@ public static class KirvanaBuild
                 TierSettings ts = EditorGraphicsSettings.GetTierSettings(g, t);
                 ts.hdr = true;
                 ts.hdrMode = CameraHDRMode.R11G11B10;
-                ts.standardShaderQuality = g == BuildTargetGroup.Android ? ShaderQuality.Medium : ShaderQuality.High;
+                ts.standardShaderQuality = ShaderQuality.Medium;
                 ts.reflectionProbeBoxProjection = true;
                 ts.reflectionProbeBlending = true;
-                ts.cascadedShadowMaps = true;
+                ts.cascadedShadowMaps = false;   // ekran-uzayi golge derinlik gecisi yapar (sahneyi iki kez cizer): kapali, golge dogrudan okunur
                 ts.renderingPath = RenderingPath.Forward;
                 EditorGraphicsSettings.SetTierSettings(g, t, ts);
             }
@@ -1196,6 +1212,30 @@ public static class KirvanaBuild
         {
             byte[] h = md.ComputeHash(File.ReadAllBytes(path));
             return BitConverter.ToString(h).Replace("-", "").ToLowerInvariant().Substring(0, 8);
+        }
+    }
+
+    static bool Bina(string k)
+    {
+        foreach (string p in new[] { "r_bs_", "r_bt_", "r_bh_", "r_bi_", "kay_", "kc_", "ks_", "ksub_", "kind_" }) if (k.StartsWith(p)) return true;
+        return false;
+    }
+    static bool Yaprakli(string k) { return k.StartsWith("r_tree") || k.StartsWith("r_bush"); }
+
+    /// <summary>Yaprak kartlarinin normallerini agac tacinin merkezinden disari cevirir: agac kart kart degil, hacimli gorunur.</summary>
+    static void YumusakYaprak(List<Vector3> V, List<Vector3> N, Dictionary<Material, List<int>> tris)
+    {
+        foreach (KeyValuePair<Material, List<int>> kv in tris)
+        {
+            if (!kv.Key.IsKeywordEnabled("_YAPRAK") || kv.Value.Count == 0) continue;
+            Bounds b = new Bounds(V[kv.Value[0]], Vector3.zero);
+            foreach (int i in kv.Value) b.Encapsulate(V[i]);
+            Vector3 c = b.center - Vector3.up * b.extents.y * 0.35f;
+            foreach (int i in kv.Value)
+            {
+                Vector3 d = V[i] - c;
+                N[i] = d.sqrMagnitude > 1e-5f ? d.normalized : Vector3.up;
+            }
         }
     }
 
@@ -1247,6 +1287,15 @@ public static class KirvanaBuild
                         m.SetFloat("_Glossiness", 0.24f);
                     }
                     if (hasTex) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
+                    if (Bina(key) && mode == 0) m.EnableKeyword("_PENCERE");
+                    if (Yaprakli(key) && mode == 1)
+                    {
+                        m.EnableKeyword("_YAPRAK");
+                        m.SetFloat("_Cull", 0f);              // yaprak kartlari iki yuzden gorunur (yarisi kayipti)
+                        if (key == "r_tree_c") m.color = new Color(1.5f, 1.55f, 1.3f, 1f);   // cam agaci dokusu cok koyu
+                        m.SetFloat("_Cutoff", 0.4f);
+                        m.SetFloat("_Glossiness", 0.12f);
+                    }
                     Save(m, ResPropMat + "/" + m.name + ".mat");
                     cache[ck] = m;
                 }
@@ -1280,6 +1329,7 @@ public static class KirvanaBuild
             Mesh mesh = new Mesh();
             mesh.name = "prop_" + key;
             mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            if (Yaprakli(key)) YumusakYaprak(V, N, tris);
             mesh.SetVertices(V);
             mesh.SetNormals(N);
             mesh.SetUVs(0, U);
@@ -1802,14 +1852,10 @@ public static class KirvanaBuild
         pv.sharedProfile = MakeProfile();
         GameObject boot = new GameObject("Oyun");
         boot.AddComponent<Kirvana.Game>();
-        Material sky = new Material(Shader.Find("Skybox/Procedural"));
+        Shader gsh = Shader.Find("Ceyo/Gokyuzu");
+        if (gsh == null) { Debug.LogError("[KIRVANA] Ceyo/Gokyuzu bulunamadi"); gsh = Shader.Find("Skybox/Procedural"); }
+        Material sky = new Material(gsh);
         sky.name = "Gokyuzu";
-        sky.SetFloat("_SunSize", 0.035f);
-        sky.SetFloat("_SunSizeConvergence", 6f);
-        sky.SetFloat("_AtmosphereThickness", 0.85f);
-        sky.SetColor("_SkyTint", new Color(0.46f, 0.6f, 0.82f));
-        sky.SetColor("_GroundColor", new Color(0.62f, 0.68f, 0.74f));
-        sky.SetFloat("_Exposure", 1.2f);
         Save(sky, "Assets/Generated/Gokyuzu.mat");
         RenderSettings.skybox = AssetDatabase.LoadAssetAtPath<Material>("Assets/Generated/Gokyuzu.mat");
         RenderSettings.sun = l;

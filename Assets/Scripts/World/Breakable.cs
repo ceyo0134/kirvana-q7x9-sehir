@@ -25,6 +25,7 @@ namespace Kirvana
         {
             broken = true;
             brokenAt = Time.time;
+            if (Gece.I != null) Gece.I.LambaSondur(transform);
             Collider c = GetComponent<Collider>();
             if (c != null) c.isTrigger = false;
             Rigidbody rb = gameObject.AddComponent<Rigidbody>();

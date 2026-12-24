@@ -365,6 +365,8 @@ namespace Kirvana
                 RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.31f);
             }
             RenderSettings.reflectionIntensity = 1f;
+            Goruntu.Hazirla();
+            if (GetComponent<Goruntu>() == null) new GameObject("Goruntu").AddComponent<Goruntu>();
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.68f, 0.77f, 0.89f);
@@ -450,10 +452,10 @@ namespace Kirvana
             else if (q == 2)
             {
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 70f;
-                QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
-                if (sun != null) sun.shadows = LightShadows.Hard;
+                QualitySettings.shadowDistance = 60f;
+                QualitySettings.shadowCascades = 1;                                // tek kademe + 2K: ekran derinligi gecisi gerekmez
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                if (sun != null) sun.shadows = LightShadows.Soft;
                 if (pop != null) { pop.trafficTarget = 16; pop.pedTarget = 28; }
                 cam.farClipPlane = 400f;
                 RenderSettings.fogStartDistance = 140f;
@@ -465,10 +467,10 @@ namespace Kirvana
                 // ULTRA (hafifletildi): 4 kademeli/4K golge yerine 2 kademe 2K golge, AO kapali,
                 // tam cozunurluk yerine %90 (fark gozle secilmez, GPU yuku ~%20 azalir)
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 90f;
-                QualitySettings.shadowCascades = 2;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
-                if (sun != null) sun.shadows = LightShadows.Hard;
+                QualitySettings.shadowDistance = 75f;
+                QualitySettings.shadowCascades = 1;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                if (sun != null) sun.shadows = LightShadows.Soft;
                 if (pop != null) { pop.trafficTarget = 18; pop.pedTarget = 30; }
                 cam.farClipPlane = 450f;
                 RenderSettings.fogStartDistance = 165f;
@@ -477,6 +479,25 @@ namespace Kirvana
             }
             baseFar = cam.farClipPlane; baseFogS = RenderSettings.fogStartDistance; baseFogE = RenderSettings.fogEndDistance;
             viewK = -1f;
+            lodTaban = QualitySettings.lodBias; golgeTaban = QualitySettings.shadowDistance; akK = 1f; akMs = 14f; akT = -4f;
+        }
+
+        // ---- kendini ayarlayan akicilik: 60 FPS'in altina dusunce uzak gorus, golge ve model mesafesi yavasca kisalir,
+        // rahatlayinca geri acilir. Yakin goruntu hic bozulmaz, cozunurluk oynamaz (takilma yapmaz).
+        float akK = 1f, akMs = 14f, akT, lodTaban = 1f, golgeTaban = 60f;
+        void Akici(float dt)
+        {
+            if (TourBot.Active || dt > 0.2f || state == GameState.Paused) return;
+            akMs = Mathf.Lerp(akMs, dt * 1000f, 0.04f);
+            akT += dt;
+            if (akT < 1.2f) return;
+            akT = 0f;
+            float eski = akK;
+            if (akMs > 19.5f) akK = Mathf.Max(0.6f, akK - 0.06f);
+            else if (akMs < 17.3f) akK = Mathf.Min(1f, akK + 0.03f);
+            if (Mathf.Approximately(eski, akK)) return;
+            QualitySettings.lodBias = lodTaban * Mathf.Lerp(0.6f, 1f, (akK - 0.6f) / 0.4f);
+            if (golgeTaban > 0f) QualitySettings.shadowDistance = golgeTaban * akK;
         }
 
         // sehir disinda (otoban, dag, pist) bina az: gorus mesafesi acilir
@@ -490,9 +511,10 @@ namespace Kirvana
             float hk = Mathf.Clamp01(p.y / 120f);
             float want = 1f + 0.9f * Mathf.Max(outside, hk);
             viewK = viewK < 0f ? want : Mathf.MoveTowards(viewK, want, dt * 0.5f);
-            cam.farClipPlane = baseFar * viewK;
-            RenderSettings.fogStartDistance = baseFogS * viewK;
-            RenderSettings.fogEndDistance = baseFogE * viewK;
+            Akici(dt);
+            cam.farClipPlane = baseFar * viewK * akK;
+            RenderSettings.fogStartDistance = baseFogS * viewK * akK;
+            RenderSettings.fogEndDistance = baseFogE * viewK * akK;
         }
 
         /// <summary>Goruntu efektleri ve performans ayarlari (Snapdragon 7 serisinde 60+ FPS hedefi).</summary>
@@ -501,6 +523,7 @@ namespace Kirvana
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
             QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.5f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
+            Goruntu.TonAyari(q >= 3 && ppLayer != null);   // YUKSEK ve altinda ton esleme golgelendiricide (ekstra gecis yok)
             if (ppLayer != null) ppLayer.enabled = q >= 3;   // post-process (bloom, ton esleme) Adreno 710 de agir: sadece ULTRA
             if (cam != null)
             {

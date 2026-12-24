@@ -18,7 +18,8 @@ namespace Kirvana
             emissive = Resources.Load<Material>("Mat/Emissive");
             fade = Resources.Load<Material>("Mat/Fade");
             cutout = Resources.Load<Material>("Mat/Cutout");
-            Shader std = Shader.Find("Standard");
+            Shader std = Shader.Find("Ceyo/Standart");
+            if (std == null) std = Shader.Find("Standard");
             if (opaque == null) opaque = new Material(std);
             if (emissive == null) { emissive = new Material(opaque); emissive.EnableKeyword("_EMISSION"); }
             if (fade == null) fade = new Material(opaque);
@@ -48,6 +49,10 @@ namespace Kirvana
             m = new Material(opaque);
             Texture2D t = Resources.Load<Texture2D>("Tex/" + tex);
             if (t != null) m.mainTexture = t;
+            // yuzey turu: cim tekrar etmez, yolda su birikir, cephede gece pencere yanar
+            if (tex == "grass") m.EnableKeyword("_ZEMIN");
+            else if (tex == "road" || tex == "asphalt" || tex == "sidewalk") m.EnableKeyword("_YOL");
+            else if (tex.StartsWith("facade_")) m.EnableKeyword("_PENCERE");
             m.color = tint;
             m.SetFloat("_Metallic", 0f);
             m.SetFloat("_Glossiness", smooth);

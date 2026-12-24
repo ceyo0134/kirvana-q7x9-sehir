@@ -72,6 +72,11 @@ jobs:
           [ -n "$ULF" ] || { echo "Lisans dosyası oluşmadı"; exit 1; }
           { echo 'UNITY_LICENSE<<ULF_EOF'; cat "$ULF"; echo; echo 'ULF_EOF'; } >> "$GITHUB_ENV"
 
+      - name: Araba modellerini hafiflet (orijinaller depoda aynen durur)
+        run: |
+          npm i --silent --no-fund --no-audit --prefix "$RUNNER_TEMP/m" meshoptimizer@1.3.0
+          MESHOPT_YOL="$RUNNER_TEMP/m" node tools/hafiflet.mjs Assets/CarData
+
       - name: Library önbelleği
         uses: actions/cache@v4
         with:

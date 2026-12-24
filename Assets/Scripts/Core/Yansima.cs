@@ -39,12 +39,13 @@ namespace Kirvana
             wet = Mathf.MoveTowards(wet, target, Time.unscaledDeltaTime * (target > wet ? 0.35f : 0.02f));
             if (Mathf.Abs(wet - last) < 0.01f) return;
             last = wet;
+            Goruntu.Islak(wet);   // su birikintileri golgelendiricide (Ceyo/Standart _YOL)
             for (int i = 0; i < wets.Count; i++)
             {
                 Wet w = wets[i];
-                w.m.color = Color.Lerp(w.baseC, w.baseC * 0.62f, wet);
-                w.m.SetFloat("_Glossiness", Mathf.Lerp(w.baseS, 0.93f, wet));
-                w.m.SetFloat("_Metallic", Mathf.Lerp(w.baseM, 0.28f, wet));
+                w.m.color = Color.Lerp(w.baseC, w.baseC * 0.72f, wet);
+                w.m.SetFloat("_Glossiness", Mathf.Lerp(w.baseS, 0.74f, wet));
+                w.m.SetFloat("_Metallic", Mathf.Lerp(w.baseM, 0.12f, wet));
             }
         }
     }
