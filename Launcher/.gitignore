@@ -1,0 +1,10 @@
+/Library/
+/Temp/
+/Logs/
+/obj/
+/build/
+/UserSettings/
+/Assets/Scenes/
+/Assets/Scenes.meta
+*.csproj
+*.sln

@@ -1,0 +1,250 @@
+name: PC sürümü
+
+# Windows oyunu + Ceyo Launcher. Hem yayin (APK Derle) hem deneme (PC Dene) bunu cagirir.
+on:
+  workflow_call:
+    inputs:
+      no: { type: string, required: true }
+      oyun_run: { type: string, default: '' }     # dolu: oyunu yeniden derleme, o calismanin ZIP'ini kullan
+      dene: { type: boolean, default: false }     # gercek Windows makinesinde ac, goruntuleri "shots-pc" dalina koy
+
+jobs:
+  oyun:
+    if: inputs.oyun_run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Disk alanı aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - uses: actions/checkout@v4
+
+      - name: Unity 6.3 LTS surumu
+        id: ver
+        run: |
+          V=6000.3.8f1   # Unity 6.3 LTS
+          echo "Secilen Unity: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\n' "$V" > ProjectSettings/ProjectVersion.txt
+
+
+      - name: Hazır lisans var mı?
+        run: |
+          if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then echo "HAVE_ULF=1" >> "$GITHUB_ENV"; fi
+
+      - name: Unity Hub kur
+        if: env.HAVE_ULF != '1'
+        run: |
+          wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor | sudo tee /usr/share/keyrings/Unity_Technologies_ApS.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" | sudo tee /etc/apt/sources.list.d/unityhub.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unityhub
+
+      - name: Unity lisansını al (ULF)
+        if: env.HAVE_ULF != '1'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then echo "UNITY_EMAIL / UNITY_PASSWORD secret'ları eksik"; exit 1; fi
+          L=$(dpkg -L unityhub | grep -E '/Unity\.Licensing\.Client$' | head -1)
+          echo "Licensing Client: $L"
+          set +e
+          "$L" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            echo "activate-ulf başarısız ($rc), --activate-all --include-personal deneniyor"
+            "$L" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          fi
+          set -e
+          ULF=$(find "$HOME/.local/share/unity3d" /usr/share/unity3d -name 'Unity_lic.ulf' 2>/dev/null | head -1)
+          echo "ULF: ${ULF:-YOK}"
+          tail -40 "$HOME/.config/unity3d/Unity/Unity.Licensing.Client.log" 2>/dev/null || true
+          [ -n "$ULF" ] || { echo "Lisans dosyası oluşmadı"; exit 1; }
+          { echo 'UNITY_LICENSE<<ULF_EOF'; cat "$ULF"; echo; echo 'ULF_EOF'; } >> "$GITHUB_ENV"
+
+      - name: Araba modellerini hafiflet (orijinaller depoda aynen durur)
+        run: |
+          npm i --silent --no-fund --no-audit --prefix "$RUNNER_TEMP/m" meshoptimizer@1.3.0
+          MESHOPT_YOL="$RUNNER_TEMP/m" node tools/hafiflet.mjs Assets/CarData
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library63-Windows-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library63-Windows-
+
+      - name: Unity ile Windows oyununu derle
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ env.UNITY_LICENSE || secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ steps.ver.outputs.v }}
+          targetPlatform: StandaloneWindows64
+          buildName: CeyoCity
+          buildMethod: KirvanaBuild.Windows
+          versioning: None
+          customParameters: -ceyoSurum 3.${{ inputs.no }}
+
+      - name: Paketle
+        run: |
+          sudo chown -R "$USER" build
+          cd build/StandaloneWindows64
+          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame
+          ls -la; du -sh .
+          node "$GITHUB_WORKSPACE/tools/exe_ikon.mjs" CeyoCity.exe "$GITHUB_WORKSPACE/tools/ceyo.ico" "Ceyo City" "3.${{ inputs.no }}"
+          zip -qr -9 ../CeyoCity-PC.zip .
+          ls -la ..
+
+      - uses: actions/upload-artifact@v4
+        with: { name: pc-oyun, path: build/CeyoCity-PC.zip, compression-level: 0, retention-days: 5 }
+
+  launcher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Disk alanı aç
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          tool-cache: false
+
+      - uses: actions/checkout@v4
+
+      - name: Unity 6.3 LTS surumu
+        id: ver
+        run: |
+          V=6000.3.8f1   # Unity 6.3 LTS
+          echo "Secilen Unity: $V"
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          printf 'm_EditorVersion: %s\n' "$V" > Launcher/ProjectSettings/ProjectVersion.txt
+
+
+      - name: Hazır lisans var mı?
+        run: |
+          if [ -n "${{ secrets.UNITY_LICENSE }}" ]; then echo "HAVE_ULF=1" >> "$GITHUB_ENV"; fi
+
+      - name: Unity Hub kur
+        if: env.HAVE_ULF != '1'
+        run: |
+          wget -qO - https://hub.unity3d.com/linux/keys/public | gpg --dearmor | sudo tee /usr/share/keyrings/Unity_Technologies_ApS.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/Unity_Technologies_ApS.gpg] https://hub.unity3d.com/linux/repos/deb stable main" | sudo tee /etc/apt/sources.list.d/unityhub.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unityhub
+
+      - name: Unity lisansını al (ULF)
+        if: env.HAVE_ULF != '1'
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; then echo "UNITY_EMAIL / UNITY_PASSWORD secret'ları eksik"; exit 1; fi
+          L=$(dpkg -L unityhub | grep -E '/Unity\.Licensing\.Client$' | head -1)
+          echo "Licensing Client: $L"
+          set +e
+          "$L" --activate-ulf --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            echo "activate-ulf başarısız ($rc), --activate-all --include-personal deneniyor"
+            "$L" --activate-all --include-personal --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" 2>&1 | cat
+          fi
+          set -e
+          ULF=$(find "$HOME/.local/share/unity3d" /usr/share/unity3d -name 'Unity_lic.ulf' 2>/dev/null | head -1)
+          echo "ULF: ${ULF:-YOK}"
+          tail -40 "$HOME/.config/unity3d/Unity/Unity.Licensing.Client.log" 2>/dev/null || true
+          [ -n "$ULF" ] || { echo "Lisans dosyası oluşmadı"; exit 1; }
+          { echo 'UNITY_LICENSE<<ULF_EOF'; cat "$ULF"; echo; echo 'ULF_EOF'; } >> "$GITHUB_ENV"
+
+      - name: Library önbelleği
+        uses: actions/cache@v4
+        with:
+          path: Launcher/Library
+          key: Launcher63-${{ hashFiles('Launcher/Assets/**', 'Launcher/Packages/**') }}
+          restore-keys: Launcher63-
+
+      - name: Unity ile launcher'ı derle
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ env.UNITY_LICENSE || secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ steps.ver.outputs.v }}
+          targetPlatform: StandaloneWindows64
+          buildName: CeyoLauncher
+          buildMethod: LauncherBuild.Windows
+          versioning: None
+          projectPath: Launcher
+
+      - name: Paketle
+        run: |
+          B=$(dirname "$(find . -name CeyoLauncher.exe -not -path './Launcher/Library/*' | head -1)"); echo "$B"
+          sudo chown -R "$USER" "$B"; cd "$B"
+          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame
+          S=$(sed -n 's/.*public const string Surum = "\([^"]*\)".*/\1/p' "$GITHUB_WORKSPACE/Launcher/Assets/Editor/LauncherBuild.cs")
+          node "$GITHUB_WORKSPACE/tools/exe_ikon.mjs" CeyoLauncher.exe "$GITHUB_WORKSPACE/tools/ceyo.ico" "Ceyo Launcher" "$S"
+          ls -la; du -sh .
+          zip -qr -9 "$GITHUB_WORKSPACE/CeyoLauncher.zip" .; ls -la "$GITHUB_WORKSPACE/CeyoLauncher.zip"
+
+      - uses: actions/upload-artifact@v4
+        with: { name: pc-launcher, path: CeyoLauncher.zip, compression-level: 0, retention-days: 5 }
+
+  imza:
+    needs: [oyun, launcher]
+    if: ${{ !cancelled() && needs.launcher.result == 'success' && (needs.oyun.result == 'success' || inputs.oyun_run != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "/.github\n/Launcher/Assets/Editor\n/Launcher/pc_acik.pem\n/SURUM-NOTLARI.txt", sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { name: pc-oyun, run-id: "${{ inputs.oyun_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - name: PC anahtarıyla imzala
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          bash .github/scripts/pc-imza.sh "$RUNNER_TEMP/pc.pem"
+          bash .github/scripts/pc-paketle.sh "${{ inputs.no }}" CeyoCity-PC.zip "$RUNNER_TEMP/pc.pem" pc.json
+          rm -f "$RUNNER_TEMP/pc.pem"
+      - uses: actions/upload-artifact@v4
+        with: { name: pc-imza, path: pc.json, retention-days: 5 }
+
+  dene:
+    if: ${{ !cancelled() && inputs.dene && needs.imza.result == 'success' }}
+    needs: imza
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - uses: actions/download-artifact@v4
+        with: { name: pc-oyun, path: g, run-id: "${{ inputs.oyun_run || github.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: pc-launcher, path: g }
+      - uses: actions/download-artifact@v4
+        with: { name: pc-imza, path: g }
+      - name: Launcher ve oyunu Windows'ta dene
+        shell: pwsh
+        run: ./tools/pc_dene.ps1 -No ${{ inputs.no }}
+      - name: Görüntüleri gönder
+        if: always()
+        shell: bash
+        run: |
+          cd shots
+          for f in *.log; do tail -c 300000 "$f" > "t_$f" && rm -f "$f"; done || true
+          git init -q; git checkout -q -b shots-pc; git add -A
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "pc ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-pc
