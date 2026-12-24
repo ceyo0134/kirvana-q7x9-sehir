@@ -9,11 +9,12 @@ namespace Kirvana
 {
     /// <summary>
     /// Oyun ici guncelleme: GitHub'daki son surumu kontrol eder, "GUNCELLE" ile APK'yi oyun icinde indirir
-    /// ve Android'in kurulum ekranini acar. Depo public iken calisir (private ise sessizce atlar).
+    /// ve Android'in kurulum ekranini acar. Bilgisayarda guncellemeyi Ceyo Launcher yapar.
+    /// Surumler sadece indirme deposundan (ceyo-city-indir) cekilir; oyunun kod deposuna bakilmaz.
     /// </summary>
     public class Updater : MonoBehaviour
     {
-        public const string Repo = "ceyo0134/kirvana-q7x9-sehir";
+        public const string Repo = "ceyo0134/ceyo-city-indir";
         public static Updater I;
         public static bool available;
         public static string latest = "";
@@ -65,10 +66,32 @@ namespace Kirvana
         public void StartUpdate()
         {
             if (busy) return;
+            if (!Application.isMobilePlatform) { PcUpdate(); return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!CanInstall()) { OpenInstallPermission(); status = "İzni açıp geri dön, tekrar GÜNCELLE'ye bas."; return; }
 #endif
             StartCoroutine(Download());
+        }
+
+        /// <summary>Bilgisayar: oyun Ceyo Launcher'dan acildiysa onu acip kapanir, degilse indirme sayfasini acar.</summary>
+        void PcUpdate()
+        {
+            string[] a = Environment.GetCommandLineArgs();
+            string lp = null;
+            for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-launcher") lp = a[i + 1];
+            if (!string.IsNullOrEmpty(lp) && File.Exists(lp))
+            {
+                try
+                {
+                    if (Game.I != null) Game.I.SaveAll();
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(lp) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(lp) });
+                    Application.Quit();
+                    return;
+                }
+                catch (Exception e) { Debug.LogWarning("launcher acilamadi: " + e.Message); }
+            }
+            status = "Güncellemek için oyunu Ceyo Launcher'dan aç.";
+            Application.OpenURL("https://github.com/" + Repo + "/releases/latest");
         }
 
         IEnumerator Download()

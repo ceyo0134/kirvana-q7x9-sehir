@@ -576,6 +576,7 @@ namespace Kirvana
             float cy = Screen.height * 0.42f;
             if (callT > 0f && callFrom != "")
             {
+                Hud.FareGerek();
                 Rect r = new Rect(Screen.width * 0.5f - 200 * S, cy, 400 * S, 100 * S);
                 GUI.color = new Color(0.04f, 0.05f, 0.08f, 0.9f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
                 GUI.Label(new Rect(r.x, r.y + 4 * S, r.width, 40 * S), callName + " " + Loc.T("seni çağırıyor"), ls);

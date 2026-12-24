@@ -384,7 +384,7 @@ namespace Kirvana
             if (t.call == Telefon.CallState.Incoming && g.state != GameState.Phone)
             {
                 Rect r = new Rect(W * 0.5f - 320 * S, H * 0.14f, 640 * S, 150 * S);
-                Telefon.cardRect = r;
+                Telefon.cardRect = r; FareGerek();
                 RoundBox(r, new Color(0.06f, 0.08f, 0.1f, 0.95f));
                 Shadow(new Rect(r.x + 20 * S, r.y + 10 * S, r.width - 40 * S, 40 * S), t.callName, St(sLeft, 28), Color.white);
                 Shadow(new Rect(r.x + 20 * S, r.y + 48 * S, r.width - 40 * S, 30 * S), Loc.T("arıyor...") + "  (ZıpHat)", St(sLeft, 18, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.75f));
@@ -395,7 +395,7 @@ namespace Kirvana
             if ((t.call == Telefon.CallState.Active || t.call == Telefon.CallState.Outgoing) && g.state != GameState.Phone)
             {
                 Rect r = new Rect(W * 0.5f - 200 * S, 10 * S, 400 * S, 58 * S);
-                Telefon.cardRect = r;
+                Telefon.cardRect = r; DugmeVar();
                 RoundBox(r, new Color(0.15f, 0.6f, 0.3f, 0.92f));
                 string st = t.call == Telefon.CallState.Active ? Dur(t.callT) : Loc.T("Çalıyor...");
                 Shadow(new Rect(r.x + 16 * S, r.y, r.width - 140 * S, r.height), "☎ " + t.callName + "  " + st, St(sLeft, 18, (int)TextAnchor.MiddleLeft, -1, 0), Color.white);

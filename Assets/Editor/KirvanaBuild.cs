@@ -117,6 +117,45 @@ public static class KirvanaBuild
         }
     }
 
+    /// <summary>Bilgisayar surumu (Windows 64 bit). Ceyo Launcher bu klasoru ZIP olarak indirir.</summary>
+    public static void Windows()
+    {
+        try
+        {
+            Prepare();
+            PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.defaultIsNativeResolution = true;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;        // online odada pencere degisince oyun donmasin
+            PlayerSettings.visibleInBackground = true;
+            PlayerSettings.forceSingleInstance = true;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D11 });
+            string path = Arg("-customBuildPath");
+            if (string.IsNullOrEmpty(path)) path = "build/StandaloneWindows64/CeyoCity.exe";
+            if (!path.EndsWith(".exe")) path += ".exe";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            BuildReport r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = BuildOptions.CompressWithLz4HC
+            });
+            Log("Windows derleme: " + r.summary.result + "  " + (r.summary.totalSize / (1024 * 1024)) + " MB  hata: " + r.summary.totalErrors);
+            if (r.summary.result != BuildResult.Succeeded) throw new Exception("Windows derleme basarisiz");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("KIRVANA BUILD HATASI: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
     /// <summary>Test icin Linux oyuncusu (sanal makinede xvfb ile calistirilip ekran goruntusu alinir).</summary>
     public static void Linux()
     {

@@ -271,6 +271,14 @@ namespace Kirvana
                 media.CallStatic<string>("insertImage", cr, path, name, "Ceyo City");
             }
             catch (Exception e) { Debug.Log("Galeriye eklenemedi: " + e.Message); }
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            try   // bilgisayar: Resimler\Ceyo City klasorune de kopyala
+            {
+                string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Ceyo City");
+                Directory.CreateDirectory(d);
+                File.Copy(path, Path.Combine(d, name), true);
+            }
+            catch (Exception e) { Debug.Log("Resimler klasorune kopyalanamadi: " + e.Message); }
 #endif
         }
 

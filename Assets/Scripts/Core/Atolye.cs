@@ -324,6 +324,7 @@ namespace Kirvana
             // dyno sonucu
             if (dynoShow)
             {
+                Hud.FareGerek();
                 Rect r = new Rect(W * 0.5f - 300 * S, H * 0.16f, 600 * S, 380 * S);
                 GUI.color = new Color(0, 0, 0, 0.85f); GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = Color.white;
                 GUI.Label(new Rect(r.x + 20 * S, r.y + 10 * S, r.width, 40 * S), Loc.T("DYNO SONUCU") + " · " + (v != null ? v.def.name : ""), ls);
@@ -352,6 +353,7 @@ namespace Kirvana
             Vector3 pp = g.PlayerPos;
             if (v != null && v.Speed < 2f && Util.FlatDist(pp, DynoC) < 7f)
             {
+                Hud.DugmeVar();
                 if (GUI.Button(br, Loc.T("DYNO TESTİ") + "  " + Util.Money(DynoPrice), bs))
                 {
                     if (g.money < DynoPrice) g.Message(Loc.T("Yetersiz Cenox!"), 2f);
@@ -367,6 +369,7 @@ namespace Kirvana
             }
             if (kursStage == 0 && Util.FlatDist(pp, KursC) < 14f)
             {
+                Hud.DugmeVar();
                 if (GUI.Button(br, Licensed ? Loc.T("EHLİYET SINAVINI TEKRARLA") : Loc.T("EHLİYET KURSU (bedava)"), bs)) { string r = StartKurs(); if (r != null) g.Message(r, 2.5f); }
             }
         }

@@ -246,6 +246,13 @@ namespace Kirvana
                 it.Call<AndroidJavaObject>("addFlags", 1);
                 AndroidJavaObject ch = new AndroidJavaClass("android.content.Intent").CallStatic<AndroidJavaObject>("createChooser", it, "Haritayı gönder");
                 act.Call("startActivity", ch);
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+                // bilgisayar: Belgeler\Ceyo City Haritalar klasorune yaz ve klasoru ac (dosya oradan gonderilir)
+                string kd = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Ceyo City Haritalar");
+                Directory.CreateDirectory(kd);
+                lastExport = Path.Combine(kd, Path.GetFileName(path));
+                File.Copy(path, lastExport, true);
+                Application.OpenURL("file:///" + kd.Replace('\\', '/'));
 #endif
                 return null;
             }
@@ -264,10 +271,52 @@ namespace Kirvana
                 act.Call("startActivity", it);
             }
             catch (Exception e) { Say("Dosya seçici açılamadı: " + e.Message); }
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            try
+            {
+                OpenFileName o = new OpenFileName();
+                o.lStructSize = System.Runtime.InteropServices.Marshal.SizeOf(o);
+                o.lpstrFilter = "Ceyo City haritası (*.ceyomap)\0*.ceyomap\0\0";
+                o.lpstrFile = new string(new char[1024]); o.nMaxFile = 1024;
+                o.lpstrTitle = "Harita dosyası seç";
+                o.Flags = 0x00080000 | 0x00001000 | 0x00000800 | 0x00000008;   // explorer, dosya/yol var olmali, calisma klasoru degismesin
+                if (!GetOpenFileName(o) || string.IsNullOrEmpty(o.lpstrFile)) return;
+                // Import kaynak dosyayi siler: oyuncunun kendi dosyasi kalsin diye kopyasi verilir
+                string kop = Path.Combine(Application.temporaryCachePath, "gelen.ceyomap");
+                File.Copy(o.lpstrFile, kop, true);
+                Say(Import(kop));
+            }
+            catch (Exception e) { Say("Dosya seçici açılamadı: " + e.Message); }
 #else
             Say("Dosya seçici sadece telefonda çalışır.");
 #endif
         }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        class OpenFileName
+        {
+            public int lStructSize;
+            public IntPtr hwndOwner = IntPtr.Zero, hInstance = IntPtr.Zero;
+            public string lpstrFilter, lpstrCustomFilter;
+            public int nMaxCustFilter, nFilterIndex;
+            public string lpstrFile;
+            public int nMaxFile;
+            public string lpstrFileTitle;
+            public int nMaxFileTitle;
+            public string lpstrInitialDir, lpstrTitle;
+            public int Flags;
+            public short nFileOffset, nFileExtension;
+            public string lpstrDefExt;
+            public IntPtr lCustData = IntPtr.Zero, lpfnHook = IntPtr.Zero;
+            public string lpTemplateName;
+            public IntPtr pvReserved = IntPtr.Zero;
+            public int dwReserved, FlagsEx;
+        }
+
+        [System.Runtime.InteropServices.DllImport("comdlg32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern bool GetOpenFileName([System.Runtime.InteropServices.In, System.Runtime.InteropServices.Out] OpenFileName o);
+#endif
 
         /// <summary>Android tarafindan (CeyoPickActivity) cagrilir: secilen dosyanin yolu.</summary>
         public void OnPicked(string path)

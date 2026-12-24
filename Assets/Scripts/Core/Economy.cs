@@ -237,11 +237,13 @@ namespace Kirvana
             if (g.state == GameState.Playing && nearAtm >= 0)
             {
                 Rect r = new Rect(W * 0.5f - 120 * S, H - 230 * S, 240 * S, 60 * S);
+                Hud.DugmeVar();
                 if (GUI.Button(r, Loc.T("ATM (BANKA)"), sBtn)) { Hud.phonePage = 10; atmOpen = true; g.SetState(GameState.Phone); }
             }
             // gunluk odul penceresi
             if (dailyPending && g.state == GameState.Playing)
             {
+                Hud.FareGerek();
                 int today = Today(), last = PlayerPrefs.GetInt("gunluk_son", -10);
                 int streak = last == today - 1 ? DailyStreak % 7 + 1 : 1;
                 float w = 620 * S, h = 300 * S;

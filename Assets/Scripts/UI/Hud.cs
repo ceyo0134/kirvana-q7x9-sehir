@@ -196,6 +196,7 @@ namespace Kirvana
                 bool tap = Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0);
                 for (int i = 0; i < Input.touchCount; i++) if (Input.GetTouch(i).phase == TouchPhase.Began) tap = true;
                 if (tap && Story.I != null) Story.I.tapNext = true;
+                FareBirak();
                 joyFinger = lookFinger = -1;
                 move = Vector2.zero;
                 return;
@@ -282,21 +283,22 @@ namespace Kirvana
                 if (d.magnitude > R) { joyBase = joyPos - d.normalized * R; d = joyPos - joyBase; }
                 jm = new Vector2(d.x, -d.y) / R;
             }
-            // klavye (bilgisayarda test)
-            bool kl = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow), kr = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
-            bool ku = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow), kd = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            // klavye (bilgisayar)
+            bool yazi = Yaziyor;
+            bool kl = !yazi && (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)), kr = !yazi && (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow));
+            bool ku = !yazi && (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)), kd = !yazi && (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow));
             Vector2 km = new Vector2((kr ? 1 : 0) - (kl ? 1 : 0), (ku ? 1 : 0) - (kd ? 1 : 0));
             move = km.sqrMagnitude > 0 ? km : jm;
             if (forceWalk) move = new Vector2(0f, 1f);
             steer = (right || kr ? 1f : 0f) - (left || kl ? 1f : 0f);
             if (!car) nitroLatch = false;
             else if (Ayarlar.nitroToggle && nitroLatch) nitro = true;
-            if (playing)
+            if (playing && !yazi)
             {
                 if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.E)) enterTap = true;
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P)) menuTap = true;
                 if (Input.GetKeyDown(KeyCode.M)) mapTap = true;
-                if (Input.GetKeyDown(KeyCode.T)) phoneTap = true;
+                if (Input.GetKeyDown(KeyCode.T) && !Galerici.Active) phoneTap = true;
                 if (!car && Input.GetKeyDown(KeyCode.Space)) jumpTap = true;
                 if (!car && Input.GetKeyDown(KeyCode.Q)) punchTap = true;
                 if (!car && Input.GetKey(KeyCode.R)) fire = true;
@@ -309,7 +311,8 @@ namespace Kirvana
                     if (kd) brake = true;
                 }
             }
-            if (Input.touchCount == 0 && !Application.isMobilePlatform)
+            PcGirdi(g, car, playing);
+            if (Input.touchCount == 0 && !Application.isMobilePlatform && !kilitli)
             {
                 if (Input.GetMouseButton(1))
                 {
@@ -507,7 +510,7 @@ namespace Kirvana
             if (c.ringing)
             {
                 Shadow(new Rect(r.x + 90 * S, r.y + 10 * S, r.width - 100 * S, 36 * S), c.who, St(sLeft, 26), Story.ColorOf(c.who));
-                Shadow(new Rect(r.x + 90 * S, r.y + 44 * S, r.width - 100 * S, 32 * S), "arıyor...  (açmak için dokun)", St(sLeft, 20, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
+                Shadow(new Rect(r.x + 90 * S, r.y + 44 * S, r.width - 100 * S, 32 * S), Pc ? "arıyor...  (açmak için Y)" : "arıyor...  (açmak için dokun)", St(sLeft, 20, -1, (int)FontStyle.Normal), new Color(1, 1, 1, 0.8f));
             }
             else
             {
@@ -659,11 +662,12 @@ namespace Kirvana
             Box(r, new Color(0, 0, 0, 0.72f));
             Shadow(new Rect(r.x + 24 * S, r.y + 14 * S, r.width - 48 * S, 36 * S), st.speaker, St(sLeft, 26), Story.ColorOf(st.speaker));
             Shadow(new Rect(r.x + 24 * S, r.y + 54 * S, r.width - 48 * S, 100 * S), st.line, St(sLeft, 25, -1, (int)FontStyle.Normal), Color.white);
-            Shadow(new Rect(r.xMax - 210 * S, r.yMax - 34 * S, 200 * S, 30 * S), "dokun ›", St(sSmall, 17, (int)TextAnchor.MiddleRight), new Color(1, 1, 1, 0.6f));
+            Shadow(new Rect(r.xMax - 210 * S, r.yMax - 34 * S, 200 * S, 30 * S), Pc ? "BOŞLUK ›" : "dokun ›", St(sSmall, 17, (int)TextAnchor.MiddleRight), new Color(1, 1, 1, 0.6f));
         }
 
         void Controls(Game g, bool car)
         {
+            if (Pc) { PcEkran(g, car); return; }
             if (g.Riding)
             {
                 Circle(bEnter, new Color(0.95f, 0.85f, 0.2f), "İN", false);
@@ -799,7 +803,7 @@ namespace Kirvana
             GUIUtility.RotateAroundPivot(yaw, r.center);
             GUI.DrawTexture(new Rect(r.center.x - 11 * S, r.center.y - 11 * S, 22 * S, 22 * S), tArrow);
             GUI.matrix = old;
-            Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), "HARİTA için dokun", St(sCenter, 13), new Color(1, 1, 1, 0.6f));
+            Shadow(new Rect(r.x, r.yMax - 24 * S, r.width, 22 * S), Pc ? "HARİTA: M" : "HARİTA için dokun", St(sCenter, 13), new Color(1, 1, 1, 0.6f));
         }
 
         void Line(Vector2 a, Vector2 b, float w, Color c)
@@ -2769,7 +2773,7 @@ namespace Kirvana
             // SOHBET dugmesi + ust tarafta yazma cubugu (klavye alttan acilir)
             chatBtnRect = new Rect(miniRect.x, miniRect.yMax + 8 * S, 150 * S, 40 * S);
             chatBarRect = new Rect(W * 0.5f - 380 * S, 40 * S, 760 * S, 54 * S);
-            if (!chatOpen) { if (Btn(chatBtnRect, "SOHBET", St(sBtn, 16))) { chatOpen = true; chatText = ""; } }
+            if (!chatOpen) { if (Btn(chatBtnRect, Pc ? "SOHBET (ENTER)" : "SOHBET", St(sBtn, Pc ? 14 : 16))) { chatOpen = true; chatText = ""; } }
             else
             {
                 Box(chatBarRect, new Color(0, 0, 0, 0.55f));
@@ -2777,7 +2781,8 @@ namespace Kirvana
                 bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
                 GUI.SetNextControlName("sohbet");
                 chatText = GUI.TextField(new Rect(chatBarRect.x + 6 * S, chatBarRect.y + 5 * S, chatBarRect.width - 250 * S, 44 * S), chatText ?? "", 120, tf);
-                if (Btn(new Rect(chatBarRect.xMax - 238 * S, chatBarRect.y + 5 * S, 150 * S, 44 * S), "GÖNDER", St(sBtn, 17)) || enter) SendChat(o);
+                if (Pc && Time.frameCount <= sohbetKare + 2) { enter = false; GUI.FocusControl("sohbet"); }   // ENTER ile acildi: ayni basis gondermesin
+                if (Btn(new Rect(chatBarRect.xMax - 238 * S, chatBarRect.y + 5 * S, 150 * S, 44 * S), "GÖNDER", St(sBtn, 17)) || enter) { SendChat(o); if (enter && Pc) SohbetKapat(); }
                 if (Btn(new Rect(chatBarRect.xMax - 82 * S, chatBarRect.y + 5 * S, 76 * S, 44 * S), "X", St(sBtn, 18))) { chatOpen = false; GUI.FocusControl(null); }
             }
         }

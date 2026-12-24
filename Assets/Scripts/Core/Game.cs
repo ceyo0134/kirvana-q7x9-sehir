@@ -401,6 +401,15 @@ namespace Kirvana
         /// <summary>Kayitli grafik seviyesi; ilk acilista guclu telefona (8+ cekirdek, 6+ GB) YUKSEK verilir.</summary>
         public static int QualityLevel()
         {
+            if (!Application.isMobilePlatform && !TourBot.Active)
+            {
+                // bilgisayar: ekran kartina gore (dahili kart ORTA, normal kart YUKSEK, 4 GB+ kart ULTRA)
+                int vm = SystemInfo.graphicsMemorySize;
+                string gn = (SystemInfo.graphicsDeviceName ?? "").ToLowerInvariant();
+                bool dahili = (gn.Contains("intel") && !gn.Contains("arc")) || gn.Contains("radeon(tm) graphics") || gn.Contains("radeon graphics") || gn.Contains("basic render");
+                int pd = dahili || vm < 1800 ? 1 : (vm >= 3800 && SystemInfo.systemMemorySize >= 7000 ? 3 : 2);
+                return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", pd), 0, 3);
+            }
             int def = SystemInfo.processorCount >= 8 && SystemInfo.systemMemorySize >= 5500 ? 2 : (SystemInfo.systemMemorySize < 4500 || SystemInfo.processorCount < 8 ? 0 : 1);   // eski/zayif telefon: DUSUK
             return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", def), 0, 3);
         }

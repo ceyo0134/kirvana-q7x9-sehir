@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly, pcOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -66,6 +66,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             if (System.Array.IndexOf(a, "-kalite") >= 0) t.kalOnly = true;
+            if (System.Array.IndexOf(a, "-pctur") >= 0) { t.pcOnly = true; Hud.pcZorla = true; }
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
             return true;
@@ -1484,6 +1485,7 @@ namespace Kirvana
             if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
             if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
+            if (pcOnly) { yield return PcTest(); Application.Quit(); yield break; }
             if (kalOnly) { yield return KaliteTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -1957,6 +1959,48 @@ namespace Kirvana
 
         /// <summary>Kalite kademelerini gece/gunduz yan yana ekran goruntusuyle karsilastirir (renk, gece gorusu, yansima).</summary>
         /// <summary>Goruntu kalitesi karsilastirmasi: ayni yerler, ayni saatler. Once/sonra farki gormek icin.</summary>
+        /// <summary>Windows derlemesi: gercek Windows makinesinde kisa tur (menu, araba, yaya, harita, gece ULTRA).</summary>
+        IEnumerator PcTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            L("PC testi: " + SystemInfo.operatingSystem + " / " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceType + " / v" + Application.version);
+            yield return W(3f);
+            yield return Shot("pc_1_menu");
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            g.ApplyQuality(2);
+            Hava.forceState = 0; Gece.forceMin = 13 * 60;
+            yield return W(2f);
+            yield return Shot("pc_2_yaya");
+            if (!g.inCar && g.startCar != null) g.EnterCar(g.startCar);
+            yield return W(2f);
+            Vehicle v = g.car;
+            if (v == null) { L("araba yok"); yield break; }
+            g.rig.manual = false; g.rig.SnapBehind();
+            yield return W(1.5f);
+            yield return Shot("pc_3_araba_hud");
+            yield return ChaseShot("pc_4_cadde", v, City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), Vector3.forward);
+            Cam(v.transform.position + v.transform.forward * 4.6f + v.transform.right * 3.2f + Vector3.up * 1.1f, v.transform.position + Vector3.up * 0.55f);
+            yield return W(1f);
+            yield return Shot("pc_5_araba");
+            g.ApplyQuality(3);
+            Gece.forceMin = 23 * 60; yield return W(4f);
+            yield return ChaseShot("pc_6_gece_ultra", v, City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), Vector3.right);
+            g.rig.manual = false;
+            g.SetState(GameState.Map); yield return W(1f);
+            yield return Shot("pc_7_harita");
+            g.SetState(GameState.Playing);
+            Hud.pcZorla = true;
+            Gece.forceMin = -1; Hava.forceState = -1;
+            float t = 0f;
+            while (Account.I != null && !Account.I.ready && t < 20f) { t += Time.unscaledDeltaTime; yield return null; }
+            L("unity servisi hazir=" + (Account.I != null && Account.I.ready) + "  guncelleme: " + Updater.latest + " var=" + Updater.available);
+            L("PC testi bitti");
+        }
+
         IEnumerator KaliteTest()
         {
             Game g = Game.I;

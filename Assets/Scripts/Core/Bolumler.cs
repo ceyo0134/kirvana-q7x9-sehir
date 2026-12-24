@@ -423,6 +423,7 @@ namespace Kirvana
             if (!showResult) return;
             Game g = Game.I;
             if (g == null || g.state == GameState.Title) { showResult = false; return; }
+            Hud.FareGerek();
             float S = Screen.height / 720f, W = Screen.width, H = Screen.height;
             if (bs == null || bs.fontSize != (int)(22 * S))
             {

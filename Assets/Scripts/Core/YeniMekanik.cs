@@ -516,6 +516,7 @@ namespace Kirvana
                 GUI.Label(new Rect(r.x + 8 * S, r.y + 26 * S, r.width, 24 * S), Loc.T("Yolculuk") + " " + (odoTrip / 1000f).ToString("0.0") + " km" + (cruise ? "  · SABİT " + Mathf.RoundToInt(cruiseKmh) : "") + (limitKmh > 0 ? "  · ≤" + limitKmh : ""), ps);
                 GUI.Label(new Rect(r.x + 8 * S, r.y + 48 * S, r.width, 24 * S), Loc.T("Can") + " %" + Mathf.RoundToInt(v.health / 10f) + "   " + Loc.T("Kir") + " %" + Mathf.RoundToInt(v.dirt * 100f), ps);
             }
+            if (upsideT > 2f) Hud.DugmeVar();
             if (upsideT > 2f && GUI.Button(new Rect(Screen.width * 0.5f - 120 * S, Screen.height * 0.35f, 240 * S, 60 * S), Loc.T("ARABAYI DÜZELT"), bs)) Flip();
             if (Yeni.Flag("yakit", false) && fuel < 0.15f)
             {
