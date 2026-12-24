@@ -501,9 +501,7 @@ namespace Kirvana
 
         void Pine(MeshBuilder mb, Vector3 p, float s)
         {
-            mb.AddMesh(Prims.LowCylinder(), Matrix4x4.TRS(p, Quaternion.identity, new Vector3(0.4f * s, 2.2f * s, 0.4f * s)), 11);
-            mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(p + Vector3.up * 3.8f * s, Quaternion.Euler(0, Rf(0, 90), 0), new Vector3(3.4f, 4.2f, 3.4f) * s), 12);
-            mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(p + Vector3.up * 6.6f * s, Quaternion.identity, new Vector3(2.2f, 3.2f, 2.2f) * s), 12);
+            mb.AgacKart(12, p, 8.6f * s, true, Rf(0, 60));
         }
 
         // ---------------------------------------------------------------- Liman Kasabasi

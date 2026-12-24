@@ -337,7 +337,7 @@ namespace Kirvana
             l.Add(Mats.Tex("roof", Color.white));
             foreach (string f in fa) l.Add(Mats.Tex(f, Color.white, 0.55f));                             // 1..6
             l.Add(Mats.Color(new Color(0.36f, 0.25f, 0.16f)));                                           // 7 govde
-            l.Add(Mats.Color(new Color(0.22f, 0.45f, 0.18f), 0f, 0.1f));                                 // 8 yaprak
+            l.Add(Mats.Agac());                                                                          // 8 agac
             l.Add(Mats.Tex("asphalt", new Color(0.8f, 0.8f, 0.82f), 0.3f));                              // 9 asfalt
             l.Add(Mats.Color(new Color(0.93f, 0.93f, 0.9f), 0f, 0.3f));                                  // 10 beyaz
             l.Add(Mats.Color(new Color(0.95f, 0.75f, 0.1f), 0f, 0.3f));                                  // 11 sari
@@ -387,17 +387,7 @@ namespace Kirvana
         // ---------------------------------------------------------------- parca uretimi
         static void Tree(MeshBuilder mb, float s, bool pine)
         {
-            mb.AddMesh(Prims.LowCylinder(), Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(0.4f * s, 2.4f * s, 0.4f * s)), 7);
-            if (!pine)
-            {
-                mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(Vector3.up * 3.6f * s, Quaternion.identity, new Vector3(3.2f, 2.8f, 3.2f) * s), 8);
-                mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(new Vector3(0.6f, 4.6f, 0.3f) * s, Quaternion.identity, new Vector3(2.2f, 2f, 2.2f) * s), 8);
-            }
-            else
-            {
-                mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(Vector3.up * 3.8f * s, Quaternion.identity, new Vector3(3.4f, 4.2f, 3.4f) * s), 8);
-                mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(Vector3.up * 6.6f * s, Quaternion.identity, new Vector3(2.2f, 3.2f, 2.2f) * s), 8);
-            }
+            mb.AgacKart(8, Vector3.zero, (pine ? 8.6f : 6.6f) * s, pine, 15f);
         }
 
         static void Block(MeshBuilder mb, List<Bounds> cols, float w, float d, float h, int facade)

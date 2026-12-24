@@ -239,7 +239,7 @@ namespace Kirvana
             l.Add(Mats.Tex("roof", Color.white));
             foreach (string f in facades) l.Add(Mats.Tex(f, Color.white, 0.55f));
             l.Add(Mats.Color(new Color(0.36f, 0.25f, 0.16f)));
-            l.Add(Mats.Color(new Color(0.22f, 0.45f, 0.18f), 0f, 0.1f));
+            l.Add(Mats.Agac());
             l.Add(Mats.Color(new Color(0.92f, 0.92f, 0.9f)));
             l.Add(Mats.Color(new Color(0.25f, 0.27f, 0.3f), 0.6f, 0.5f));
             l.Add(Mats.Emit(new Color(0.15f, 0.35f, 0.95f), 1.2f));
@@ -250,9 +250,7 @@ namespace Kirvana
 
         void Tree(MeshBuilder mb, Vector3 p, float s)
         {
-            mb.AddMesh(Prims.LowCylinder(), Matrix4x4.TRS(p, Quaternion.identity, new Vector3(0.35f * s, 2.6f * s, 0.35f * s)), 11);
-            mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(p + Vector3.up * 3.6f * s, Quaternion.Euler(0, Rf(0, 90), 0), new Vector3(3.2f, 2.8f, 3.2f) * s), 12);
-            mb.AddMesh(Prims.LowSphere(), Matrix4x4.TRS(p + new Vector3(0.6f, 4.6f, 0.3f) * s, Quaternion.identity, new Vector3(2.2f, 2f, 2.2f) * s), 12);
+            mb.AgacKart(12, p, 6.6f * s, false, Rf(0, 60));
         }
 
         void BuildBlock(int bx, int bz)

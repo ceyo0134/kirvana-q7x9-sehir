@@ -233,6 +233,7 @@ public static class KirvanaBuild
             if (!ti.mipmapEnabled && !icon) { ti.mipmapEnabled = true; changed = true; }
             TextureWrapMode wm = city ? TextureWrapMode.Repeat : TextureWrapMode.Repeat;
             if (ti.wrapMode != wm) { ti.wrapMode = wm; changed = true; }
+            if (p.EndsWith("/Tex/agac.png") && !ti.mipMapsPreserveCoverage) { ti.mipMapsPreserveCoverage = true; ti.alphaTestReferenceValue = 0.45f; changed = true; }   // uzakta yapraklar erimesin
             if (city && ti.anisoLevel != 4) { ti.anisoLevel = 4; changed = true; }
             bool alpha = ti.DoesSourceTextureHaveAlpha();
             if (ti.alphaIsTransparency != alpha) { ti.alphaIsTransparency = alpha; changed = true; }

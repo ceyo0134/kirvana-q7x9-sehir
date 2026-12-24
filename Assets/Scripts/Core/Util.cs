@@ -60,6 +60,26 @@ namespace Kirvana
             return m;
         }
 
+        /// <summary>Uzak/dis agaclar: gercek agac modelinin resmi, capraz kartlarda (top agaclarin yerine; ucgen sayisi da azalir).</summary>
+        public static Material Agac()
+        {
+            Init();
+            Material m;
+            if (cache.TryGetValue("agac", out m)) return m;
+            m = new Material(cutout);
+            Texture2D t = Resources.Load<Texture2D>("Tex/agac");
+            if (t != null) m.mainTexture = t;
+            m.color = UnityEngine.Color.white;
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.EnableKeyword("_YAPRAK");
+            m.SetFloat("_Cutoff", 0.45f);
+            m.SetFloat("_Cull", 0f);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Glossiness", 0.08f);
+            cache["agac"] = m;
+            return m;
+        }
+
         public static Material Emit(Color c, float intensity = 1.5f)
         {
             Init();
@@ -164,6 +184,24 @@ namespace Kirvana
                 new Vector2(uOff, vb), new Vector2(uOff, vt), new Vector2(uOff + d * su, vt), new Vector2(uOff + d * su, vb));
             if (topSub >= 0)
                 Flat(topSub, x0, z0, x1, z1, y1, topScale);
+        }
+
+        /// <summary>Agac: 3 capraz kart (6 ucgen). Doku sol yari yaprakli, sag yari cam.</summary>
+        public void AgacKart(int sub, Vector3 p, float boy, bool cam, float yaw)
+        {
+            float u0 = cam ? 0.5f : 0f, h = boy * 0.5f;
+            for (int k = 0; k < 3; k++)
+            {
+                float a = (yaw + k * 60f) * Mathf.Deg2Rad;
+                Vector3 r = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), b = p - Vector3.up * 0.1f, t = b + Vector3.up * boy;
+                int s = v.Count;
+                v.Add(b - r * h); v.Add(t - r * h); v.Add(t + r * h); v.Add(b + r * h);
+                n.Add((-r + Vector3.up * 0.5f).normalized); n.Add((-r * 0.5f + Vector3.up).normalized);
+                n.Add((r * 0.5f + Vector3.up).normalized); n.Add((r + Vector3.up * 0.5f).normalized);
+                uv.Add(new Vector2(u0 + 0.002f, 0f)); uv.Add(new Vector2(u0 + 0.002f, 0.995f)); uv.Add(new Vector2(u0 + 0.498f, 0.995f)); uv.Add(new Vector2(u0 + 0.498f, 0f));
+                List<int> l = subs[sub];
+                l.Add(s); l.Add(s + 1); l.Add(s + 2); l.Add(s); l.Add(s + 2); l.Add(s + 3);
+            }
         }
 
         /// <summary>Var olan bir mesh'i donusturerek ekler (tek alt-mesh'e).</summary>
