@@ -1451,7 +1451,7 @@ public static class KirvanaBuild
                 lg.fadeMode = LODFadeMode.None; lg.SetLODs(lods.ToArray());
                 lg.localReferencePoint = kad[0].bounds.center; lg.size = boy;
             }
-            if (kutu != null && kutu[4] > 0f) { BinaKutu bk = root.AddComponent<BinaKutu>(); bk.k = new Vector4(kutu[0], kutu[1], kutu[2], kutu[3]); bk.h = kutu[4]; }
+            if (kutu != null && kutu[4] > 0f) { Kirvana.BinaKutu bk = root.AddComponent<Kirvana.BinaKutu>(); bk.k = new Vector4(kutu[0], kutu[1], kutu[2], kutu[3]); bk.h = kutu[4]; }
             PrefabUtility.SaveAsPrefabAsset(root, ResProps + "/" + key + ".prefab");
             UnityEngine.Object.DestroyImmediate(root);
         }
