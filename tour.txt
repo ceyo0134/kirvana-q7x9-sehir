@@ -1,0 +1,20 @@
+[12.4] PC testi: Windows 11  (10.0.26100) / Microsoft Basic Render Driver / Direct3D11 / v3.1
+[16.1] goruntu: pc_1_menu  fps~16.7
+[21.1] goruntu: pc_2_yaya  fps~16.9
+[24.8] goruntu: pc_3_araba_hud  fps~17.3
+[26.0] pc_4_cadde: araba=(-35.5, 0.4, -171.0) zemin=0.0
+[27.0] goruntu: pc_4_cadde  fps~18.3
+[27.0] ISTATISTIK pc_4_cadde: gorunur renderer=489 (statik 262, iskeletli 0)  malzeme cizimi~892  dinamik ucgen=1185072
+[27.7] goruntu: pc_5_araba  fps~20.7
+[33.8] pc_6_gece_ultra: araba=(-171.0, 0.4, 113.5) zemin=0.0
+[35.6] goruntu: pc_6_gece_ultra  fps~16.9
+[35.6] ISTATISTIK pc_6_gece_ultra: gorunur renderer=735 (statik 333, iskeletli 1)  malzeme cizimi~1361  dinamik ucgen=1044503
+[43.4] fon: fon_1a
+[46.1] fon: fon_1b
+[53.5] fon: fon_2a
+[56.7] fon: fon_2b
+[63.6] fon: fon_3a
+[66.3] fon: fon_3b
+[67.8] goruntu: pc_7_harita  fps~31.7
+[67.8] unity servisi hazir=True  guncelleme:  var=False
+[67.8] PC testi bitti
