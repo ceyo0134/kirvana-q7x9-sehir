@@ -31,7 +31,7 @@ Set-ItemProperty "HKCU:\Software\ceyo0134\Ceyo City" -Name "deneme_h1" -Value 42
 
 $K = "HKCU:\Software\ceyo0134"
 function Deger($k) { (Get-ItemProperty $k -ErrorAction SilentlyContinue).deneme_h1 }
-function Ac($ad, $ek, $bekle) {
+function Baslat($ad, $ek, $bekle) {
   $script:L = Start-Process launcher\CeyoLauncher.exe -PassThru -ArgumentList (@("-ltest", $S, "-kaynak", "http://127.0.0.1:8077", "-oyna", "-screen-width", "1200", "-screen-height", "675", "-force-driver-type-warp", "-logFile", "$S\launcher_$ad.log") + $ek)
   for ($i = 0; $i -lt 90; $i++) { Start-Sleep 5; if ($L.HasExited) { break }; if (Get-Process CeyoCity -ErrorAction SilentlyContinue) { break } }
   Start-Sleep $bekle
@@ -43,14 +43,14 @@ function Kapat($resim) {
   if ($resim) { Ekran $resim }
   if (-not $L.HasExited) { $L | Stop-Process -Force }; Start-Sleep 2
 }
-Ac "1_yeni" @() 70; Ekran "m1_oyun_launcherdan"
+Baslat "1_yeni" @() 70; Ekran "m1_oyun_launcherdan"
 Copy-Item "$env:USERPROFILE\AppData\LocalLow\ceyo0134\Ceyo City\Player.log" "$S\oyun_ilk.log" -ErrorAction SilentlyContinue
 Kapat "m2_oyun_kapaninca"
-Ac "2_eski" @("-eski") 25                       # beklenen: acik=42 (kopya), guncel yedek=42
+Baslat "2_eski" @("-eski") 25                       # beklenen: acik=42 (kopya), guncel yedek=42
 Get-Process CeyoCity -ErrorAction SilentlyContinue | Stop-Process -Force
 Set-ItemProperty "$K\Ceyo City" -Name "deneme_h1" -Value 7 -Type DWord      # eski surumde ilerleme
 Kapat $null
-Ac "3_yeni" @() 25                              # beklenen: acik=42, eski yedek=7
+Baslat "3_yeni" @() 25                              # beklenen: acik=42, eski yedek=7
 Kapat $null
 Get-ChildItem "$env:USERPROFILE\AppData\LocalLow\ceyo0134" -Recurse -Depth 1 | Select-Object FullName | Format-Table -AutoSize
 Get-ChildItem "$env:LOCALAPPDATA\Ceyo City" -Recurse -Depth 1 | Select-Object FullName | Format-Table -AutoSize

@@ -136,7 +136,7 @@ namespace Kirvana
             float lw = 0f, tw = 0f, sat = 32 * S;
             for (int i = 0; i < k.Length; i += 2) { lw = Mathf.Max(lw, ls.CalcSize(new GUIContent(Loc.T(k[i + 1]))).x); tw = Mathf.Max(tw, ts.CalcSize(new GUIContent(Loc.T(k[i]))).x + 15 * S); }
             float boy = sat * (k.Length / 2) + 16 * S, ust = y - 24 * S - boy;
-            RoundBox(new Rect(x - lw - tw - 32 * S, ust, lw + tw + 42 * S, boy), new Color(0.03f, 0.04f, 0.07f, 0.62f * a));
+            Box(new Rect(x - lw - tw - 32 * S, ust, lw + tw + 42 * S, boy), new Color(0.03f, 0.04f, 0.07f, 0.62f * a));
             for (int i = 0; i < k.Length; i += 2) Tus(new Vector2(x - lw - 10 * S, ust + 8 * S + sat * (i / 2 + 0.5f)), k[i], k[i + 1], 0.9f, false, a, true);
         }
 
