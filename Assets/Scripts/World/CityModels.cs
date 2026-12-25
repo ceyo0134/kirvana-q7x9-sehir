@@ -141,12 +141,13 @@ namespace Kirvana
             key = K(key);
             GameObject pf;
             if (propPf == null || !propPf.TryGetValue(key, out pf)) return null;
-            GameObject g = Instantiate(pf, pos, Quaternion.Euler(0, yaw, 0), parent != null ? parent : Static());
+            bool yesil = key.StartsWith("r_tree") || key.StartsWith("r_bush");   // agaclar birlestirilmez: ayni model tek cizimde cogaltilir
+            GameObject g = Instantiate(pf, pos, Quaternion.Euler(0, yaw, 0), parent != null ? parent : (yesil ? Yesil() : Static()));
             g.transform.localScale = Vector3.one * scale;
             if (key.StartsWith("p_tree") || key.StartsWith("r_tree") || key.StartsWith("p_bush") || key.StartsWith("r_bush") || key == "p_planter")
             {
-                g.layer = LayerTree;
-                if (key.StartsWith("p_bush") || key.StartsWith("r_bush")) { var br = g.GetComponent<MeshRenderer>(); if (br != null) br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+                foreach (Transform kt in g.GetComponentsInChildren<Transform>()) kt.gameObject.layer = LayerTree;
+                if (key.StartsWith("p_bush") || key.StartsWith("r_bush")) foreach (MeshRenderer br in g.GetComponentsInChildren<MeshRenderer>()) br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
             if (variant != -1)
             {
@@ -168,11 +169,18 @@ namespace Kirvana
             {
                 Bounds b = g.GetComponent<MeshFilter>().sharedMesh.bounds;
                 BoxCollider bc = g.AddComponent<BoxCollider>();
-                if (col == 1) { bc.center = b.center; bc.size = b.size; }
+                if (col == 1) { bc.center = b.center; bc.size = b.size; Gorunurluk.EngelEkle(g); }
                 else if (col == 2) { bc.center = new Vector3(0, 1.4f / scale, 0); bc.size = new Vector3(0.45f / scale, 2.8f / scale, 0.45f / scale); }
                 else { bc.center = b.center; bc.size = new Vector3(b.size.x, Mathf.Min(b.size.y, 1.4f / scale), b.size.z); }
             }
             return g;
+        }
+
+        Transform yesilRoot;
+        Transform Yesil()
+        {
+            if (yesilRoot == null) { yesilRoot = new GameObject("agaclar").transform; yesilRoot.SetParent(root, false); }
+            return yesilRoot;
         }
 
         string TreeKey() { return Trees[Ri(0, Trees.Length)]; }

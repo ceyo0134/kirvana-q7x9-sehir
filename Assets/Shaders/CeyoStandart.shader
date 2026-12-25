@@ -29,13 +29,38 @@ Shader "Ceyo/Standart"
         Cull [_Cull]
 
         CGPROGRAM
-        #pragma surface surf Standard keepalpha finalcolor:son addshadow nofog nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred
+        #pragma surface surf Ceyo keepalpha finalcolor:son addshadow nofog nolightmap nodynlightmap nodirlightmap nometa exclude_path:deferred
         #pragma target 3.0
         #pragma multi_compile_local _ _ALPHATEST_ON _ALPHABLEND_ON _ALPHAPREMULTIPLY_ON
         #pragma multi_compile_local _ _EMISSION
         #pragma multi_compile_local _ _METALLICGLOSSMAP
-        #pragma multi_compile_local _ _PENCERE _YOL _ZEMIN _YAPRAK
+        #pragma multi_compile_local _ _PENCERE _YOL _ZEMIN _YAPRAK _VERNIK
+        #include "UnityPBSLighting.cginc"
         #include "CeyoOrtak.cginc"
+
+        // Cim, kaya, yaprak mattir: ayna yansimasi ve parlama hesabi gorunmez ama piksel basina en pahali kisimdi.
+        #if defined(_ZEMIN) || defined(_YAPRAK)
+            #define CEYO_MAT 1
+        #endif
+        inline half4 LightingCeyo (SurfaceOutputStandard s, float3 viewDir, UnityGI gi)
+        {
+            #if defined(CEYO_MAT)
+                half4 r;
+                r.rgb = s.Albedo * (gi.light.color * saturate(dot(s.Normal, gi.light.dir)) + gi.indirect.diffuse);
+                r.a = s.Alpha;
+                return r;
+            #else
+                return LightingStandard(s, viewDir, gi);
+            #endif
+        }
+        inline void LightingCeyo_GI (SurfaceOutputStandard s, UnityGIInput data, inout UnityGI gi)
+        {
+            #if defined(CEYO_MAT)
+                gi = UnityGlobalIllumination(data, s.Occlusion, s.Normal);
+            #else
+                LightingStandard_GI(s, data, gi);
+            #endif
+        }
 
         sampler2D _MainTex, _MetallicGlossMap, _EmissionMap;
         half4 _Color;
@@ -116,7 +141,7 @@ Shader "Ceyo/Standart"
                 }
             #endif
 
-            #if defined(UNITY_PASS_FORWARDBASE)
+            #if defined(UNITY_PASS_FORWARDBASE) && defined(_VERNIK)
                 // araba vernigi: boyanin ustunde ikinci, cam gibi yansima katmani
                 half v = _Vernik * smoothstep(0.5, 0.78, sm);
                 half f = 1.0 - ndv; half f2 = f * f;

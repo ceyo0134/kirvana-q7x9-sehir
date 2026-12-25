@@ -1,3 +1,6 @@
+FPS arttı: şehirde çizilen yük 7 kat azaldı
+Ultra kalitesi orta seviye telefonlar için hafifletildi
+Binalara, ağaçlara ve arabalara uzak model eklendi
 Telefona da Ceyo Launcher geldi: bilgisayardakiyle aynı
 Launcher ile eski sürüme dön, istediğinde yenisine geç
 Hesap ve online güvenliği düzeltmesi

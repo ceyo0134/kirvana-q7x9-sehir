@@ -72,6 +72,7 @@ namespace Kirvana
             I = this;
             rnd = new System.Random(seed);
             root = transform;
+            Gorunurluk.Temizle();
             AssignKinds();
             LoadProps();
             BuildGround();
@@ -87,7 +88,9 @@ namespace Kirvana
             BuildWalls();
             BuildGenis();
             MakeMap();
+            Gorunurluk.Parcala(root.Find("static"));
             StaticBatchingUtility.Combine(root.Find("static").gameObject);
+            Gorunurluk.Kur(gameObject, root.Find("static"), yesilRoot);
         }
 
         /// <summary>Yukleme ekrani icin parca parca kurulum (her adimda bir kare cizilir).</summary>
@@ -96,6 +99,7 @@ namespace Kirvana
             I = this;
             rnd = new System.Random(seed);
             root = transform;
+            Gorunurluk.Temizle();
             AssignKinds();
             LoadProps();
             prog(0.05f);
@@ -123,7 +127,9 @@ namespace Kirvana
             prog(0.78f);
             yield return null;
             MakeMap();
+            Gorunurluk.Parcala(root.Find("static"));
             StaticBatchingUtility.Combine(root.Find("static").gameObject);
+            Gorunurluk.Kur(gameObject, root.Find("static"), yesilRoot);
             prog(0.8f);
         }
 
@@ -324,6 +330,7 @@ namespace Kirvana
             bc.center = new Vector3((x0 + x1) / 2, CURB + h / 2, (z0 + z1) / 2);
             bc.size = new Vector3(x1 - x0, h, z1 - z0);
             buildingRects.Add(Rect.MinMaxRect(x0, z0, x1, z1));
+            Gorunurluk.EngelEkle(x0, z0, x1, z1, CURB + h);
             // catida klima/kule
             if (h > 20 && rnd.NextDouble() < 0.7)
             {

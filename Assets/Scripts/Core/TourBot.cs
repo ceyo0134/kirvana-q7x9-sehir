@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly, pcOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly, pcOnly, perfOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -69,6 +69,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-arabalar") >= 0) t.arbOnly = true;
             if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
+            if (System.Array.IndexOf(a, "-perf") >= 0) t.perfOnly = true;
             if (System.Array.IndexOf(a, "-kalite") >= 0) t.kalOnly = true;
             if (System.Array.IndexOf(a, "-pctur") >= 0) { t.pcOnly = true; Hud.pcZorla = true; }
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
@@ -1490,6 +1491,7 @@ namespace Kirvana
             if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             if (pcOnly) { yield return PcTest(); Application.Quit(); yield break; }
+            if (perfOnly) { yield return PerfTest(); Application.Quit(); yield break; }
             if (kalOnly) { yield return KaliteTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -2033,6 +2035,131 @@ namespace Kirvana
             while (Account.I != null && !Account.I.ready && t < 20f) { t += Time.unscaledDeltaTime; yield return null; }
             L("unity servisi hazir=" + (Account.I != null && Account.I.ready) + "  guncelleme: " + Updater.latest + " var=" + Updater.available);
             L("PC testi bitti");
+        }
+
+        // ------------------------------------------------------------ performans olcumu ("-perf")
+        static Unity.Profiling.ProfilerRecorder Kay(string n, bool bellek = false)
+        { return Unity.Profiling.ProfilerRecorder.StartNew(bellek ? Unity.Profiling.ProfilerCategory.Memory : Unity.Profiling.ProfilerCategory.Render, n); }
+        Unity.Profiling.ProfilerRecorder kBatch, kSet, kDraw, kTri, kGolge, kGc;
+
+        /// <summary>n kare ortalamasi: ms, batch, setpass, ucgen, cop (GC) bayt.</summary>
+        IEnumerator Olc(string ad, int n = 40)
+        {
+            for (int i = 0; i < 4; i++) yield return null;
+            double b = 0, s = 0, d = 0, t = 0, g = 0, sh = 0; float t0 = Time.realtimeSinceStartup;
+            for (int i = 0; i < n; i++) { yield return null; b += kBatch.LastValue; s += kSet.LastValue; d += kDraw.LastValue; t += kTri.LastValue; sh += kGolge.LastValue; g += kGc.LastValue; }
+            float ms = (Time.realtimeSinceStartup - t0) * 1000f / n;
+            L(string.Format("PERF {0,-34} ms={1,7:0.00} batch={2,5:0} draw={3,5:0} setpass={4,4:0} ucgen={5,6:0}k golge={6,4:0} gc={7,6:0}", ad, ms, b / n, d / n, s / n, t / n / 1000, sh / n, g / n));
+        }
+
+        /// <summary>Arkada kalani cizmeme goruntuyu degistirmemeli: ayni kare iki turlu cekilip nokta nokta karsilastirilir.</summary>
+        IEnumerator Karsilastir(Game g)
+        {
+            g.ApplyQuality(3); yield return W(3f);
+            Hud.hideAll = true; g.rig.manual = true; float ts = Time.timeScale; Time.timeScale = 0f;
+            int w = Screen.width, h = Screen.height, kotu = 0;
+            Texture2D[] t = { new Texture2D(w, h, TextureFormat.RGB24, false), new Texture2D(w, h, TextureFormat.RGB24, false), new Texture2D(w, h, TextureFormat.RGB24, false) };
+            System.Random rn = new System.Random(5);
+            for (int k = 0; k < 24; k++)
+            {
+                Vector3 p = City.Node(1 + rn.Next(0, City.N - 1), 1 + rn.Next(0, City.N - 1)) + new Vector3((float)rn.NextDouble() * 30f - 15f, k % 4 == 3 ? 28f : 2.2f, 3f);
+                if (k % 2 == 1) p += new Vector3(3f, 0f, (float)rn.NextDouble() * 60f - 30f);
+                g.cam.transform.SetPositionAndRotation(p, Quaternion.Euler(k % 4 == 3 ? 18f : 2f, rn.Next(0, 360), 0f));
+                int[] gz = new int[2];
+                for (int a = 0; a < 3; a++)
+                {
+                    Gorunurluk.Kapali = a != 1; yield return null; yield return null; yield return new WaitForEndOfFrame();
+                    t[a].ReadPixels(new Rect(0, 0, w, h), 0, 0); t[a].Apply(); if (a == 1) { gz[0] = Gorunurluk.SonGizli; gz[1] = Gorunurluk.SonAday; }
+                }
+                Color32[] A = t[0].GetPixels32(), B = t[1].GetPixels32(), C = t[2].GetPixels32(); int f = 0, f2 = 0;
+                for (int i = 0; i < A.Length; i++)
+                {
+                    if (Mathf.Abs(A[i].r - B[i].r) + Mathf.Abs(A[i].g - B[i].g) + Mathf.Abs(A[i].b - B[i].b) > 30) f++;
+                    if (Mathf.Abs(A[i].r - C[i].r) + Mathf.Abs(A[i].g - C[i].g) + Mathf.Abs(A[i].b - C[i].b) > 30) f2++;
+                }
+                L("KARS " + k + " fark=" + f + " kendi=" + f2 + " gizli=" + gz[0] + "/" + gz[1] + " " + p.ToString("F0"));
+                if (f > f2 + 40 && kotu++ < 4) { System.IO.File.WriteAllBytes("shots/fark" + k + "a.jpg", t[0].EncodeToJPG(80)); System.IO.File.WriteAllBytes("shots/fark" + k + "b.jpg", t[1].EncodeToJPG(80)); }
+                if (k < 8) System.IO.File.WriteAllBytes("shots/kars" + k + ".jpg", t[1].EncodeToJPG(85));
+            }
+            Gorunurluk.Kapali = false; Time.timeScale = ts; g.rig.manual = false; Hud.hideAll = false;
+        }
+
+        IEnumerator PerfTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true; Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0;
+            Game.telefonGibi = true;
+            yield return W(2f);
+            g.StartPlay(); if (Story.I != null) Story.I.FinishAll();
+            yield return W(1f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            Hava.forceState = 0; Gece.forceMin = 13 * 60;
+            kBatch = Kay("Batches Count"); kSet = Kay("SetPass Calls Count"); kDraw = Kay("Draw Calls Count"); kTri = Kay("Triangles Count"); kGolge = Kay("Shadow Casters Count"); kGc = Kay("GC Allocated In Frame", true);
+            L("sayac gecerli: " + kBatch.Valid + kDraw.Valid + kTri.Valid + kGc.Valid);
+            Vehicle v = g.startCar; if (!g.inCar && v != null) g.EnterCar(v);
+            string[] ad = { "sehir_orta", "sehir_kenar", "otoban", "bati" };
+            Vector3[] yer = { City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), new Vector3(420f, 0f, 60f), new Vector3(-1560f, 0f, 40f) };
+            Vector3[] yon = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+            Camera cam = g.cam; int maske = cam.cullingMask;
+            foreach (int q in new[] { 3, 0 })
+            {
+                g.ApplyQuality(q);
+                for (int k = 0; k < yer.Length; k++)
+                {
+                    if (q != 3 && k != 0) continue;
+                    PutCar(v, yer[k], yon[k]); g.rig.manual = false; g.rig.SnapBehind();
+                    yield return W(9f);
+                    string on = "q" + q + " " + ad[k] + " ";
+                    yield return Olc(on + "hepsi");
+                    yield return Shot("perf_q" + q + "_" + ad[k]);
+                    Hud.hideAll = true; yield return Olc(on + "HUD yok"); Hud.hideAll = false;
+                    cam.enabled = false; yield return Olc(on + "kamera kapali", 120);
+                    Hud.hideAll = true; yield return Olc(on + "kamera+HUD kapali", 120); Hud.hideAll = false; cam.enabled = true;
+                    ShadowQuality sq = QualitySettings.shadows; QualitySettings.shadows = ShadowQuality.Disable; yield return Olc(on + "golge yok"); QualitySettings.shadows = sq;
+                    L("  GIZLI " + on + Gorunurluk.SonGizli + " / " + Gorunurluk.SonAday + " sure=" + Gorunurluk.SonMs.ToString("F2") + " ms");
+                    Gorunurluk.Kapali = true; yield return Olc(on + "arkasi da cizilsin"); Gorunurluk.Kapali = false;
+                    int[] kat = { 0, City.LayerCar, City.LayerFurn, City.LayerPeople, City.LayerTree };
+                    string[] kn = { "varsayilan katman", "arabalar", "sokak esyasi", "insanlar", "agaclar" };
+                    for (int i = 0; i < kat.Length; i++) { cam.cullingMask = maske & ~(1 << kat[i]); yield return Olc(on + "- " + kn[i]); }
+                    cam.cullingMask = maske;
+                    // gorunenlerin dokumu: hangi kok altinda kac cizici, kac malzeme, kac ucgen
+                    Dictionary<string, int[]> say = new Dictionary<string, int[]>(); Dictionary<string, HashSet<Material>> mt = new Dictionary<string, HashSet<Material>>();
+                    foreach (Renderer r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                    {
+                        Transform t = r.transform; string yol = t.name;
+                        while (t.parent != null) { t = t.parent; if (t.parent == null) yol = t.name + "/" + yol; else if (t.parent.parent == null) yol = t.name + "/" + yol; }
+                        int kes = yol.LastIndexOfAny("0123456789(".ToCharArray()); string ky = System.Text.RegularExpressions.Regex.Replace(yol, "[0-9(].*$", "");
+                        int[] z; if (!say.TryGetValue(ky, out z)) { z = new int[4]; say[ky] = z; mt[ky] = new HashSet<Material>(); }
+                        z[0]++;
+                        if (!r.isVisible) continue;
+                        z[1]++; Material[] ms = r.sharedMaterials; z[2] += ms.Length; foreach (Material m in ms) mt[ky].Add(m);
+                        MeshFilter mf = r.GetComponent<MeshFilter>(); if (mf != null && mf.sharedMesh != null && !r.isPartOfStaticBatch) { long uc = 0; for (int sm = 0; sm < mf.sharedMesh.subMeshCount; sm++) uc += mf.sharedMesh.GetIndexCount(sm) / 3; z[3] += (int)uc; }
+                    }
+                    List<string> an = new List<string>(say.Keys); an.Sort((x, y) => say[y][2].CompareTo(say[x][2]));
+                    for (int i = 0; i < Mathf.Min(24, an.Count); i++) { int[] z = say[an[i]]; L("  GOR " + on + an[i] + "  toplam=" + z[0] + " gorunen=" + z[1] + " altparca=" + z[2] + " malzeme=" + mt[an[i]].Count + " ucgen=" + z[3]); }
+                }
+            }
+            yield return Karsilastir(g);
+            L("PERF bitti"); if (Time.time > -1f) yield break;
+            // kod maliyeti: kamera kapaliyken her betik turunu sirayla durdur
+            g.ApplyQuality(1); PutCar(v, yer[0], yon[0]); yield return W(6f); cam.enabled = false;
+            Dictionary<System.Type, List<MonoBehaviour>> bt = new Dictionary<System.Type, List<MonoBehaviour>>();
+            foreach (MonoBehaviour m in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+            {
+                if (m == null || !m.enabled || m is TourBot || m is Game || m.GetType().Assembly != typeof(Game).Assembly) continue;
+                List<MonoBehaviour> l; if (!bt.TryGetValue(m.GetType(), out l)) { l = new List<MonoBehaviour>(); bt[m.GetType()] = l; } l.Add(m);
+            }
+            yield return Olc("KOD hepsi", 300);
+            foreach (System.Type tp in bt.Keys)
+            {
+                if (tp == typeof(Vehicle) || tp == typeof(Account) || tp == typeof(Online)) continue;
+                foreach (MonoBehaviour m in bt[tp]) if (m != null) try { m.enabled = false; } catch { }
+                yield return Olc("KOD - " + tp.Name + " x" + bt[tp].Count, 160);
+                foreach (MonoBehaviour m in bt[tp]) if (m != null) try { m.enabled = true; } catch { }
+            }
+            yield return Olc("KOD hepsi (son)", 300);
+            cam.enabled = true;
+            L("perf bitti");
         }
 
         IEnumerator KaliteTest()

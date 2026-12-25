@@ -53,7 +53,7 @@ namespace Kirvana
         {
             if (cam == null) return;
             int q = Game.QualityLevel();
-            int K = q == 0 ? 0 : (q == 1 ? 2 : (q == 2 ? 3 : 5));
+            int K = q == 0 ? 0 : (q == 1 ? 2 : (q == 2 || !Game.GucluGpu ? 3 : 5));
             // oyuncunun arabasi: her kalitede tam model (sade model sadece uzaktaki/diger arabalar icin)
             Game gg = Game.I;
             if (gg != null && gg.inCar && gg.car != null && !gg.car.lodPinned && gg.car.lodGroup != null)
@@ -79,7 +79,7 @@ namespace Kirvana
             for (int i = 0; i < lodTmp.Count; i++)
             {
                 Vehicle v = lodTmp[i].Value;
-                int want = i < K ? -1 : 1;
+                int want = i < K ? -1 : (lodTmp[i].Key < 26f * 26f || v.lodGroup.lodCount < 3 ? 1 : 2);
                 if (v.lodForced != want) { v.lodGroup.ForceLOD(want); v.lodForced = want; }
             }
         }
