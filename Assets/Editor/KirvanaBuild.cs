@@ -524,7 +524,7 @@ public static class KirvanaBuild
         TuneCarMats(mats, area, paintIdx);
         FixBavaro(key, mats);
         FixCivil(key, mats);
-        if (paintIdx >= 0 && paintIdx < n && mats[paintIdx].HasProperty("_Vernik")) mats[paintIdx].SetFloat("_Vernik", 1f);   // cila katmani
+        if (paintIdx >= 0 && paintIdx < n && mats[paintIdx].HasProperty("_Vernik")) { mats[paintIdx].SetFloat("_Vernik", 1f); mats[paintIdx].EnableKeyword("_VERNIK"); }   // cila katmani (sadece boya: fazladan yansima okur)
 
         // --- modifiye icin malzeme rolleri: boya, jant, cam, on far (bunlar palete girmez, calisirken boyanir)
         bool[] own = new bool[n];
@@ -1209,8 +1209,8 @@ public static class KirvanaBuild
                 ts.hdr = true;
                 ts.hdrMode = CameraHDRMode.R11G11B10;
                 ts.standardShaderQuality = ShaderQuality.Medium;
-                ts.reflectionProbeBoxProjection = true;
-                ts.reflectionProbeBlending = true;
+                ts.reflectionProbeBoxProjection = false;   // tek yansima haritasi var: harmanlama ikinci bir kup okuyup ayni sonucu veriyordu
+                ts.reflectionProbeBlending = false;
                 ts.cascadedShadowMaps = false;   // ekran-uzayi golge derinlik gecisi yapar (sahneyi iki kez cizer): kapali, golge dogrudan okunur
                 ts.renderingPath = RenderingPath.Forward;
                 EditorGraphicsSettings.SetTierSettings(g, t, ts);
@@ -1971,6 +1971,7 @@ public static class KirvanaBuild
         PlayerSettings.SetMobileMTRendering(BuildTargetGroup.Android, true);
 #endif
         PlayerSettings.gpuSkinning = true;
+        PlayerSettings.Android.blitType = AndroidBlitType.Auto;   // goruntuyu dogrudan ekrana ciz, fazladan tam ekran kopya yapma
         // Optimized Frame Pacing (Swappy) varsa ac: titremeyen, kararli kare hizi
         System.Reflection.PropertyInfo ofp = typeof(PlayerSettings.Android).GetProperty("optimizedFramePacing", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public);
         if (ofp != null) { ofp.SetValue(null, true, null); Log("Optimized Frame Pacing acik"); }

@@ -2056,6 +2056,7 @@ namespace Kirvana
         {
             Game g = Game.I;
             Ayarlar.epiAsked = true; Application.targetFrameRate = -1; QualitySettings.vSyncCount = 0;
+            Game.telefonGibi = true;
             yield return W(2f);
             g.StartPlay(); if (Story.I != null) Story.I.FinishAll();
             yield return W(1f);

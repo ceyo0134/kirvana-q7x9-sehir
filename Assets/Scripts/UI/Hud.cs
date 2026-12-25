@@ -3104,7 +3104,7 @@ namespace Kirvana
                     if (Btn(qr, qNames[i], St(sBtn, 22)) && quality != i)
                     {
                         quality = i;
-                        PlayerPrefs.SetInt("kalite2", quality);
+                        PlayerPrefs.SetInt("kalite2", quality); PlayerPrefs.DeleteKey("cozK" + quality);
                         g.ApplyQuality(quality);
                     }
                 }

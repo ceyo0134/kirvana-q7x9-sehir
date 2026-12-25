@@ -476,7 +476,7 @@ namespace Kirvana
                 // ULTRA (hafifletildi): 4 kademeli/4K golge yerine 2 kademe 2K golge, AO kapali,
                 // tam cozunurluk yerine %90 (fark gozle secilmez, GPU yuku ~%20 azalir)
                 QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowDistance = 75f;
+                QualitySettings.shadowDistance = GucluGpu ? 75f : 60f;
                 QualitySettings.shadowCascades = 1;
                 QualitySettings.shadowResolution = ShadowResolution.High;
                 if (sun != null) sun.shadows = LightShadows.Soft;
@@ -486,6 +486,9 @@ namespace Kirvana
                 RenderSettings.fogEndDistance = 445f;
                 SetRes(0.75f);
             }
+            cozK = PlayerPrefs.GetFloat("cozK" + q, 1f);
+            if (cozK < 0.99f) SetRes(CozTaban(q) * cozK);
+            cozT = 0f;
             baseFar = cam.farClipPlane; baseFogS = RenderSettings.fogStartDistance; baseFogE = RenderSettings.fogEndDistance;
             viewK = -1f;
             lodTaban = QualitySettings.lodBias; golgeTaban = QualitySettings.shadowDistance; akK = 1f; akMs = 14f; akT = -4f;
@@ -494,6 +497,9 @@ namespace Kirvana
         // ---- kendini ayarlayan akicilik: 60 FPS'in altina dusunce uzak gorus, golge ve model mesafesi yavasca kisalir,
         // rahatlayinca geri acilir. Yakin goruntu hic bozulmaz, cozunurluk oynamaz (takilma yapmaz).
         float akK = 1f, akMs = 14f, akT, lodTaban = 1f, golgeTaban = 60f;
+        float cozK = 1f, cozT;
+        static float CozTaban(int q) { return q == 0 ? 0.5f : q == 1 ? 0.72f : q == 2 ? 0.8f : 0.75f; }
+
         void Akici(float dt)
         {
             if (TourBot.Active || dt > 0.2f || state == GameState.Paused) return;
@@ -501,6 +507,14 @@ namespace Kirvana
             akT += dt;
             if (akT < 1.2f) return;
             akT = 0f;
+            // gorus kisaltmak yetmediyse sorun ekran kartinda: cozunurluk bir basamak iner ve hatirlanir (tekrar takilmasin)
+            if (Application.isMobilePlatform && akK <= 0.61f && akMs > 20.5f) cozT += 1.2f; else cozT = 0f;
+            if (cozT > 5f && cozK > 0.73f && curQ > 0)
+            {
+                cozT = -4f; cozK -= 0.09f;
+                PlayerPrefs.SetFloat("cozK" + curQ, cozK);
+                SetRes(CozTaban(curQ) * cozK);
+            }
             float eski = akK;
             if (akMs > 19.5f) akK = Mathf.Max(0.6f, akK - 0.06f);
             else if (akMs < 17.3f) akK = Mathf.Min(1f, akK + 0.03f);
@@ -526,17 +540,42 @@ namespace Kirvana
             RenderSettings.fogEndDistance = baseFogE * viewK * akK;
         }
 
+        /// <summary>Tam ekran efektleri (parlama, HDR) kaldirabilen ekran karti mi? Orta sinif telefonlarda (Adreno 6xx/710/720, Mali-G5x/6x) ULTRA'yi 20 FPS'e dusuruyordu.</summary>
+        public static bool telefonGibi;       // olcum: bilgisayarda telefon ayarini dene
+        static int guclu = -1;
+        public static bool GucluGpu
+        {
+            get
+            {
+                if (telefonGibi) return false;
+                if (guclu >= 0) return guclu == 1;
+                bool g = !Application.isMobilePlatform;
+                string n = (SystemInfo.graphicsDeviceName ?? "").ToLowerInvariant();
+                if (!g)
+                {
+                    System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(n, "adreno.*?([0-9]{3})");
+                    int no;
+                    if (m.Success && int.TryParse(m.Groups[1].Value, out no)) g = (no >= 730 && no < 800) || no >= 830 || no == 660;
+                    else g = n.Contains("immortalis") || n.Contains("mali-g715") || n.Contains("mali-g720") || n.Contains("mali-g725") || n.Contains("mali-g925") || n.Contains("xclipse");
+                }
+                guclu = g ? 1 : 0;
+                Debug.Log("Ekran karti: " + n + (g ? " (guclu)" : " (orta)"));
+                return g;
+            }
+        }
+
         /// <summary>Goruntu efektleri ve performans ayarlari (Snapdragon 7 serisinde 60+ FPS hedefi).</summary>
         void ApplyFx(int q)
         {
             QualitySettings.anisotropicFiltering = q >= 2 ? AnisotropicFiltering.ForceEnable : AnisotropicFiltering.Disable;
             QualitySettings.lodBias = q == 3 ? 1.0f : (q == 2 ? 0.85f : (q == 1 ? 0.7f : 0.5f));   // 1.8 (Ultra) tum arabalari 70 m'ye kadar tam modelde tutuyordu
             QualitySettings.shadowProjection = ShadowProjection.CloseFit;
-            Goruntu.TonAyari(q >= 3 && ppLayer != null);   // YUKSEK ve altinda ton esleme golgelendiricide (ekstra gecis yok)
-            if (ppLayer != null) ppLayer.enabled = q >= 3;   // post-process (bloom, ton esleme) Adreno 710 de agir: sadece ULTRA
+            bool pp = q >= 3 && ppLayer != null && GucluGpu;
+            Goruntu.TonAyari(pp);   // YUKSEK ve altinda ton esleme golgelendiricide (ekstra gecis yok)
+            if (ppLayer != null) ppLayer.enabled = pp;   // post-process (bloom, ton esleme) Adreno 710 de agir: sadece ULTRA
             if (cam != null)
             {
-                cam.allowHDR = q >= 3;
+                cam.allowHDR = pp;
                 float[] cull = new float[32];
                 float k = q == 3 ? 1.25f : (q == 2 ? 1f : (q == 1 ? 0.8f : 0.45f));
                 cull[City.LayerCar] = 260f * k;
@@ -566,7 +605,7 @@ namespace Kirvana
                 probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
                 probe.resolution = probeRes;
-                probe.farClipPlane = q >= 2 ? 240f : 160f;
+                probe.farClipPlane = q >= 2 ? (GucluGpu ? 240f : 150f) : 160f;
                 probe.cullingMask = q >= 2 ? (1 | (1 << City.LayerFurn)) : 1;   // yuksekte sokak lambalari/tabelalar da yansir
                 probePos = new Vector3(0f, -999f, 0f);
             }
@@ -649,7 +688,9 @@ namespace Kirvana
             if (probeId >= 0 && !probe.IsFinishedRendering(probeId)) return;
             Vector3 c = PlayerPos;
             probeT -= Time.unscaledDeltaTime;
-            if (Util.FlatDist(c, probePos) > 35f || probeT <= 0f)
+            // orta ekran kartinda surerken 35 m'de bir yenilemek sehri surekli ikinci kez cizdiriyordu
+            float mes = Util.FlatDist(c, probePos);
+            if (probeT <= 0f || (GucluGpu ? mes > 35f : mes > 90f && probeT < 3f) || mes > 300f)
             {
                 probeT = curQ == 0 ? 22f : 8f;
                 probePos = c;
