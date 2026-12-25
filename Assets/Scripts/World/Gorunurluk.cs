@@ -11,12 +11,15 @@ namespace Kirvana
     public class Gorunurluk : MonoBehaviour
     {
         public static bool Kapali;
-        public static int SonGizli, SonAday;
+        public static int SonGizli, SonAday; public static double SonMs;
         struct Engel { public float x0, x1, z0, z1, h; }
         class Nesne { public Vector3 mn, mx; public Renderer[] r; public ShadowCastingMode[] m; public int hal; }
 
         static readonly List<Engel> engeller = new List<Engel>();
         Nesne[] nes;
+        readonly Dictionary<Vehicle, Nesne> arac = new Dictionary<Vehicle, Nesne>();
+        readonly List<Nesne> din = new List<Nesne>();
+        const int ENARAC = 256;
         const int S = 1024;
         const float TAU = Mathf.PI * 2f;
         readonly float[] ufuk = new float[S], cs = new float[S + 1], sn = new float[S + 1];
@@ -53,7 +56,7 @@ namespace Kirvana
             }
             g.nes = l.ToArray();
             g.eK = new float[engeller.Count]; g.eI = new int[engeller.Count];
-            g.nK = new float[l.Count]; g.nI = new int[l.Count];
+            g.nK = new float[l.Count + ENARAC]; g.nI = new int[l.Count + ENARAC];
             for (int i = 0; i <= S; i++) { float a = i * TAU / S; g.cs[i] = Mathf.Cos(a); g.sn[i] = Mathf.Sin(a); }
             Debug.Log("Gorunurluk: " + engeller.Count + " engel, " + l.Count + " nesne");
         }
@@ -76,7 +79,20 @@ namespace Kirvana
         {
             if (hepsiAcik || nes == null) return;
             foreach (Nesne n in nes) Hal(n, 0);
+            foreach (Nesne n in arac.Values) Hal(n, 0);
             hepsiAcik = true;
+        }
+
+        /// <summary>Modifiye parcalar degisebildigi icin arabanin cizicileri her gizlenmede yeniden toplanir.</summary>
+        void AracCizici(Nesne n)
+        {
+            foreach (KeyValuePair<Vehicle, Nesne> kv in arac)
+                if (kv.Value == n)
+                {
+                    n.r = kv.Key.GetComponentsInChildren<Renderer>(true); n.m = new ShadowCastingMode[n.r.Length];
+                    for (int i = 0; i < n.r.Length; i++) n.m[i] = n.r[i].shadowCastingMode;
+                    return;
+                }
         }
 
         // 0 gorunur, 1 sadece golgesi dusuyor, 2 hic yok
@@ -84,13 +100,14 @@ namespace Kirvana
         {
             if (n.hal == h) return;
             n.hal = h;
+            if (n.r == null) return;
             for (int i = 0; i < n.r.Length; i++)
             {
                 Renderer r = n.r[i];
                 if (r == null) continue;
                 bool golgeli = n.m[i] != ShadowCastingMode.Off;
                 r.forceRenderingOff = h == 2 || (h == 1 && !golgeli);
-                if (golgeli) r.shadowCastingMode = h == 1 ? ShadowCastingMode.ShadowsOnly : n.m[i];
+                if (golgeli && (h == 1 || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly)) r.shadowCastingMode = h == 1 ? ShadowCastingMode.ShadowsOnly : n.m[i];
             }
         }
 
@@ -121,6 +138,7 @@ namespace Kirvana
             Vector3 p = c.transform.position;
             if (Kapali || c.orthographic || p.y > 160f || Mathf.Abs(p.x) > 700f || Mathf.Abs(p.z) > 700f) { HepsiniAc(); return; }
             hepsiAcik = false;
+            double t0 = TourBot.Active ? Time.realtimeSinceStartupAsDouble : 0;
             float far = c.farClipPlane, golge = QualitySettings.shadows == ShadowQuality.Disable ? 0f : QualitySettings.shadowDistance + 30f;
             Vector3 f = c.transform.forward;
             // bakis konisi (yatay): egik kamerada genisler
@@ -149,6 +167,20 @@ namespace Kirvana
                 if (koni && ml > yr * 1.5f && mx * fx + mz * fz < ml * kc - yr) { if (d < golge || n.hal == 1) Hal(n, 0); continue; }   // zaten kadraj disi
                 nK[nn] = d; nI[nn++] = i;
             }
+            // arabalar: 25 m'den uzakta ve tamamen bina arkasindaysa cizilmez
+            din.Clear();
+            for (int i = 0; i < Vehicle.All.Count && din.Count < ENARAC; i++)
+            {
+                Vehicle v = Vehicle.All[i];
+                if (v == null) continue;
+                Vector3 o = v.transform.position; float ex = o.x - p.x, ez = o.z - p.z, d = Mathf.Sqrt(ex * ex + ez * ez), yr = v.length * 0.6f + 0.6f;
+                Nesne n; arac.TryGetValue(v, out n);
+                if (v.isPlayer || v.lodPinned || d < 25f || d > 330f) { if (n != null) Hal(n, 0); continue; }
+                if (n == null) { n = new Nesne(); arac[v] = n; }
+                n.mn = new Vector3(o.x - yr, o.y - 0.5f, o.z - yr); n.mx = new Vector3(o.x + yr, o.y + v.roofY + 1f, o.z + yr);
+                nK[nn] = d - yr * 1.4f; nI[nn++] = nes.Length + din.Count; din.Add(n);
+            }
+            if (Time.frameCount % 600 == 0) { List<Vehicle> sil = null; foreach (Vehicle v in arac.Keys) if (v == null) { if (sil == null) sil = new List<Vehicle>(); sil.Add(v); } if (sil != null) foreach (Vehicle v in sil) arac.Remove(v); }
             System.Array.Sort(eK, eI, 0, ne);
             System.Array.Sort(nK, nI, 0, nn);
             for (int i = 0; i < S; i++) ufuk[i] = -1e9f;
@@ -156,7 +188,7 @@ namespace Kirvana
             const float KA = S / TAU;
             for (int j = 0; j < nn; j++)
             {
-                Nesne n = nes[nI[j]]; float d = nK[j];
+                bool ar = nI[j] >= nes.Length; Nesne n = ar ? din[nI[j] - nes.Length] : nes[nI[j]]; float d = nK[j];
                 for (; s < ne && eK[s] <= d; s++)
                 {
                     Engel e = engeller[eI[s]];
@@ -185,9 +217,11 @@ namespace Kirvana
                 int k0 = Mathf.FloorToInt(b0 * KA), k1 = Mathf.FloorToInt(b1 * KA); bool ortulu = true;
                 for (int k = k0; k <= k1; k++) if (ufuk[((k % S) + S) % S] <= gerek) { ortulu = false; break; }
                 if (ortulu) gizli++;
-                Hal(n, ortulu ? (d < golge ? 1 : 2) : 0);
+                if (ar && ortulu && n.hal == 0) AracCizici(n);
+                Hal(n, ortulu ? (!ar && d < golge ? 1 : 2) : 0);
             }
             SonGizli = gizli; SonAday = nn;
+            if (TourBot.Active) SonMs = (Time.realtimeSinceStartupAsDouble - t0) * 1000;
         }
 
         // ---------------------------------------------------------------- dev parcalari bolme

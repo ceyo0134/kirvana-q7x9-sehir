@@ -202,6 +202,7 @@ namespace Kirvana
             if (b != null) bp.Add(b);
             Transform lod = transform.Find("lod1");
             if (lod != null) bp.Add(lod);
+            Transform lodU = transform.Find("lod2"); if (lodU != null) bp.Add(lodU);
             bodyParts = bp.ToArray();
             bodyBasePos = new Vector3[bodyParts.Length];
             bodyBaseRot = new Quaternion[bodyParts.Length];
@@ -235,14 +236,14 @@ namespace Kirvana
             if (bodyParts != null)
                 for (int i = 0; i < bodyParts.Length; i++)
                     if (bodyParts[i] != null) { bodyParts[i].localPosition = bodyBasePos[i]; bodyParts[i].localRotation = bodyBaseRot[i]; }
-            List<Renderer> lod0 = new List<Renderer>(), lod1 = new List<Renderer>();
+            List<Renderer> lod0 = new List<Renderer>(), lod1 = new List<Renderer>(); lod2Tmp.Clear();
             foreach (Transform sc in src.transform) CopyNode(sc, transform, lod0, lod1);
             // kaynakta olmayan gorunur parcalari gizle (mod parcalari once temizlenmis olmali)
             foreach (Transform c in transform)
                 if (src.transform.Find(c.name) == null)
                 {
                     MeshRenderer r = c.GetComponent<MeshRenderer>();
-                    if (r != null && (c.name == "body" || c.name == "lod1")) r.enabled = false;
+                    if (r != null && (c.name == "body" || c.name == "lod1" || c.name == "lod2")) r.enabled = false;
                 }
             string[] names = { "wheel-front-left", "wheel-front-right", "wheel-back-left", "wheel-back-right" };
             for (int i = 0; i < 4; i++)
@@ -269,6 +270,7 @@ namespace Kirvana
             if (b != null) bp.Add(b);
             Transform lt = transform.Find("lod1");
             if (lt != null) bp.Add(lt);
+            Transform lu = transform.Find("lod2"); if (lu != null) bp.Add(lu);
             bodyParts = bp.ToArray();
             bodyBasePos = new Vector3[bodyParts.Length];
             bodyBaseRot = new Quaternion[bodyParts.Length];
@@ -285,9 +287,10 @@ namespace Kirvana
             LODGroup sg = src.GetComponent<LODGroup>(), lg = GetComponent<LODGroup>();
             if (lg != null)
             {
-                float h0 = 0.15f, h1 = 0.012f;
-                if (sg != null) { LOD[] sl = sg.GetLODs(); if (sl.Length > 0) h0 = sl[0].screenRelativeTransitionHeight; if (sl.Length > 1) h1 = sl[1].screenRelativeTransitionHeight; }
-                if (lod1.Count > 0) lg.SetLODs(new[] { new LOD(h0, lod0.ToArray()), new LOD(h1, lod1.ToArray()) });
+                float h0 = 0.15f, h1 = 0.012f, h2 = 0.012f;
+                if (sg != null) { LOD[] sl = sg.GetLODs(); if (sl.Length > 0) h0 = sl[0].screenRelativeTransitionHeight; if (sl.Length > 1) h1 = sl[1].screenRelativeTransitionHeight; if (sl.Length > 2) h2 = sl[2].screenRelativeTransitionHeight; }
+                if (lod1.Count > 0 && lod2Tmp.Count > 0) lg.SetLODs(new[] { new LOD(h0, lod0.ToArray()), new LOD(h1, lod1.ToArray()), new LOD(h2, lod2Tmp.ToArray()) });
+                else if (lod1.Count > 0) lg.SetLODs(new[] { new LOD(h0, lod0.ToArray()), new LOD(h1, lod1.ToArray()) });
                 else lg.SetLODs(new[] { new LOD(h1, lod0.ToArray()) });
                 lg.RecalculateBounds();
             }
@@ -295,6 +298,7 @@ namespace Kirvana
             return true;
         }
 
+        static readonly List<Renderer> lod2Tmp = new List<Renderer>();
         static void CopyNode(Transform s, Transform parent, List<Renderer> lod0, List<Renderer> lod1)
         {
             Transform d = parent.Find(s.name);
@@ -315,7 +319,7 @@ namespace Kirvana
                 dmr.enabled = true;
                 dmr.shadowCastingMode = smr.shadowCastingMode;
                 dmr.reflectionProbeUsage = smr.reflectionProbeUsage;
-                if (s.name == "lod1" || s.name == "lod1w") lod1.Add(dmr); else lod0.Add(dmr);
+                if (s.name == "lod2") lod2Tmp.Add(dmr); else if (s.name == "lod1" || s.name == "lod1w") lod1.Add(dmr); else lod0.Add(dmr);
             }
             foreach (Transform sc in s) CopyNode(sc, d, lod0, lod1);
         }

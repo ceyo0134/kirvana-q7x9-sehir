@@ -2111,12 +2111,12 @@ namespace Kirvana
                     yield return W(9f);
                     string on = "q" + q + " " + ad[k] + " ";
                     yield return Olc(on + "hepsi");
-                    if (k == 0 || k == 3) yield return Shot("perf_q" + q + "_" + ad[k]);
+                    yield return Shot("perf_q" + q + "_" + ad[k]);
                     Hud.hideAll = true; yield return Olc(on + "HUD yok"); Hud.hideAll = false;
                     cam.enabled = false; yield return Olc(on + "kamera kapali", 120);
                     Hud.hideAll = true; yield return Olc(on + "kamera+HUD kapali", 120); Hud.hideAll = false; cam.enabled = true;
                     ShadowQuality sq = QualitySettings.shadows; QualitySettings.shadows = ShadowQuality.Disable; yield return Olc(on + "golge yok"); QualitySettings.shadows = sq;
-                    L("  GIZLI " + on + Gorunurluk.SonGizli + " / " + Gorunurluk.SonAday);
+                    L("  GIZLI " + on + Gorunurluk.SonGizli + " / " + Gorunurluk.SonAday + " sure=" + Gorunurluk.SonMs.ToString("F2") + " ms");
                     Gorunurluk.Kapali = true; yield return Olc(on + "arkasi da cizilsin"); Gorunurluk.Kapali = false;
                     int[] kat = { 0, City.LayerCar, City.LayerFurn, City.LayerPeople, City.LayerTree };
                     string[] kn = { "varsayilan katman", "arabalar", "sokak esyasi", "insanlar", "agaclar" };

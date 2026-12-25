@@ -655,8 +655,11 @@ public static class KirvanaBuild
                 // agir modeller (polis, Civic, RAV4...) trafikte daha erken sade modele gecer; oyuncunun arabasi hep tam model (ForceLOD 0)
                 int fullTris = 0;
                 foreach (CarPart cpp in parts) foreach (CarSub sb in cpp.subs) fullTris += sb.I.Length / 3;
-                float lod0h = fullTris > 180000 ? 0.2f : (fullTris > 100000 ? 0.15f : 0.11f);
-                grp.SetLODs(new[]
+                float lod0h = fullTris > 180000 ? 0.24f : (fullTris > 100000 ? 0.2f : 0.16f);
+                // uzak model (tools/bina_lod/araba.py): tekerler dahil tek parca, ~2 bin ucgen, ~45 m sonrasi
+                MeshRenderer ur = Lod2(key, root.transform, mats);
+                if (ur != null) grp.SetLODs(new[] { new LOD(lod0h, lod0.ToArray()), new LOD(0.09f, lod1R.ToArray()), new LOD(0.012f, new Renderer[] { ur }) });
+                else grp.SetLODs(new[]
                 {
                     new LOD(lod0h, lod0.ToArray()),
                     new LOD(0.012f, lod1R.ToArray())
@@ -845,6 +848,37 @@ public static class KirvanaBuild
         if (!fromFile) BuildClusters(parts, P, Nn, cntL, matL, T);
         if (T.Count == 0) return null;
         return FinishLod1(key, mats, texName, P, Nn, cntL, matL, T, fromFile, out triCount);
+    }
+
+    static MeshRenderer Lod2(string key, Transform root, Material[] mats)
+    {
+        string f = CarDir + "/" + key + ".lod2";
+        if (!File.Exists(f)) return null;
+        List<Vector3> P = new List<Vector3>(), N = new List<Vector3>(); List<Vector2> U = new List<Vector2>(); List<int> M = new List<int>(), T = new List<int>();
+        int n = mats.Length, side = Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(n)));
+        using (BinaryReader r = new BinaryReader(new MemoryStream(File.ReadAllBytes(f))))
+        {
+            int nv = r.ReadInt32();
+            for (int k = 0; k < nv; k++) P.Add(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+            for (int k = 0; k < nv; k++) N.Add(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+            for (int k = 0; k < nv; k++) { int mi = Mathf.Clamp(r.ReadInt32(), 0, n - 1); M.Add(mi); U.Add(new Vector2((mi % side + 0.5f) / side, (mi / side + 0.5f) / side)); }
+            int ni = r.ReadInt32();
+            for (int k = 0; k + 2 < ni; k += 3)
+            {
+                int a = r.ReadInt32(), b = r.ReadInt32(), c = r.ReadInt32();
+                if (!IsLogoMat(mats[M[a]])) { T.Add(a); T.Add(b); T.Add(c); }
+            }
+        }
+        Mesh m = new Mesh(); m.name = key + "_lod2";
+        m.SetVertices(P); m.SetNormals(N); m.SetUVs(0, U); m.SetTriangles(T, 0, false); m.RecalculateBounds(); MeshUtility.Optimize(m);
+        string mp = GenMesh + "/" + m.name + ".asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+        AssetDatabase.CreateAsset(m, mp);
+        GameObject g = new GameObject("lod2"); g.transform.SetParent(root, false);
+        g.AddComponent<MeshFilter>().sharedMesh = m;
+        MeshRenderer mr = g.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = lodMat; mr.shadowCastingMode = ShadowCastingMode.On; mr.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+        return mr;
     }
 
     static void BuildClusters(List<CarPart> parts, List<Vector3> P, List<Vector3> Nn, List<int> cntL, List<int> matL, List<int> T)

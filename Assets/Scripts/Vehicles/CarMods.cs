@@ -1155,7 +1155,7 @@ namespace Kirvana
             List<MeshRenderer> l = new List<MeshRenderer>();
             foreach (MeshRenderer mr in GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (mr.gameObject.name == "lod1" || mr.gameObject.name == "lod1w") continue;
+                if (mr.gameObject.name == "lod1" || mr.gameObject.name == "lod1w" || mr.gameObject.name == "lod2") continue;
                 l.Add(mr);
             }
             rends = l.ToArray();
@@ -1396,6 +1396,7 @@ namespace Kirvana
             if (lod == null) return;
             List<MeshRenderer> lr = new List<MeshRenderer>();
             lr.Add(lod.GetComponent<MeshRenderer>());
+            Transform lod2 = transform.Find("lod2"); if (lod2 != null) lr.Add(lod2.GetComponent<MeshRenderer>());
             foreach (Transform w in v.wheels) if (w != null) { Transform lw = w.Find("lod1w"); if (lw != null) lr.Add(lw.GetComponent<MeshRenderer>()); }
             if (m.paint < 0)
             {
