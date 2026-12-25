@@ -17,7 +17,7 @@ body{font:600 17px/1.45 Barlow,system-ui,sans-serif;color:#F6F1FB}
 #acilis{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;padding:clamp(20px,5vh,56px) max(24px,env(safe-area-inset-right)) max(24px,5vh) max(clamp(24px,5vw,72px),env(safe-area-inset-left));background:linear-gradient(90deg,#150D20f2 0,#150D20b8 38%,#150D2000 72%),linear-gradient(0deg,#150D20 0,#150D2000 46%),url(fon.jpg) 62% 50%/cover;transition:opacity .5s}
 #acilis.git{opacity:0;pointer-events:none}
 #logo{width:min(400px,52vw,75vh);height:auto;margin-bottom:auto}
-#not{max-width:34em;color:#DDD3EA}
+#not{max-width:min(30em,88vw);color:#DDD3EA}
 button{font:inherit;font-size:21px;border:0;border-radius:10px;padding:13px 34px;color:#1A1000;background:linear-gradient(#FFDD55,#FF9A1C);cursor:pointer;align-self:flex-start}
 button:active{filter:brightness(.88)}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -28,6 +28,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #kucuk{color:#B3A5C7;font-size:15px}
 #kucuk a{color:#FFC61F}
 #cevir{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;background:#150D20;font-size:20px}
+@media (orientation:landscape) and (max-height:520px){#not{max-width:19em}}
 @media (orientation:portrait) and (pointer:coarse){body.oynuyor #cevir{display:grid}}
 </style>
 </head>
@@ -64,7 +65,7 @@ async function basla(){
   $('not').textContent=kalan>1e6?`Tarayıcıda oynanan sürüm ${M.surum}. İlk açılışta ${mb(kalan)} MB iner, sonra hızlı açılır.`:`Sürüm ${M.surum} hazır.`;
   if(kalan>1e6&&navigator.connection?.type==='cellular')$('not').textContent+=' Mobil veri kullanıyorsun, Wi-Fi daha iyi olur.';
   $('kucuk').textContent=mobil?'Oyun yatay ekranda oynanır.':'Klavye ve fareyle oynanır, tuşlar oyunda yazar.';
-  $('bas').hidden=false;$('bas').onclick=ac;$('bas').focus();
+  $('bas').hidden=false;$('bas').onclick=ac;
   if(/[?&]hemen/.test(location.search))ac();
 }
 async function getir(l,say){           // l:[ad,boyut][] -> tek Blob (gzip acilmis)
