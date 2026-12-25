@@ -2052,6 +2052,38 @@ namespace Kirvana
             L(string.Format("PERF {0,-34} ms={1,7:0.00} batch={2,5:0} draw={3,5:0} setpass={4,4:0} ucgen={5,6:0}k golge={6,4:0} gc={7,6:0}", ad, ms, b / n, d / n, s / n, t / n / 1000, sh / n, g / n));
         }
 
+        /// <summary>Arkada kalani cizmeme goruntuyu degistirmemeli: ayni kare iki turlu cekilip nokta nokta karsilastirilir.</summary>
+        IEnumerator Karsilastir(Game g)
+        {
+            g.ApplyQuality(3); yield return W(3f);
+            Hud.hideAll = true; g.rig.manual = true; float ts = Time.timeScale; Time.timeScale = 0f;
+            int w = Screen.width, h = Screen.height, kotu = 0;
+            Texture2D[] t = { new Texture2D(w, h, TextureFormat.RGB24, false), new Texture2D(w, h, TextureFormat.RGB24, false), new Texture2D(w, h, TextureFormat.RGB24, false) };
+            System.Random rn = new System.Random(5);
+            for (int k = 0; k < 24; k++)
+            {
+                Vector3 p = City.Node(1 + rn.Next(0, City.N - 1), 1 + rn.Next(0, City.N - 1)) + new Vector3((float)rn.NextDouble() * 30f - 15f, k % 4 == 3 ? 28f : 2.2f, 3f);
+                if (k % 2 == 1) p += new Vector3(3f, 0f, (float)rn.NextDouble() * 60f - 30f);
+                g.cam.transform.SetPositionAndRotation(p, Quaternion.Euler(k % 4 == 3 ? 18f : 2f, rn.Next(0, 360), 0f));
+                int[] gz = new int[2];
+                for (int a = 0; a < 3; a++)
+                {
+                    Gorunurluk.Kapali = a != 1; yield return null; yield return null; yield return new WaitForEndOfFrame();
+                    t[a].ReadPixels(new Rect(0, 0, w, h), 0, 0); t[a].Apply(); if (a == 1) { gz[0] = Gorunurluk.SonGizli; gz[1] = Gorunurluk.SonAday; }
+                }
+                Color32[] A = t[0].GetPixels32(), B = t[1].GetPixels32(), C = t[2].GetPixels32(); int f = 0, f2 = 0;
+                for (int i = 0; i < A.Length; i++)
+                {
+                    if (Mathf.Abs(A[i].r - B[i].r) + Mathf.Abs(A[i].g - B[i].g) + Mathf.Abs(A[i].b - B[i].b) > 30) f++;
+                    if (Mathf.Abs(A[i].r - C[i].r) + Mathf.Abs(A[i].g - C[i].g) + Mathf.Abs(A[i].b - C[i].b) > 30) f2++;
+                }
+                L("KARS " + k + " fark=" + f + " kendi=" + f2 + " gizli=" + gz[0] + "/" + gz[1] + " " + p.ToString("F0"));
+                if (f > f2 + 40 && kotu++ < 4) { System.IO.File.WriteAllBytes("shots/fark" + k + "a.jpg", t[0].EncodeToJPG(80)); System.IO.File.WriteAllBytes("shots/fark" + k + "b.jpg", t[1].EncodeToJPG(80)); }
+                if (k < 8) System.IO.File.WriteAllBytes("shots/kars" + k + ".jpg", t[1].EncodeToJPG(85));
+            }
+            Gorunurluk.Kapali = false; Time.timeScale = ts; g.rig.manual = false; Hud.hideAll = false;
+        }
+
         IEnumerator PerfTest()
         {
             Game g = Game.I;
@@ -2069,7 +2101,7 @@ namespace Kirvana
             Vector3[] yer = { City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), new Vector3(420f, 0f, 60f), new Vector3(-1560f, 0f, 40f) };
             Vector3[] yon = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
             Camera cam = g.cam; int maske = cam.cullingMask;
-            foreach (int q in new[] { 3, 2, 0 })
+            foreach (int q in new[] { 3, 0 })
             {
                 g.ApplyQuality(q);
                 for (int k = 0; k < yer.Length; k++)
@@ -2084,6 +2116,8 @@ namespace Kirvana
                     cam.enabled = false; yield return Olc(on + "kamera kapali", 120);
                     Hud.hideAll = true; yield return Olc(on + "kamera+HUD kapali", 120); Hud.hideAll = false; cam.enabled = true;
                     ShadowQuality sq = QualitySettings.shadows; QualitySettings.shadows = ShadowQuality.Disable; yield return Olc(on + "golge yok"); QualitySettings.shadows = sq;
+                    L("  GIZLI " + on + Gorunurluk.SonGizli + " / " + Gorunurluk.SonAday);
+                    Gorunurluk.Kapali = true; yield return Olc(on + "arkasi da cizilsin"); Gorunurluk.Kapali = false;
                     int[] kat = { 0, City.LayerCar, City.LayerFurn, City.LayerPeople, City.LayerTree };
                     string[] kn = { "varsayilan katman", "arabalar", "sokak esyasi", "insanlar", "agaclar" };
                     for (int i = 0; i < kat.Length; i++) { cam.cullingMask = maske & ~(1 << kat[i]); yield return Olc(on + "- " + kn[i]); }
@@ -2105,6 +2139,8 @@ namespace Kirvana
                     for (int i = 0; i < Mathf.Min(24, an.Count); i++) { int[] z = say[an[i]]; L("  GOR " + on + an[i] + "  toplam=" + z[0] + " gorunen=" + z[1] + " altparca=" + z[2] + " malzeme=" + mt[an[i]].Count + " ucgen=" + z[3]); }
                 }
             }
+            yield return Karsilastir(g);
+            L("PERF bitti"); if (Time.time > -1f) yield break;
             // kod maliyeti: kamera kapaliyken her betik turunu sirayla durdur
             g.ApplyQuality(1); PutCar(v, yer[0], yon[0]); yield return W(6f); cam.enabled = false;
             Dictionary<System.Type, List<MonoBehaviour>> bt = new Dictionary<System.Type, List<MonoBehaviour>>();

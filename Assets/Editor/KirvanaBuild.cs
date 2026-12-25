@@ -1279,6 +1279,42 @@ public static class KirvanaBuild
         }
     }
 
+    static void PropParca(BinaryReader br, Material[] mats, Vector3 pivot, List<Vector3> V, List<Vector3> N, List<Vector2> U, Dictionary<Material, List<int>> tris)
+    {
+        int mi = br.ReadInt32();
+        int nv = br.ReadInt32();
+        int b = V.Count;
+        for (int k = 0; k < nv; k++) V.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()) + pivot);
+        for (int k = 0; k < nv; k++) N.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
+        for (int k = 0; k < nv; k++) U.Add(new Vector2(br.ReadSingle(), br.ReadSingle()));
+        int ni = br.ReadInt32();
+        Material m = mi >= 0 && mi < mats.Length ? mats[mi] : mats[0];
+        List<int> l;
+        if (!tris.TryGetValue(m, out l)) { l = new List<int>(); tris[m] = l; }
+        for (int k = 0; k < ni; k++) l.Add(br.ReadInt32() + b);
+    }
+
+    static Mesh PropMesh(string key, string ek, List<Vector3> V, List<Vector3> N, List<Vector2> U, Dictionary<Material, List<int>> tris, out Material[] mm)
+    {
+        Mesh mesh = new Mesh();
+        mesh.name = "prop_" + key + ek;
+        mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+        if (Yaprakli(key)) YumusakYaprak(V, N, tris);
+        mesh.SetVertices(V);
+        mesh.SetNormals(N);
+        mesh.SetUVs(0, U);
+        List<Material> ml = new List<Material>(tris.Keys);
+        mesh.subMeshCount = ml.Count;
+        for (int s = 0; s < ml.Count; s++) mesh.SetTriangles(tris[ml[s]], s, false);
+        mesh.RecalculateBounds();
+        MeshUtility.Optimize(mesh);
+        string mp = GenMesh + "/prop_" + key + ek + ".asset";
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
+        AssetDatabase.CreateAsset(mesh, mp);
+        mm = ml.ToArray();
+        return mesh;
+    }
+
     static void ImportProp(string path, Dictionary<string, Material> cache)
     {
         string key = Path.GetFileNameWithoutExtension(path);
@@ -1328,6 +1364,7 @@ public static class KirvanaBuild
                     }
                     if (hasTex) m.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
                     foreach (string kk in new[] { "r_lamp", "r_bench", "r_trash", "r_hydrant", "r_dumpster", "r_box" }) if (key.StartsWith(kk)) m.enableInstancing = true;   // yuzlerce ayni esya tek cizimde
+                    if (Yaprakli(key)) m.enableInstancing = true;
                     if (Bina(key) && mode == 0) m.EnableKeyword("_PENCERE");
                     if (Yaprakli(key) && mode == 1)
                     {
@@ -1342,52 +1379,79 @@ public static class KirvanaBuild
                 }
                 mats[i] = m;
             }
-            int np = br.ReadInt32();
-            List<Vector3> V = new List<Vector3>();
-            List<Vector3> N = new List<Vector3>();
-            List<Vector2> U = new List<Vector2>();
-            Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
-            for (int p = 0; p < np; p++)
+            List<Mesh> kad = new List<Mesh>(); List<Material[]> kadM = new List<Material[]>(); float[] kutu = null; List<int> kadU = new List<int>();
+            string lodp = PropDir + "/" + key + ".lod";
+            if (File.Exists(lodp))
             {
-                ReadStr(br);
-                Vector3 pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
-                int ns = br.ReadInt32();
-                for (int s = 0; s < ns; s++)
+                // sehir dizilimi modelin boyuna bagli: olcu ilk modelden alinir, evlerin yeri hic degismez
+                List<Vector3> oV = new List<Vector3>(), oN = new List<Vector3>(); List<Vector2> oU = new List<Vector2>();
+                Dictionary<Material, List<int>> oT = new Dictionary<Material, List<int>>();
+                for (int p = 0, np = br.ReadInt32(); p < np; p++)
                 {
-                    int mi = br.ReadInt32();
-                    int nv = br.ReadInt32();
-                    int b = V.Count;
-                    for (int k = 0; k < nv; k++) V.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()) + pivot);
-                    for (int k = 0; k < nv; k++) N.Add(new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle()));
-                    for (int k = 0; k < nv; k++) U.Add(new Vector2(br.ReadSingle(), br.ReadSingle()));
-                    int ni = br.ReadInt32();
-                    Material m = mi >= 0 && mi < mats.Length ? mats[mi] : mats[0];
-                    List<int> l;
-                    if (!tris.TryGetValue(m, out l)) { l = new List<int>(); tris[m] = l; }
-                    for (int k = 0; k < ni; k++) l.Add(br.ReadInt32() + b);
+                    ReadStr(br);
+                    Vector3 pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    for (int s = 0, ns = br.ReadInt32(); s < ns; s++) PropParca(br, mats, pivot, oV, oN, oU, oT);
+                }
+                Mesh olcu = new Mesh(); olcu.indexFormat = IndexFormat.UInt32; olcu.SetVertices(oV); olcu.RecalculateBounds();
+                // tools/bina_lod/uret.py: yakin / ~45 m / ~120 m modelleri + arkasini kapatan kutu
+                using (BinaryReader lr = new BinaryReader(new MemoryStream(File.ReadAllBytes(lodp))))
+                {
+                    lr.ReadChars(4);
+                    int nk = lr.ReadInt32();
+                    for (int k = 0; k < nk; k++)
+                    {
+                        List<Vector3> V = new List<Vector3>(), N = new List<Vector3>(); List<Vector2> U = new List<Vector2>();
+                        Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
+                        int ns = lr.ReadInt32();
+                        for (int s = 0; s < ns; s++) PropParca(lr, mats, Vector3.zero, V, N, U, tris);
+                        Material[] mm; Mesh me = PropMesh(key, k == 0 ? "" : "_l" + k, V, N, U, tris, out mm);
+                        if (k == 0) me.bounds = olcu.bounds;
+                        long tk = 0, once = 0;
+                        for (int i = 0; i < me.subMeshCount; i++) tk += me.GetIndexCount(i);
+                        if (kad.Count > 0) for (int i = 0; i < kad[kad.Count - 1].subMeshCount; i++) once += kad[kad.Count - 1].GetIndexCount(i);
+                        if (kad.Count == 0 || tk < once * 0.8f) { kad.Add(me); kadM.Add(mm); kadU.Add(k); }
+                    }
+                    kutu = new float[5]; for (int i = 0; i < 5; i++) kutu[i] = lr.ReadSingle();
                 }
             }
-            Mesh mesh = new Mesh();
-            mesh.name = "prop_" + key;
-            mesh.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            if (Yaprakli(key)) YumusakYaprak(V, N, tris);
-            mesh.SetVertices(V);
-            mesh.SetNormals(N);
-            mesh.SetUVs(0, U);
-            List<Material> ml = new List<Material>(tris.Keys);
-            mesh.subMeshCount = ml.Count;
-            for (int s = 0; s < ml.Count; s++) mesh.SetTriangles(tris[ml[s]], s, false);
-            mesh.RecalculateBounds();
-            MeshUtility.Optimize(mesh);
-            string mp = GenMesh + "/prop_" + key + ".asset";
-            if (AssetDatabase.LoadAssetAtPath<Mesh>(mp) != null) AssetDatabase.DeleteAsset(mp);
-            AssetDatabase.CreateAsset(mesh, mp);
+            else
+            {
+                int np = br.ReadInt32();
+                List<Vector3> V = new List<Vector3>(), N = new List<Vector3>(); List<Vector2> U = new List<Vector2>();
+                Dictionary<Material, List<int>> tris = new Dictionary<Material, List<int>>();
+                for (int p = 0; p < np; p++)
+                {
+                    ReadStr(br);
+                    Vector3 pivot = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                    int ns = br.ReadInt32();
+                    for (int s = 0; s < ns; s++) PropParca(br, mats, pivot, V, N, U, tris);
+                }
+                Material[] mm; kad.Add(PropMesh(key, "", V, N, U, tris, out mm)); kadM.Add(mm); kadU.Add(0);
+            }
             GameObject root = new GameObject(key);
-            root.AddComponent<MeshFilter>().sharedMesh = mesh;
-            MeshRenderer mr = root.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = ml.ToArray();
-            mr.shadowCastingMode = ShadowCastingMode.On;
-            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            List<LOD> lods = new List<LOD>();
+            Vector3 bs = kad[0].bounds.size; float boy = Mathf.Max(bs.x, Mathf.Max(bs.y, bs.z)), yr = new Vector2(bs.x, bs.z).magnitude * 0.5f;
+            bool agac = Yaprakli(key);
+            for (int k = 0; k < kad.Count; k++)
+            {
+                GameObject o = root;
+                if (k > 0) { o = new GameObject("l" + k); o.transform.SetParent(root.transform, false); }
+                o.AddComponent<MeshFilter>().sharedMesh = kad[k];
+                MeshRenderer mr = o.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = kadM[k];
+                mr.shadowCastingMode = ShadowCastingMode.On;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                // gecis uzakligi (m) -> ekran yuksekligi orani (60 derece gorus)
+                float uz = k + 1 >= kad.Count ? 0f : (kadU[k + 1] == 1 ? (agac ? 28f : 38f + yr) : (agac ? 75f : 105f + yr));
+                lods.Add(new LOD(uz > 0f ? Mathf.Clamp(boy / (uz * 1.1547f), 0.002f, 0.95f - k * 0.05f) : 0.0001f, new Renderer[] { mr }));
+            }
+            if (kad.Count > 1)
+            {
+                LODGroup lg = root.AddComponent<LODGroup>();
+                lg.fadeMode = LODFadeMode.None; lg.SetLODs(lods.ToArray());
+                lg.localReferencePoint = kad[0].bounds.center; lg.size = boy;
+            }
+            if (kutu != null && kutu[4] > 0f) { BinaKutu bk = root.AddComponent<BinaKutu>(); bk.k = new Vector4(kutu[0], kutu[1], kutu[2], kutu[3]); bk.h = kutu[4]; }
             PrefabUtility.SaveAsPrefabAsset(root, ResProps + "/" + key + ".prefab");
             UnityEngine.Object.DestroyImmediate(root);
         }
