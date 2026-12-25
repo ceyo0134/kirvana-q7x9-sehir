@@ -1,0 +1,262 @@
+[21.5] sayac gecerli: TrueTrueTrueFalse
+[49.0] PERF q2 sehir_orta hepsi                ms= 335.70 batch= 1848 draw= 2375 setpass=1557 ucgen=  5336k golge= 121 gc=     0
+[49.7] goruntu: perf_q2_sehir_orta  fps~16.7
+[64.1] PERF q2 sehir_orta HUD yok              ms= 344.56 batch= 1759 draw= 2294 setpass=1462 ucgen=  5453k golge= 122 gc=     0
+[64.9] PERF q2 sehir_orta kamera kapali        ms=   3.20 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[65.0] PERF q2 sehir_orta kamera+HUD kapali    ms=   0.65 batch=    0 draw=    0 setpass=   0 ucgen=     0k golge=   0 gc=     0
+[76.6] PERF q2 sehir_orta golge yok            ms= 269.30 batch= 1742 draw= 2257 setpass=1488 ucgen=  5190k golge=   0 gc=     0
+[83.1] PERF q2 sehir_orta - varsayilan katman  ms= 140.75 batch=  598 draw=  683 setpass= 481 ucgen=  1087k golge=  78 gc=     0
+[96.7] PERF q2 sehir_orta - arabalar           ms= 313.22 batch= 1671 draw= 2191 setpass=1453 ucgen=  4768k golge= 101 gc=     0
+[111.2] PERF q2 sehir_orta - sokak esyasi       ms= 330.13 batch= 1751 draw= 2275 setpass=1467 ucgen=  5260k golge= 108 gc=     0
+[126.0] PERF q2 sehir_orta - insanlar           ms= 337.70 batch= 1825 draw= 2358 setpass=1548 ucgen=  5340k golge= 118 gc=     0
+[138.2] PERF q2 sehir_orta - agaclar            ms= 274.45 batch= 1590 draw= 2035 setpass=1354 ucgen=  5015k golge=  77 gc=     0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bh_amer  toplam=13 gorunen=7 altparca=133 malzeme=19 ucgen=251940
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_ghetto  toplam=35 gorunen=19 altparca=114 malzeme=6 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/blok_  toplam=49 gorunen=33 altparca=95 malzeme=11 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_shop  toplam=43 gorunen=24 altparca=48 malzeme=2 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_ofis  toplam=39 gorunen=25 altparca=25 malzeme=2 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bh_shabby  toplam=40 gorunen=22 altparca=22 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta Oyun/Cube  toplam=65 gorunen=20 altparca=20 malzeme=6 ucgen=240
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bh_bung  toplam=34 gorunen=19 altparca=19 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta yeni_harita/poi_Dublör halkası   toplam=68 gorunen=17 altparca=17 malzeme=2 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_brick  toplam=23 gorunen=16 altparca=16 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta atmler/atm/Cube  toplam=20 gorunen=14 altparca=14 malzeme=2 ucgen=168
+[138.2]   GOR q2 sehir_orta Sehir/lambalar/lamba  toplam=352 gorunen=7 altparca=14 malzeme=2 ucgen=8428
+[138.2]   GOR q2 sehir_orta Oyun/Cylinder  toplam=33 gorunen=13 altparca=13 malzeme=2 ucgen=1040
+[138.2]   GOR q2 sehir_orta Sehir/isiklar/Sphere  toplam=432 gorunen=12 altparca=12 malzeme=3 ucgen=1152
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_twin  toplam=17 gorunen=10 altparca=10 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/dis_halka  toplam=1 gorunen=1 altparca=10 malzeme=10 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bs_fire  toplam=12 gorunen=9 altparca=9 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[138.2]   GOR q2 sehir_orta Sehir/static/otoban_kenari  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=0
+[138.2]   GOR q2 sehir_orta Oyun/Cylinder/Sphere  toplam=16 gorunen=7 altparca=7 malzeme=1 ucgen=672
+[138.2]   GOR q2 sehir_orta atmler/atm  toplam=10 gorunen=7 altparca=7 malzeme=1 ucgen=84
+[138.2]   GOR q2 sehir_orta Sehir/static/r_bh_wood  toplam=17 gorunen=6 altparca=6 malzeme=1 ucgen=0
+[138.2]   GOR q2 sehir_orta Sehir/sokak_esyalari/r_bench  toplam=110 gorunen=3 altparca=6 malzeme=2 ucgen=8772
+[138.2]   GOR q2 sehir_orta yeni_harita/poi_Reklam panosu   toplam=24 gorunen=4 altparca=4 malzeme=3 ucgen=0
+[164.9] PERF q2 sehir_kenar hepsi               ms= 396.43 batch= 2023 draw= 2578 setpass=1587 ucgen=  6807k golge= 102 gc=     0
+[182.0] PERF q2 sehir_kenar HUD yok             ms= 389.60 batch= 1913 draw= 2462 setpass=1474 ucgen=  6765k golge= 104 gc=     0
+[183.0] PERF q2 sehir_kenar kamera kapali       ms=   4.03 batch=  105 draw=  106 setpass= 104 ucgen=    15k golge=   0 gc=     0
+[183.1] PERF q2 sehir_kenar kamera+HUD kapali   ms=   0.67 batch=    0 draw=    0 setpass=   0 ucgen=     0k golge=   0 gc=     0
+[197.7] PERF q2 sehir_kenar golge yok           ms= 340.24 batch= 1934 draw= 2468 setpass=1531 ucgen=  6571k golge=   0 gc=     0
+[207.7] PERF q2 sehir_kenar - varsayilan katman ms= 226.03 batch=  950 draw= 1098 setpass= 637 ucgen=  2562k golge=  57 gc=     0
+[219.8] PERF q2 sehir_kenar - arabalar          ms= 276.00 batch= 1520 draw= 2075 setpass=1340 ucgen=  4811k golge=  89 gc=     0
+[236.9] PERF q2 sehir_kenar - sokak esyasi      ms= 393.12 batch= 1915 draw= 2470 setpass=1479 ucgen=  6793k golge=  97 gc=     0
+[254.8] PERF q2 sehir_kenar - insanlar          ms= 405.93 batch= 2018 draw= 2566 setpass=1572 ucgen=  6726k golge= 106 gc=     0
+[269.1] PERF q2 sehir_kenar - agaclar           ms= 323.37 batch= 1854 draw= 2276 setpass=1434 ucgen=  6537k golge=  82 gc=     0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_ghetto  toplam=35 gorunen=23 altparca=138 malzeme=6 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bh_amer  toplam=13 gorunen=5 altparca=95 malzeme=19 ucgen=209950
+[269.2]   GOR q2 sehir_kenar Sehir/static/blok_  toplam=49 gorunen=32 altparca=86 malzeme=10 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_shop  toplam=43 gorunen=20 altparca=40 malzeme=2 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_ofis  toplam=39 gorunen=22 altparca=22 malzeme=2 ucgen=0
+[269.2]   GOR q2 sehir_kenar Oyun/Cube  toplam=65 gorunen=19 altparca=19 malzeme=7 ucgen=228
+[269.2]   GOR q2 sehir_kenar Sehir/lambalar/lamba  toplam=352 gorunen=8 altparca=16 malzeme=2 ucgen=9632
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bh_shabby  toplam=40 gorunen=15 altparca=15 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar atmler/atm/Cube  toplam=20 gorunen=14 altparca=14 malzeme=2 ucgen=168
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_brick  toplam=23 gorunen=13 altparca=13 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/koniler/body  toplam=66 gorunen=6 altparca=12 malzeme=2 ucgen=1608
+[269.2]   GOR q2 sehir_kenar Sehir/isiklar/Sphere  toplam=432 gorunen=12 altparca=12 malzeme=3 ucgen=1152
+[269.2]   GOR q2 sehir_kenar Oyun/Cylinder  toplam=33 gorunen=12 altparca=12 malzeme=2 ucgen=960
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bh_bung  toplam=34 gorunen=10 altparca=10 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/dis_halka  toplam=1 gorunen=1 altparca=10 malzeme=10 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_fire  toplam=12 gorunen=10 altparca=10 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bs_twin  toplam=17 gorunen=9 altparca=9 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/sokak_esyalari/r_bench  toplam=110 gorunen=4 altparca=8 malzeme=2 ucgen=11696
+[269.2]   GOR q2 sehir_kenar Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[269.2]   GOR q2 sehir_kenar Sehir/static/otoban_kenari  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=0
+[269.2]   GOR q2 sehir_kenar Sehir/static/r_bh_wood  toplam=17 gorunen=7 altparca=7 malzeme=1 ucgen=0
+[269.2]   GOR q2 sehir_kenar atmler/atm  toplam=10 gorunen=7 altparca=7 malzeme=1 ucgen=84
+[269.2]   GOR q2 sehir_kenar Sehir/sokak_esyalari/r_hydrant  toplam=51 gorunen=3 altparca=6 malzeme=2 ucgen=4647
+[269.2]   GOR q2 sehir_kenar Tonda NXS   toplam=10 gorunen=5 altparca=5 malzeme=1 ucgen=14202
+[282.8] PERF q2 otoban hepsi                    ms= 111.90 batch=  547 draw=  610 setpass= 476 ucgen=  1876k golge=  48 gc=     0
+[287.5] PERF q2 otoban HUD yok                  ms= 107.06 batch=  495 draw=  556 setpass= 399 ucgen=  1924k golge=  60 gc=     0
+[288.2] PERF q2 otoban kamera kapali            ms=   3.92 batch=   84 draw=   84 setpass=  84 ucgen=     1k golge=   0 gc=     0
+[288.5] PERF q2 otoban kamera+HUD kapali        ms=   2.82 batch=    0 draw=    0 setpass=   0 ucgen=     0k golge=   0 gc=     0
+[292.9] PERF q2 otoban golge yok                ms= 101.08 batch=  549 draw=  612 setpass= 473 ucgen=  1759k golge=   0 gc=     0
+[296.1] PERF q2 otoban - varsayilan katman      ms=  72.62 batch=  343 draw=  346 setpass= 200 ucgen=   931k golge=  69 gc=     0
+[299.1] PERF q2 otoban - arabalar               ms=  67.08 batch=  415 draw=  469 setpass= 407 ucgen=  1187k golge=  16 gc=     0
+[304.5] PERF q2 otoban - sokak esyasi           ms= 125.74 batch=  708 draw=  765 setpass= 531 ucgen=  2294k golge=  94 gc=     0
+[310.2] PERF q2 otoban - insanlar               ms= 127.99 batch=  726 draw=  784 setpass= 543 ucgen=  2312k golge=  97 gc=     0
+[315.8] PERF q2 otoban - agaclar                ms= 126.88 batch=  721 draw=  782 setpass= 544 ucgen=  2304k golge=  95 gc=     0
+[315.8]   GOR q2 otoban Sehir/static/r_bs_ghetto  toplam=35 gorunen=3 altparca=18 malzeme=6 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/blok_  toplam=49 gorunen=6 altparca=13 malzeme=3 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/dis_halka  toplam=1 gorunen=1 altparca=10 malzeme=10 ucgen=0
+[315.8]   GOR q2 otoban Dağcı   toplam=20 gorunen=10 altparca=10 malzeme=1 ucgen=23106
+[315.8]   GOR q2 otoban Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[315.8]   GOR q2 otoban Sehir/static/otoban_kenari  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/oto_pazari  toplam=1 gorunen=1 altparca=6 malzeme=6 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/r_bs_shop  toplam=43 gorunen=3 altparca=6 malzeme=2 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/ceyo_burger  toplam=1 gorunen=1 altparca=6 malzeme=6 ucgen=0
+[315.8]   GOR q2 otoban yeni_harita/poi_Plaj voleybolu/Cube  toplam=5 gorunen=5 altparca=5 malzeme=2 ucgen=0
+[315.8]   GOR q2 otoban yeni_harita/poi_Simit tezgâhı   toplam=15 gorunen=5 altparca=5 malzeme=4 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/yollar  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=0
+[315.8]   GOR q2 otoban yeni_harita/poi_Zula   toplam=12 gorunen=4 altparca=4 malzeme=2 ucgen=0
+[315.8]   GOR q2 otoban Bavaro M-Spor/body  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=70356
+[315.8]   GOR q2 otoban yeni_harita/poi_Gece pazarı/Cube  toplam=8 gorunen=4 altparca=4 malzeme=3 ucgen=0
+[315.8]   GOR q2 otoban Bavaro M-Spor/direksiyon/Cube  toplam=3 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[315.8]   GOR q2 otoban Bavaro M-Spor/wheel-front-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5545
+[315.8]   GOR q2 otoban Sehir/static/arabali_sinema  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=0
+[315.8]   GOR q2 otoban Sehir/static/plaj  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=0
+[315.8]   GOR q2 otoban Bavaro M-Spor/wheel-back-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[315.8]   GOR q2 otoban yeni_harita/poi_Gece pazarı/Sphere  toplam=12 gorunen=3 altparca=3 malzeme=1 ucgen=0
+[315.8]   GOR q2 otoban Bavaro M-Spor/wheel-front-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[315.8]   GOR q2 otoban Bavaro M-Spor/wheel-back-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[315.8]   GOR q2 otoban Oyun/Cube  toplam=65 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[328.7] PERF q2 bati hepsi                      ms=  87.45 batch=  406 draw=  406 setpass= 321 ucgen=  1690k golge=  16 gc=     0
+[328.8] goruntu: perf_q2_bati  fps~16.7
+[332.4] PERF q2 bati HUD yok                    ms=  84.56 batch=  322 draw=  322 setpass= 237 ucgen=  1690k golge=  16 gc=     0
+[333.0] PERF q2 bati kamera kapali              ms=   3.79 batch=   80 draw=   80 setpass=  80 ucgen=     1k golge=   0 gc=     0
+[333.4] PERF q2 bati kamera+HUD kapali          ms=   3.39 batch=    4 draw=    4 setpass=   3 ucgen=    18k golge=   0 gc=     0
+[337.0] PERF q2 bati golge yok                  ms=  83.61 batch=  390 draw=  390 setpass= 309 ucgen=  1622k golge=   0 gc=     0
+[339.0] PERF q2 bati - varsayilan katman        ms=  45.40 batch=  173 draw=  173 setpass= 132 ucgen=   413k golge=  16 gc=     0
+[341.9] PERF q2 bati - arabalar                 ms=  66.77 batch=  332 draw=  332 setpass= 273 ucgen=  1370k golge=   0 gc=     0
+[345.7] PERF q2 bati - sokak esyasi             ms=  87.06 batch=  402 draw=  402 setpass= 317 ucgen=  1690k golge=  16 gc=     0
+[349.6] PERF q2 bati - insanlar                 ms=  86.73 batch=  402 draw=  402 setpass= 317 ucgen=  1690k golge=  16 gc=     0
+[353.4] PERF q2 bati - agaclar                  ms=  88.23 batch=  422 draw=  422 setpass= 330 ucgen=  1764k golge=  16 gc=     0
+[353.4]   GOR q2 bati Sehir/batı_bölge/g_  toplam=13 gorunen=6 altparca=46 malzeme=8 ucgen=9126
+[353.4]   GOR q2 bati Sehir/batı_bölge/zemin_ort  toplam=13 gorunen=7 altparca=27 malzeme=7 ucgen=1338
+[353.4]   GOR q2 bati Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[353.4]   GOR q2 bati Dağcı   toplam=10 gorunen=5 altparca=5 malzeme=1 ucgen=11553
+[353.5]   GOR q2 bati Bavaro M-Spor/body  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=70356
+[353.5]   GOR q2 bati Sehir/static/dag_arazi  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=0
+[353.5]   GOR q2 bati Bavaro M-Spor/wheel-front-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[353.5]   GOR q2 bati Bavaro M-Spor/wheel-back-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[353.5]   GOR q2 bati Bavaro M-Spor/wheel-back-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[353.5]   GOR q2 bati Bavaro M-Spor/wheel-front-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5545
+[353.5]   GOR q2 bati Bavaro M-Spor/direksiyon/Cube  toplam=3 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[353.5]   GOR q2 bati Bavaro M-Spor/direksiyon/Cylinder  toplam=2 gorunen=2 altparca=2 malzeme=1 ucgen=160
+[353.5]   GOR q2 bati LastikIzleri  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=1800
+[353.5]   GOR q2 bati Bavaro M-Spor/direksiyon/halka  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=512
+[353.5]   GOR q2 bati Sehir/batı_bölge/bati_dag_agaclari  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=5274
+[353.5]   GOR q2 bati Oyun/Cylinder/Sphere  toplam=16 gorunen=1 altparca=1 malzeme=1 ucgen=96
+[353.5]   GOR q2 bati Oyun/Cylinder  toplam=33 gorunen=1 altparca=1 malzeme=1 ucgen=80
+[353.5]   GOR q2 bati Sehir/static/zemin  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=0
+[353.5]   GOR q2 bati Şehir Otobüsü/wheel-back-right/lod  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[353.5]   GOR q2 bati Poyraz Coupe/wheel-front-right/lod  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[353.5]   GOR q2 bati Rüzgar GT/wheel-back-left/lod  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[353.5]   GOR q2 bati Sehir/static/otoban_kenari  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[353.5]   GOR q2 bati Bizon Pikap/body  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[353.5]   GOR q2 bati Bizon Pikap/wheel-back-right/lod  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[367.7] PERF q0 sehir_orta hepsi                ms= 117.01 batch=  723 draw=  925 setpass= 647 ucgen=  2195k golge=   0 gc=     0
+[367.9] goruntu: perf_q0_sehir_orta  fps~16.7
+[372.8] PERF q0 sehir_orta HUD yok              ms= 115.45 batch=  622 draw=  824 setpass= 546 ucgen=  2195k golge=   0 gc=     0
+[373.2] PERF q0 sehir_orta kamera kapali        ms=   2.17 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[373.2] PERF q0 sehir_orta kamera+HUD kapali    ms=   0.37 batch=    0 draw=    0 setpass=   0 ucgen=     0k golge=   0 gc=     0
+[378.2] PERF q0 sehir_orta golge yok            ms= 115.90 batch=  723 draw=  925 setpass= 647 ucgen=  2195k golge=   0 gc=     0
+[379.8] PERF q0 sehir_orta - varsayilan katman  ms=  34.22 batch=  224 draw=  232 setpass= 200 ucgen=   340k golge=   0 gc=     0
+[384.0] PERF q0 sehir_orta - arabalar           ms=  97.60 batch=  663 draw=  865 setpass= 605 ucgen=  1916k golge=   0 gc=     0
+[389.0] PERF q0 sehir_orta - sokak esyasi       ms= 113.50 batch=  707 draw=  909 setpass= 630 ucgen=  2185k golge=   0 gc=     0
+[394.0] PERF q0 sehir_orta - insanlar           ms= 114.32 batch=  723 draw=  925 setpass= 647 ucgen=  2195k golge=   0 gc=     0
+[398.7] PERF q0 sehir_orta - agaclar            ms= 106.39 batch=  677 draw=  871 setpass= 607 ucgen=  2148k golge=   0 gc=     0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_ghetto  toplam=35 gorunen=10 altparca=60 malzeme=6 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/blok_  toplam=49 gorunen=19 altparca=57 malzeme=11 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_shop  toplam=43 gorunen=10 altparca=20 malzeme=2 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_ofis  toplam=39 gorunen=14 altparca=14 malzeme=2 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/dis_halka  toplam=1 gorunen=1 altparca=10 malzeme=10 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[398.7]   GOR q0 sehir_orta Sehir/static/otoban_kenari  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_brick  toplam=23 gorunen=8 altparca=8 malzeme=1 ucgen=0
+[398.7]   GOR q0 sehir_orta Oyun/Cube  toplam=65 gorunen=8 altparca=8 malzeme=4 ucgen=96
+[398.7]   GOR q0 sehir_orta Oyun/Cylinder  toplam=33 gorunen=6 altparca=6 malzeme=2 ucgen=480
+[398.7]   GOR q0 sehir_orta atmler/atm/Cube  toplam=20 gorunen=6 altparca=6 malzeme=2 ucgen=72
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_twin  toplam=17 gorunen=5 altparca=5 malzeme=1 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/yollar  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bs_fire  toplam=12 gorunen=4 altparca=4 malzeme=1 ucgen=0
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bh_bung  toplam=34 gorunen=4 altparca=4 malzeme=1 ucgen=0
+[398.7]   GOR q0 sehir_orta Bavaro M-Spor/body  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=70356
+[398.7]   GOR q0 sehir_orta Sehir/lambalar/lamba  toplam=352 gorunen=2 altparca=4 malzeme=2 ucgen=2408
+[398.7]   GOR q0 sehir_orta Bavaro M-Spor/wheel-back-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[398.7]   GOR q0 sehir_orta Bavaro M-Spor/wheel-front-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[398.7]   GOR q0 sehir_orta atmler/atm  toplam=10 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[398.7]   GOR q0 sehir_orta Bavaro M-Spor/wheel-back-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[398.7]   GOR q0 sehir_orta Bavaro M-Spor/direksiyon/Cube  toplam=3 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[398.7]   GOR q0 sehir_orta Oyun/Cylinder/Sphere  toplam=16 gorunen=3 altparca=3 malzeme=1 ucgen=288
+[398.7]   GOR q0 sehir_orta Sehir/static/r_bt_d  toplam=3 gorunen=3 altparca=3 malzeme=1 ucgen=0
+[410.6] PERF q0 bati hepsi                      ms=  65.35 batch=  381 draw=  381 setpass= 305 ucgen=  1598k golge=   0 gc=     0
+[410.8] goruntu: perf_q0_bati  fps~16.7
+[413.4] PERF q0 bati HUD yok                    ms=  62.66 batch=  301 draw=  301 setpass= 225 ucgen=  1597k golge=   0 gc=     0
+[413.9] PERF q0 bati kamera kapali              ms=   3.37 batch=   80 draw=   80 setpass=  80 ucgen=     1k golge=   0 gc=     0
+[414.2] PERF q0 bati kamera+HUD kapali          ms=   2.75 batch=    0 draw=    0 setpass=   0 ucgen=     0k golge=   0 gc=     0
+[417.0] PERF q0 bati golge yok                  ms=  63.94 batch=  382 draw=  382 setpass= 306 ucgen=  1607k golge=   0 gc=     0
+[418.2] PERF q0 bati - varsayilan katman        ms=  27.61 batch=  146 draw=  146 setpass= 125 ucgen=   294k golge=   0 gc=     0
+[420.3] PERF q0 bati - arabalar                 ms=  46.57 batch=  321 draw=  321 setpass= 264 ucgen=  1318k golge=   0 gc=     0
+[423.0] PERF q0 bati - sokak esyasi             ms=  62.83 batch=  381 draw=  381 setpass= 305 ucgen=  1598k golge=   0 gc=     0
+[425.8] PERF q0 bati - insanlar                 ms=  63.14 batch=  381 draw=  381 setpass= 305 ucgen=  1598k golge=   0 gc=     0
+[428.6] PERF q0 bati - agaclar                  ms=  63.08 batch=  381 draw=  381 setpass= 305 ucgen=  1598k golge=   0 gc=     0
+[428.6]   GOR q0 bati Sehir/batı_bölge/g_  toplam=13 gorunen=6 altparca=46 malzeme=8 ucgen=9126
+[428.6]   GOR q0 bati Sehir/batı_bölge/zemin_ort  toplam=13 gorunen=7 altparca=27 malzeme=7 ucgen=1338
+[428.6]   GOR q0 bati Sehir/static/dis_yollar  toplam=1 gorunen=1 altparca=8 malzeme=8 ucgen=297886
+[428.6]   GOR q0 bati Bavaro M-Spor/body  toplam=1 gorunen=1 altparca=4 malzeme=4 ucgen=70356
+[428.6]   GOR q0 bati Bavaro M-Spor/wheel-back-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[428.6]   GOR q0 bati Bavaro M-Spor/wheel-front-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[428.6]   GOR q0 bati Bavaro M-Spor/direksiyon/Cube  toplam=3 gorunen=3 altparca=3 malzeme=1 ucgen=36
+[428.6]   GOR q0 bati Sehir/static/dag_arazi  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=0
+[428.6]   GOR q0 bati Bavaro M-Spor/wheel-back-left  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5544
+[428.6]   GOR q0 bati Bavaro M-Spor/wheel-front-right  toplam=1 gorunen=1 altparca=3 malzeme=3 ucgen=5545
+[428.6]   GOR q0 bati Bavaro M-Spor/direksiyon/Cylinder  toplam=2 gorunen=2 altparca=2 malzeme=1 ucgen=160
+[428.6]   GOR q0 bati Oyun/Cylinder/Sphere  toplam=16 gorunen=1 altparca=1 malzeme=1 ucgen=96
+[428.6]   GOR q0 bati Oyun/Cylinder  toplam=33 gorunen=1 altparca=1 malzeme=1 ucgen=80
+[428.6]   GOR q0 bati LastikIzleri  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=1800
+[428.6]   GOR q0 bati Sehir/batı_bölge/bati_dag_agaclari  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=5274
+[428.6]   GOR q0 bati Sehir/static/zemin  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=0
+[428.6]   GOR q0 bati Bavaro M-Spor/direksiyon/halka  toplam=1 gorunen=1 altparca=1 malzeme=1 ucgen=512
+[428.6]   GOR q0 bati yeni_harita/poi_Otobüs durağı D/Cylinder  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati Sehir/static/r_bt_c  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati Sehir/static/r_bi_fact  toplam=3 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati Sehir/static/akrobasi_parki  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati Kervan Sedan LX/wheel-back-left  toplam=1 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati Sehir/static/r_bs_row  toplam=4 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[428.6]   GOR q0 bati yeni_harita_hareketli/rotor/Cube  toplam=9 gorunen=0 altparca=0 malzeme=0 ucgen=0
+[435.7] PERF KOD hepsi                          ms=   2.22 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[436.0] PERF KOD - CarMeta x97                  ms=   2.19 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[436.4] PERF KOD - Person x9                    ms=   2.26 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[436.8] PERF KOD - Story x1                     ms=   2.23 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[437.1] PERF KOD - Radyo x1                     ms=   2.19 batch=   99 draw=   99 setpass=  99 ucgen=     1k golge=   0 gc=     0
+[437.5] PERF KOD - Pedestrian x6                ms=   2.25 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[437.9] PERF KOD - OnlineSosyal x1              ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[438.3] PERF KOD - YeniOnline x1                ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[438.6] PERF KOD - SinemaEkrani x1              ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[439.0] PERF KOD - Race x1                      ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[439.4] PERF KOD - Calls x1                     ms=   2.28 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[439.7] PERF KOD - Replay x1                    ms=   2.22 batch=   96 draw=   96 setpass=  96 ucgen=     1k golge=   0 gc=     0
+[440.1] PERF KOD - SignalLamps x1               ms=   2.26 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[440.5] PERF KOD - TrafficAI x3                 ms=   2.34 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[440.9] PERF KOD - Telefon x1                   ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[441.3] PERF KOD - HaritaYap x1                 ms=   2.81 batch=  104 draw=  105 setpass= 104 ucgen=    16k golge=   0 gc=     0
+[441.7] PERF KOD - Isler x1                     ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[442.1] PERF KOD - PhotoMode x1                 ms=   2.30 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[442.5] PERF KOD - Wanted x1                    ms=   2.26 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[442.8] PERF KOD - SuperAv x1                   ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[443.2] PERF KOD - Updater x1                   ms=   2.30 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[443.6] PERF KOD - Mekanlar x1                  ms=   2.26 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[444.0] PERF KOD - Galerici x1                  ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[444.3] PERF KOD - Arkadas x1                   ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[444.7] PERF KOD - City x1                      ms=   2.30 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[445.1] PERF KOD - Yansima x1                   ms=   2.34 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[445.5] PERF KOD - YeniHarita x1                ms=   2.28 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[445.9] PERF KOD - Bolumler x1                  ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[446.2] PERF KOD - IkiTeker x1                  ms=   2.33 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[446.6] PERF KOD - Missions x1                  ms=   2.32 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[447.0] PERF KOD - Muzik x1                     ms=   2.30 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[447.4] PERF KOD - Otopilot x1                  ms=   2.27 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[447.7] PERF KOD - Atolye x1                    ms=   2.28 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[448.1] PERF KOD - Breakable x1                 ms=   2.35 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[448.5] PERF KOD - Goruntu x1                   ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[448.9] PERF KOD - Direksiyon x1                ms=   2.32 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[449.3] PERF KOD - Skids x1                     ms=   2.81 batch=  104 draw=  105 setpass= 104 ucgen=    16k golge=   0 gc=     0
+[449.5] PERF KOD - Hud x1                       ms=   0.66 batch=    7 draw=    7 setpass=   7 ucgen=     0k golge=   0 gc=     0
+[449.8] PERF KOD - PlayerOnFoot x1              ms=   2.23 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[450.2] PERF KOD - GenisAkis x1                 ms=   2.34 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[450.6] PERF KOD - Population x1                ms=   2.26 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[451.0] PERF KOD - Beta x1                      ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[451.3] PERF KOD - Hava x1                      ms=   2.27 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[451.7] PERF KOD - Garages x1                   ms=   2.25 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[452.1] PERF KOD - YeniMekanik x1               ms=   2.34 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[452.5] PERF KOD - CameraRig x1                 ms=   2.27 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[452.8] PERF KOD - Erisim x1                    ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[453.2] PERF KOD - Shops x1                     ms=   2.34 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[453.6] PERF KOD - Economy x1                   ms=   2.29 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[454.0] PERF KOD - Gece x1                      ms=   2.31 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[454.3] PERF KOD - Kurucu x1                    ms=   2.30 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[455.1] PERF KOD hepsi (son)                    ms=   2.32 batch=  101 draw=  101 setpass= 101 ucgen=     1k golge=   0 gc=     0
+[455.1] perf bitti
