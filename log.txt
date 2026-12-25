@@ -1,0 +1,9 @@
+--------- beginning of main
+12-25 02:18:54.776  5549  5549 V Unity   : Context Type: ActivityOrService
+12-25 02:18:55.664  5549  5609 I Unity   : MemoryManager: Using 'Dynamic Heap' Allocator.
+12-25 02:18:55.851  5549  5609 I Unity   : SystemInfo CPU = x86-64 SSE3 SSE4.1 SSE4.2 AVX, Cores = 2, Memory = 2475mb
+12-25 02:18:55.851  5549  5609 I Unity   : ApplicationInfo 'com.ceyo.launcher', Version '1.0', Min API Level '26', Target API Level '36'
+12-25 02:18:55.851  5549  5609 I Unity   : Built from '6000.3/staging' branch, Version '6000.3.8f1 (1c7db571dde0)', Build type 'Release', Scripting Backend 'il2cpp', CPU 'x86_64', Stripping 'Enabled'
+12-25 02:18:55.851  5549  5609 I Unity   : Device Model 'Google sdk_gphone64_x86_64', OS 'Android OS 14 (API 34)'
+12-25 02:18:55.959  5549  5609 I Unity   : Company Name: ceyo0134
+12-25 02:18:55.959  5549  5609 I Unity   : Product Name: Ceyo Launcher
