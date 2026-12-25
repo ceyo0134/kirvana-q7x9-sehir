@@ -1,5 +1,3 @@
-Ceyo City artık bilgisayarda: klavye ve fareyle oyna
-Telefon ve bilgisayar aynı online odada buluşuyor
-Ceyo Launcher ile eski sürümleri de oyna
-Yeni gökyüzü, gece ışıkları ve daha gerçekçi yollar
-Araba modelleri hafifledi, oyun daha akıcı
+Telefona da Ceyo Launcher geldi: bilgisayardakiyle aynı
+Launcher ile eski sürüme dön, istediğinde yenisine geç
+Hesap ve online güvenliği düzeltmesi

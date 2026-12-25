@@ -111,44 +111,35 @@ jobs:
       no: ${{ format('{0}', github.run_number) }}
     secrets: inherit
 
+  mobil:
+    uses: ./.github/workflows/mobil-launcher.yml
+    secrets: inherit
+
+  # Derlenen surum "bekliyor" (on surum) olarak konur: oyun da launcher da gormez. Denenip onaylaninca
+  # ceyo-city-indir deposundaki "Yayinla" islemi elle calistirilir, surum o zaman oyunculara acilir.
   yayin:
-    needs: [android, pc]
+    needs: [android, pc, mobil]
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: .github }
+        with: { sparse-checkout: "/.github\n/Launcher/Assets/Editor\n/Launcher/pc_acik.pem\n/SURUM-NOTLARI.txt", sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
         with: { path: d, merge-multiple: true }
+      - name: APK kimliğini imzala (mobil launcher doğrular)
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          bash .github/scripts/pc-imza.sh "$RUNNER_TEMP/k.pem"
+          bash .github/scripts/pc-paketle.sh "${{ github.run_number }}" d/CeyoCity.apk "$RUNNER_TEMP/k.pem" d/apk.json
+          rm -f "$RUNNER_TEMP/k.pem"
       - name: Release olarak yayınla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la d
-          for f in CeyoCity.apk CeyoCity-PC.zip CeyoLauncher.zip pc.json; do test -s "d/$f"; done
+          for f in CeyoCity.apk CeyoCity-PC.zip CeyoLauncher.zip CeyoLauncher.apk pc.json apk.json; do test -s "d/$f"; done
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" d/CeyoCity.apk d/CeyoCity-PC.zip d/CeyoLauncher.zip d/pc.json --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ceyo City 3.${{ github.run_number }}" --notes "Oyuncular icin indirme sayfasi: https://github.com/ceyo0134/ceyo-city-indir/releases/latest" --latest
-
-  # Oyun ve launcher sadece ceyo-city-indir deposuna bakar; oradaki "Yayinla" islemi bu surumu oraya aktarir.
-  # En dusuk surum ancak oyuncular yenisini indirebilir hale gelince yazilir (yoksa kimse online'a giremezdi).
-  surum:
-    needs: yayin
-    if: github.ref_name == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 330
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: .github }
-      - name: İndirme deposunda görünene kadar bekle
-        run: |
-          for i in $(seq 1 300); do
-            C=$(curl -s -o /dev/null -w '%{http_code}' -I "https://github.com/ceyo0134/ceyo-city-indir/releases/download/build-${{ github.run_number }}/CeyoCity-PC.zip")
-            [ "$C" = 302 ] && { echo "tamam ($i dk)"; exit 0; }; sleep 60
-          done; echo "indirme deposunda yok, en dusuk surum yazilmadi"; exit 1
-      - name: Yeni sürümü Unity'ye yaz (eski sürümler online'a ve buluta giremez)
-        env:
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-          V: 3.${{ github.run_number }}
-        run: bash .github/scripts/unity-surum.sh
+          gh release create "$TAG" d/CeyoCity.apk d/CeyoCity-PC.zip d/CeyoLauncher.zip d/CeyoLauncher.apk d/pc.json d/apk.json --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ceyo City 3.${{ github.run_number }}" --notes "BEKLIYOR: denenmedi, oyunculara acilmadi. Oyuncular icin indirme sayfasi: https://github.com/ceyo0134/ceyo-city-indir/releases/latest" --prerelease --latest=false

@@ -1,0 +1,37 @@
+name: Onayla
+
+# Denenmis surumu oyunculara acmanin SON adimi. Once ceyo-city-indir deposunda "Yayinla" calistirilir, sonra bu.
+# Surum indirme deposunda gorununce: buradaki release "son surum" olur (3.187 ve oncesi buraya bakar) ve en dusuk surum Unity'ye yazilir.
+on:
+  workflow_dispatch:
+    inputs:
+      no: { description: "derleme numarasi (ornek: 189)", required: true }
+
+permissions:
+  contents: write
+
+jobs:
+  ac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - name: İndirme deposunda var mı?
+        env: { NO: "${{ inputs.no }}" }
+        run: |
+          [[ "$NO" =~ ^[0-9]+$ ]] || exit 1
+          for i in $(seq 1 60); do
+            C=$(curl -s -o /dev/null -w '%{http_code}' -I "https://github.com/ceyo0134/ceyo-city-indir/releases/download/build-$NO/CeyoCity.apk")
+            [ "$C" = 302 ] && exit 0; sleep 30
+          done; echo "indirme deposunda yok, acilmadi"; exit 1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NO: ${{ inputs.no }}
+        run: gh release edit "build-$NO" --repo "${{ github.repository }}" --prerelease=false --latest --notes "Oyuncular icin indirme sayfasi - https://github.com/ceyo0134/ceyo-city-indir/releases/latest"
+      - name: En düşük sürümü yaz (eski sürümler online'a ve buluta giremez)
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          V: 3.${{ inputs.no }}
+        run: bash .github/scripts/unity-surum.sh
