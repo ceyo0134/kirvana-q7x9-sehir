@@ -66,6 +66,7 @@ namespace Kirvana
         public void StartUpdate()
         {
             if (busy) return;
+            if (Web.Var) { if (Game.I != null) Game.I.SaveAll(); Web.Yenile(); return; }   // tarayici: sayfa yenilenince yeni surum gelir
             if (!Application.isMobilePlatform) { PcUpdate(); return; }
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!CanInstall()) { OpenInstallPermission(); status = "İzni açıp geri dön, tekrar GÜNCELLE'ye bas."; return; }
@@ -76,6 +77,7 @@ namespace Kirvana
         /// <summary>Bilgisayar: oyun Ceyo Launcher'dan acildiysa onu acip kapanir, degilse indirme sayfasini acar.</summary>
         void PcUpdate()
         {
+#if !UNITY_WEBGL
             string[] a = Environment.GetCommandLineArgs();
             string lp = null;
             for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-launcher") lp = a[i + 1];
@@ -90,6 +92,7 @@ namespace Kirvana
                 }
                 catch (Exception e) { Debug.LogWarning("launcher acilamadi: " + e.Message); }
             }
+#endif
             status = "Güncellemek için oyunu Ceyo Launcher'dan aç.";
             Application.OpenURL("https://github.com/" + Repo + "/releases/latest");
         }

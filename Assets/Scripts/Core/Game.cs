@@ -401,6 +401,7 @@ namespace Kirvana
         /// <summary>Kayitli grafik seviyesi; ilk acilista guclu telefona (8+ cekirdek, 6+ GB) YUKSEK verilir.</summary>
         public static int QualityLevel()
         {
+            if (Web.Var) return Mathf.Clamp(PlayerPrefs.GetInt("kalite2", Application.isMobilePlatform ? 0 : 1), 0, 3);   // tarayici: bellek az
             if (!Application.isMobilePlatform && !TourBot.Active)
             {
                 // bilgisayar: ekran kartina gore (dahili kart ORTA, normal kart YUKSEK, 4 GB+ kart ULTRA)
@@ -595,7 +596,7 @@ namespace Kirvana
         {
             fps = fps >= 120 ? 120 : (fps >= 90 ? 90 : 60);
             PlayerPrefs.SetInt("fps", fps);
-            Application.targetFrameRate = fps;
+            Application.targetFrameRate = Web.Var ? -1 : fps;   // tarayicida ekranin kendi hizi en akicisi
             RequestRefresh(fps);
         }
 
@@ -661,7 +662,7 @@ namespace Kirvana
         public void SetResPublic(float s) { SetRes(s); }
         void SetRes(float s)
         {
-            if (!Application.isMobilePlatform || nativeW <= 0) return;
+            if (Web.Var || !Application.isMobilePlatform || nativeW <= 0) return;   // tarayicida cozunurlugu sayfa ayarlar
             int w = Mathf.RoundToInt(nativeW * s), h = Mathf.RoundToInt(nativeH * s);
             if (Screen.width != w) Screen.SetResolution(w, h, true);
         }

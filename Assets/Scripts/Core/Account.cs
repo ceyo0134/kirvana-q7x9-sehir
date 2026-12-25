@@ -611,7 +611,7 @@ namespace Kirvana
         public async Task<bool> SaveStrict()
         {
             if (!signedIn || !synced) return false;
-            for (int i = 0; i < 20 && saving; i++) await Task.Delay(100);
+            for (int i = 0; i < 20 && saving; i++) await Web.Bekle(100);
             await CloudSave(true);
             return lastSaveOk;
         }

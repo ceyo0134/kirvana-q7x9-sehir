@@ -271,6 +271,8 @@ namespace Kirvana
                 media.CallStatic<string>("insertImage", cr, path, name, "Ceyo City");
             }
             catch (Exception e) { Debug.Log("Galeriye eklenemedi: " + e.Message); }
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            try { Web.Kaydet(name, File.ReadAllBytes(path)); } catch (Exception e) { Debug.Log("Fotograf indirilemedi: " + e.Message); }
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
             try   // bilgisayar: Resimler\Ceyo City klasorune de kopyala
             {

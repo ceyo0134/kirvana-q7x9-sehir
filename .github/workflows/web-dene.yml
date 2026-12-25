@@ -1,0 +1,31 @@
+name: Web Dene
+
+# web dalina her gonderimde deneme derlemesi; site "web-site" dalina konur (oyunculara acilmaz).
+on:
+  workflow_dispatch:
+  push:
+    branches: [web]
+    paths: ['Assets/**', 'Packages/**', '.github/workflows/web*.yml']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency: { group: web-dene, cancel-in-progress: true }
+
+jobs:
+  web:
+    uses: ./.github/workflows/web.yml
+    with: { no: '1', turler: '["astc"]' }
+    secrets: inherit
+  dal:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web-site }
+      - run: |
+          mkdir s; tar xf CeyoCity-Web.tar -C s; cd s
+          git init -q; git checkout -q -b web-site; git add -A
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "web"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" web-site

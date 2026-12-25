@@ -41,7 +41,7 @@ namespace Kirvana
             else if (dokunmatikPc && Input.anyKeyDown && !Input.GetMouseButtonDown(0) && !Input.GetMouseButtonDown(1)) dokunmatikPc = false;
             if (!Pc) { FareBirak(); return; }
 
-            if (Input.GetKeyDown(KeyCode.F11))
+            if (Input.GetKeyDown(KeyCode.F11) && !Web.Var)
             {
                 if (Screen.fullScreen) Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
                 else Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
@@ -68,6 +68,16 @@ namespace Kirvana
             // galericide ekranda cok dugme var: orada fare normalde serbest, ALT ile kilitlenir
             bool serbest = Galerici.Active ? !altAcik : altAcik;
             bool kilit = playing && !serbest && !chatOpen && Application.isFocused && fareKare < Time.frameCount - 2 && !Erisim.editing && !pcZorla;
+            if (Web.Var)
+            {
+                // tarayici: fare kilidi ancak tiklamayla acilir; ESC'ye tarayici basar, o zaman menu acilsin
+                bool gercek = Cursor.lockState == CursorLockMode.Locked;
+                if (kilit && kilitli && !gercek && Time.frameCount > kilitKare + 40) { kilitli = false; kilitKare = 0; Cursor.visible = true; menuTap = true; return; }
+                if (kilit && !kilitli)
+                {
+                    if (!Input.GetMouseButtonDown(0) || fareKare >= Time.frameCount - 2) return;
+                }
+            }
             if (kilit)
             {
                 if (!kilitli) { kilitli = true; kilitKare = Time.frameCount; }
@@ -118,6 +128,7 @@ namespace Kirvana
         void PcEkran(Game g, bool car)
         {
             float cy = H * 0.66f;
+            if (Web.Var && !kilitli && !altAcik && !Galerici.Active && !car) Tus(new Vector2(W * 0.5f, H * 0.93f), "TIKLA", "Fareyle etrafa bak", 0.95f, true);
             string bin = car || g.Riding ? null : (g.nearCar != null ? "BİN" : g.nearRemote != null ? "YOLCU BİN" : null);
             if (bin != null) Tus(new Vector2(W * 0.5f, cy), "F", bin, 1.25f, true);
             else if (dugmeKare >= Time.frameCount - 2 && !altAcik && !Galerici.Active) Tus(new Vector2(W * 0.5f, H * 0.86f), "ALT", "Düğmeye basmak için fareyi aç", 1f, true);

@@ -39,6 +39,10 @@ namespace Kirvana
                 if (a[i] == "-shotdir" && i + 1 < a.Length) d = a[i + 1];
             }
             if (!on) return false;
+            // test botu sadece test derlemelerinde (3.1, 2.9) ve Linux sunucusunda calisir: oyunculara giden surumde -tour/-bot ile hile yapilamasin
+            string[] vp = Application.version.Split('.');
+            int vn;
+            if (Application.platform != RuntimePlatform.LinuxPlayer && !Application.isEditor && int.TryParse(vp[vp.Length - 1], out vn) && vn >= 100) return false;
             Active = true;
             TourBot t = host.AddComponent<TourBot>();
             t.second = two;

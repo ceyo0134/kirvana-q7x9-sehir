@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Ceyo City</title>
+<meta name="description" content="Ceyo City: tarayıcıda açılan açık dünya oyunu. Yapımcı ceyo0134.">
+<meta name="theme-color" content="#150D20">
+<link rel="icon" href="ikon.png">
+<style>
+@font-face{font-family:Barlow;font-weight:600;src:url(yazi-ek.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0;font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(yazi.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2190-2193;font-display:swap}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#150D20;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font:600 17px/1.45 Barlow,system-ui,sans-serif;color:#F6F1FB}
+#oyun{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#acilis{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;padding:clamp(20px,5vh,56px) max(24px,env(safe-area-inset-right)) max(24px,5vh) max(clamp(24px,5vw,72px),env(safe-area-inset-left));background:linear-gradient(90deg,#150D20f2 0,#150D20b8 38%,#150D2000 72%),linear-gradient(0deg,#150D20 0,#150D2000 46%),url(fon.jpg) 62% 50%/cover;transition:opacity .5s}
+#acilis.git{opacity:0;pointer-events:none}
+#logo{width:min(400px,52vw,75vh);height:auto;margin-bottom:auto}
+#not{max-width:34em;color:#DDD3EA}
+button{font:inherit;font-size:21px;border:0;border-radius:10px;padding:13px 34px;color:#1A1000;background:linear-gradient(#FFDD55,#FF9A1C);cursor:pointer;align-self:flex-start}
+button:active{filter:brightness(.88)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#satir{display:none;flex-direction:column;gap:8px;max-width:560px}
+#ray{height:8px;border-radius:4px;background:#3a2b55;overflow:hidden}
+#dolu{height:100%;width:0;background:#FFC61F;border-radius:4px}
+#durum{font-variant-numeric:tabular-nums}
+#kucuk{color:#B3A5C7;font-size:15px}
+#kucuk a{color:#FFC61F}
+#cevir{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;background:#150D20;font-size:20px}
+@media (orientation:portrait) and (pointer:coarse){body.oynuyor #cevir{display:grid}}
+</style>
+</head>
+<body>
+<canvas id="oyun" tabindex="-1"></canvas>
+<main id="acilis">
+  <img id="logo" src="logo.png" alt="Ceyo City" width="720" height="200">
+  <p id="not">Sürüm bilgisi alınıyor...</p>
+  <button id="bas" hidden>Oyna</button>
+  <div id="satir" role="status"><div id="durum"></div><div id="ray"><div id="dolu"></div></div></div>
+  <p id="kucuk"></p>
+</main>
+<div id="cevir">Telefonu yan çevir</div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i),mb=b=>(b/1048576).toFixed(0),ONBELLEK='ceyo-city',mobil=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
+const INDIR='https://github.com/ceyo0134/ceyo-city-indir/releases/latest/download/';
+let M,T,tur,bekci=null;
+const durum=(y,o)=>{$('durum').textContent=y;if(o!=null)$('dolu').style.width=(o*100).toFixed(1)+'%'};
+function hata(y){$('satir').style.display='none';$('not').textContent=y;$('bas').hidden=false;$('bas').textContent='Tekrar dene';$('bas').onclick=()=>location.reload();
+  $('kucuk').innerHTML=mobil?`Tarayıcı kaldırmıyorsa uygulaması daha akıcı: <a href="${INDIR}CeyoCity.apk">CeyoCity.apk</a>`:`Tarayıcı kaldırmıyorsa PC sürümü daha akıcı: <a href="${INDIR}CeyoLauncher.zip">Ceyo Launcher</a>`}
+function sec(){const g=document.createElement('canvas').getContext('webgl2');if(!g)return null;const astc=!!g.getExtension('WEBGL_compressed_texture_astc'),dxt=!!g.getExtension('WEBGL_compressed_texture_s3tc');
+  g.getExtension('WEBGL_lose_context')?.loseContext();const v=M.tur;return !mobil&&dxt&&v.dxt?'dxt':astc&&v.astc?'astc':dxt&&v.dxt?'dxt':v.astc?'astc':Object.keys(v)[0]}
+const parcalar=t=>['data','framework','code'].flatMap(k=>t[k].p);
+async function depo(){try{return await caches.open(ONBELLEK)}catch(e){return null}}
+async function basla(){
+  try{const r=await fetch('dosyalar.json',{cache:'no-store'});if(!r.ok)throw 0;M=await r.json()}catch(e){return hata('Oyun bilgisi alınamadı. İnternetini kontrol et.')}
+  tur=sec();if(!tur)return hata('Bu tarayıcı 3D oyunu (WebGL 2) desteklemiyor. Chrome ile aç.');
+  T=M.tur[tur];const top=parcalar(T).reduce((a,p)=>a+p[1],0),c=await depo();let var_=0;
+  if(c){const gerekli=new Set(Object.values(M.tur).flatMap(parcalar).map(p=>p[0]));
+    for(const k of await c.keys()){const ad=k.url.split('/').pop();if(!gerekli.has(ad))await c.delete(k)}        // eski surumun dosyalari
+    for(const[ad,b]of parcalar(T))if(await c.match('d/'+ad))var_+=b}
+  const kalan=top-var_;
+  $('not').textContent=kalan>1e6?`Tarayıcıda oynanan sürüm ${M.surum}. İlk açılışta ${mb(kalan)} MB iner, sonra hızlı açılır.`:`Sürüm ${M.surum} hazır.`;
+  if(kalan>1e6&&navigator.connection?.type==='cellular')$('not').textContent+=' Mobil veri kullanıyorsun, Wi-Fi daha iyi olur.';
+  $('kucuk').textContent=mobil?'Oyun yatay ekranda oynanır.':'Klavye ve fareyle oynanır, tuşlar oyunda yazar.';
+  $('bas').hidden=false;$('bas').onclick=ac;$('bas').focus();
+  if(/[?&]hemen/.test(location.search))ac();
+}
+async function getir(l,say){           // l:[ad,boyut][] -> tek Blob (gzip acilmis)
+  const c=await depo(),s=new Array(l.length);let i=0;
+  const isci=async()=>{while(i<l.length){const n=i++,[ad,b]=l[n];let son;
+    for(let d=0;d<5;d++){let al=0;try{
+      let r=c&&await c.match('d/'+ad);
+      if(r){s[n]=await r.blob();if(s[n].size===b){say(b);son=null;break}await c.delete('d/'+ad)}
+      r=await fetch('d/'+ad);if(!r.ok)throw Error('HTTP '+r.status);
+      const o=r.body.getReader(),p=[];for(;;){const{done,value}=await o.read();if(done)break;p.push(value);al+=value.length;say(value.length)}
+      const bl=new Blob(p);if(bl.size!==b)throw Error('eksik parça');
+      if(c)try{await c.put('d/'+ad,new Response(bl))}catch(e){}       // yer yoksa saklamadan devam
+      s[n]=bl;son=null;break}catch(e){say(-al);son=e;await new Promise(z=>setTimeout(z,1200*(d+1)))}}
+    if(son)throw son}};
+  await Promise.all([isci(),isci(),isci()]);return new Blob(s)}
+const ac_=(b,t)=>new Response(b.stream().pipeThrough(new DecompressionStream('gzip')),{headers:{'content-type':t}}).blob();
+async function ac(){
+  $('bas').hidden=true;$('satir').style.display='flex';$('kucuk').textContent='';
+  if(mobil){try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}}
+  document.body.classList.add('oynuyor');
+  const top=parcalar(T).reduce((a,p)=>a+p[1],0);let al=0,z=performance.now(),za=0,hiz=0;
+  const say=n=>{al+=n;const s=performance.now();if(s-z>900){hiz=(al-za)/(s-z)*1000;z=s;za=al}durum(`İndiriliyor: ${mb(al)} / ${mb(top)} MB`+(hiz>2e5?`, saniyede ${(hiz/1048576).toFixed(1)} MB`:''),al/top*.8)};
+  try{
+    try{navigator.wakeLock&&(bekci=await navigator.wakeLock.request('screen'))}catch(e){}
+    try{navigator.storage?.persist?.()}catch(e){}
+    const[d,f,w]=await Promise.all([getir(T.data.p,say),getir(T.framework.p,say),getir(T.code.p,say)]);
+    durum('Dosyalar açılıyor...',.82);
+    const u=[];for(const[b,t]of[[d,'application/octet-stream'],[f,'text/javascript'],[w,'application/wasm']])u.push(URL.createObjectURL(await ac_(b,t)));
+    await new Promise((o,x)=>{const s=document.createElement('script');s.src=T.loader;s.onload=o;s.onerror=()=>x(Error('yükleyici'));document.head.append(s)});
+    durum('Oyun açılıyor. İlk seferde biraz sürebilir.',.86);
+    const cfg={dataUrl:u[0],frameworkUrl:u[1],codeUrl:u[2],streamingAssetsUrl:'StreamingAssets',companyName:'ceyo0134',productName:'Ceyo City',productVersion:M.surum,
+      autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true,devicePixelRatio:Math.min(devicePixelRatio||1,mobil?1.25:1.5),
+      showBanner:(m,t)=>{console.warn(t,m);if(t==='error'&&!self.oyun)hata(/memory|bellek|allocat/i.test(m)?'Tarayıcının belleği yetmedi. Diğer sekmeleri kapatıp tekrar dene.':'Oyun açılamadı: '+m)}};
+    if(self.CEYO_ARG)cfg.arguments=self.CEYO_ARG;
+    self.oyun=await createUnityInstance($('oyun'),cfg,p=>durum('Oyun açılıyor. İlk seferde biraz sürebilir.',.86+p*.14));
+    u.forEach(x=>URL.revokeObjectURL(x));$('acilis').classList.add('git');$('oyun').focus();setTimeout(()=>$('acilis').remove(),700);
+  }catch(e){console.error(e);hata(/memory|allocat/i.test(String(e))?'Tarayıcının belleği yetmedi. Diğer sekmeleri kapatıp tekrar dene.':'Oyun açılamadı. Bağlantı koptuysa tekrar dene, kaldığı yerden iner.')}
+}
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('beforeunload',e=>{if(self.oyun)e.preventDefault()});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&self.oyun)try{bekci=await navigator.wakeLock.request('screen')}catch(e){}});
+basla();
+</script>
+</body>
+</html>

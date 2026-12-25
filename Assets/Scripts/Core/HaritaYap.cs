@@ -246,6 +246,8 @@ namespace Kirvana
                 it.Call<AndroidJavaObject>("addFlags", 1);
                 AndroidJavaObject ch = new AndroidJavaClass("android.content.Intent").CallStatic<AndroidJavaObject>("createChooser", it, "Haritayı gönder");
                 act.Call("startActivity", ch);
+#elif UNITY_WEBGL && !UNITY_EDITOR
+                Web.Kaydet(Path.GetFileName(path), b);
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 // bilgisayar: Belgeler\Ceyo City Haritalar klasorune yaz ve klasoru ac (dosya oradan gonderilir)
                 string kd = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Ceyo City Haritalar");
@@ -271,6 +273,8 @@ namespace Kirvana
                 act.Call("startActivity", it);
             }
             catch (Exception e) { Say("Dosya seçici açılamadı: " + e.Message); }
+#elif UNITY_WEBGL && !UNITY_EDITOR
+            Web.Sec(gameObject.name, "OnPicked", Path.Combine(Application.temporaryCachePath, "gelen.ceyomap"), ".ceyomap");
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
             try
             {

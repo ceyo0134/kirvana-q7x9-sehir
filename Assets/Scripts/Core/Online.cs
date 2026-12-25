@@ -258,7 +258,7 @@ namespace Kirvana
                 max = Mathf.Clamp(max, 2, 8);
                 Allocation alloc = await RelayService.Instance.CreateAllocationAsync(max - 1);
                 string join = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
-                RelayServerData rd = new RelayServerData(alloc, "dtls");
+                RelayServerData rd = new RelayServerData(alloc, Web.RelayTuru);
                 StartDriver(ref rd);
                 if (driver.Bind(NetworkEndpoint.AnyIpv4) != 0 || driver.Listen() != 0) throw new Exception("bağlantı noktası açılamadı");
                 if (string.IsNullOrEmpty(name)) name = MyName + " odası";
@@ -317,7 +317,7 @@ namespace Kirvana
                 DataObject md;
                 mode = lobby.Data.TryGetValue("mod", out md) ? md.Value : Modes[0];
                 JoinAllocation ja = await RelayService.Instance.JoinAllocationAsync(rj.Value);
-                RelayServerData rd = new RelayServerData(ja, "dtls");
+                RelayServerData rd = new RelayServerData(ja, Web.RelayTuru);
                 StartDriver(ref rd);
                 server = driver.Connect(rd.Endpoint);
                 roomName = lobby.Name; roomCode = lobby.LobbyCode; maxPlayers = lobby.MaxPlayers;
@@ -337,7 +337,7 @@ namespace Kirvana
                     string lid = !string.IsNullOrEmpty(lobbyId) ? lobbyId : (!string.IsNullOrEmpty(code) && code.Trim().ToUpperInvariant() == lastLobbyCode ? lastLobbyId : "");
                     if (!string.IsNullOrEmpty(lid)) { try { await LobbyService.Instance.RemovePlayerAsync(lid, MyPid); } catch { } }
                     lobby = null;
-                    await Task.Delay(600);
+                    await Web.Bekle(600);
                     continue;
                 }
                 if (m.ToLowerInvariant().Contains("password")) m = "Şifre yanlış.";
@@ -358,7 +358,11 @@ namespace Kirvana
             // buyuk mesajlar (yuzlerce cikartmali arabalar) parcalanip guvenli gonderilir
             st.WithFragmentationStageParameters(payloadCapacity: 64 * 1024);
             st.WithReliableStageParameters(windowSize: 64);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            driver = NetworkDriver.Create(new WebSocketNetworkInterface(), st);
+#else
             driver = NetworkDriver.Create(st);
+#endif
             rel = driver.CreatePipeline(typeof(FragmentationPipelineStage), typeof(ReliableSequencedPipelineStage));
             unrel = driver.CreatePipeline(typeof(UnreliableSequencedPipelineStage));
             driverOn = true;
@@ -408,7 +412,7 @@ namespace Kirvana
                     string m = e.Message.ToLowerInvariant();
                     Debug.LogWarning("lobi cikis: " + e.Message);
                     if (m.Contains("not found") || m.Contains("404")) return;
-                    await Task.Delay(800);
+                    await Web.Bekle(800);
                 }
             }
         }
@@ -486,7 +490,7 @@ namespace Kirvana
                     if (state != 3) { reconnecting = false; return; }   // bu arada odadan cikildi
                     lobby = l;
                     JoinAllocation ja = await RelayService.Instance.JoinAllocationAsync(rj.Value);
-                    RelayServerData rd = new RelayServerData(ja, "dtls");
+                    RelayServerData rd = new RelayServerData(ja, Web.RelayTuru);
                     StartDriver(ref rd);
                     server = driver.Connect(rd.Endpoint);
                     connectT = 15f;
@@ -500,7 +504,7 @@ namespace Kirvana
                     Debug.LogWarning("tekrar baglan: " + e.Message);
                     if (IsCapacityError(e)) { CheckCapacity(e); break; }   // yogunlukta (429) birakma, tekrar dene
                     if (m.Contains("not found") || m.Contains("404")) break;
-                    await Task.Delay(2000);
+                    await Web.Bekle(2000);
                 }
             }
             reconnecting = false;
@@ -520,7 +524,7 @@ namespace Kirvana
                 remotes.Clear();
                 Allocation alloc = await RelayService.Instance.CreateAllocationAsync(Mathf.Max(1, maxPlayers - 1));
                 string join = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
-                RelayServerData rd = new RelayServerData(alloc, "dtls");
+                RelayServerData rd = new RelayServerData(alloc, Web.RelayTuru);
                 StartDriver(ref rd);
                 if (driver.Bind(NetworkEndpoint.AnyIpv4) != 0 || driver.Listen() != 0) throw new Exception("bağlantı noktası açılamadı");
                 UpdateLobbyOptions uo = new UpdateLobbyOptions
@@ -1126,7 +1130,7 @@ namespace Kirvana
 
         async void RemoveLater(string pid)
         {
-            await Task.Delay(12000);
+            await Web.Bekle(12000);
             if (!IsHost || lobby == null) return;
             foreach (RemotePlayer r in remotes.Values) if (r.pid == pid) return;   // geri baglandi
             RemoveFromLobby(pid);

@@ -80,8 +80,8 @@ namespace Kirvana
             y += bh + gap;
             if (NeonBtn(new Rect(x, y, bw, bh), "AYARLAR", new Color(0.7f, 0.7f, 0.78f))) menuPage = 1;
             y += bh + gap * 1.5f;
-            float sw = Pc ? (bw - 3 * gap) / 4f : (bw - 2 * gap) / 3f;
-            if (Pc && Btn(new Rect(x + (sw + gap) * 3, y, sw, 46 * S), "ÇIKIŞ", St(sBtn, 16))) { if (Game.I != null) Game.I.SaveAll(); Application.Quit(); }
+            float sw = Pc && !Web.Var ? (bw - 3 * gap) / 4f : (bw - 2 * gap) / 3f;
+            if (Pc && !Web.Var && Btn(new Rect(x + (sw + gap) * 3, y, sw, 46 * S), "ÇIKIŞ", St(sBtn, 16))) { if (Game.I != null) Game.I.SaveAll(); Application.Quit(); }
             if (Btn(new Rect(x, y, sw, 46 * S), ac != null && ac.signedIn ? "HESAP" : "GİRİŞ", St(sBtn, 16))) menuPage = 3;
             if (Btn(new Rect(x + sw + gap, y, sw, 46 * S), "YAPIMCILAR", St(sBtn, Pc ? 12 : 16))) menuPage = 2;
             if (!string.IsNullOrEmpty(DiscordUrl) && Btn(new Rect(x + (sw + gap) * 2, y, sw, 46 * S), "DISCORD", St(sBtn, 16))) Application.OpenURL(DiscordUrl);

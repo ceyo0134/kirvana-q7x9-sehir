@@ -62,7 +62,7 @@ namespace Kirvana
             MicIste();
             for (int w = 0; w < 80; w++)
             {
-                await Task.Delay(250);
+                await Web.Bekle(250);
                 if (UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone)) return true;
             }
             return false;
@@ -80,7 +80,7 @@ namespace Kirvana
             {
                 if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync(Ayar());
                 if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
-                for (int w = 0; w < 20 && VivoxService.Instance == null; w++) await Task.Delay(250);
+                for (int w = 0; w < 20 && VivoxService.Instance == null; w++) await Web.Bekle(250);
                 if (VivoxService.Instance == null) throw new Exception("Vivox servisi yok (durum " + UnityServices.State + ")"); if (false) throw new Exception("Vivox servisi yok (kayit edilmedi)");
                 if (!inited) { await VivoxService.Instance.InitializeAsync(); inited = true; }
                 if (!VivoxService.Instance.IsLoggedIn)
@@ -108,7 +108,7 @@ namespace Kirvana
         static async Task<bool> GirisBekle()
         {
             await Login();
-            for (int w = 0; w < 48 && !loggedIn && working; w++) await Task.Delay(250);
+            for (int w = 0; w < 48 && !loggedIn && working; w++) await Web.Bekle(250);
             return loggedIn;
         }
 

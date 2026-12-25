@@ -156,6 +156,55 @@ public static class KirvanaBuild
         }
     }
 
+    /// <summary>Tarayici surumu. "-ceyoDoku astc" telefonlar, "dxt" bilgisayarlar icindir; sayfa cihaza gore secer.</summary>
+    public static void Web()
+    {
+        try
+        {
+            bool dxt = Arg("-ceyoDoku") == "dxt";
+            EditorUserBuildSettings.webGLBuildSubtarget = dxt ? WebGLTextureSubtarget.DXT : WebGLTextureSubtarget.ASTC;
+            EditorUserBuildSettings.overrideMaxTextureSize = 1024;      // indirme boyutu ve tarayici bellegi
+            Prepare();
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.WebGL.template = "APPLICATION:Minimal";      // asil sayfa web/index.html (tools/web_paket.py paketler)
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;   // sikistirmayi ve saklamayi sayfa yapar
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.WebGL.dataCaching = false;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.WebGL.initialMemorySize = 256;
+            PlayerSettings.WebGL.maximumMemorySize = dxt ? 4096 : 2048;
+            PlayerSettings.WebGL.threadsSupport = false;
+            // hizli kod (varsayilan "kisa derleme" yavas calisir)
+            foreach (System.Reflection.Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type ut = asm.GetType("UnityEditor.WebGL.UserBuildSettings");
+                System.Reflection.PropertyInfo pi = ut != null ? ut.GetProperty("codeOptimization") : null;
+                if (pi == null) continue;
+                try { pi.SetValue(null, Enum.Parse(pi.PropertyType, "RuntimeSpeed")); Log("WebGL kod: RuntimeSpeed"); } catch (Exception e) { Log("WebGL kod ayari: " + e.Message); }
+            }
+            string path = Arg("-customBuildPath");
+            if (string.IsNullOrEmpty(path)) path = "build/WebGL/CeyoCity";
+            Directory.CreateDirectory(path);
+            BuildReport r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.WebGL,
+                targetGroup = BuildTargetGroup.WebGL,
+                options = BuildOptions.None
+            });
+            Log("Web derleme: " + r.summary.result + "  " + (r.summary.totalSize / (1024 * 1024)) + " MB  hata: " + r.summary.totalErrors);
+            if (r.summary.result != BuildResult.Succeeded) throw new Exception("Web derleme basarisiz");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("KIRVANA BUILD HATASI: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
     /// <summary>Test icin Linux oyuncusu (sanal makinede xvfb ile calistirilip ekran goruntusu alinir).</summary>
     public static void Linux()
     {
