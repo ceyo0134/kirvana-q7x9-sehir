@@ -2068,12 +2068,12 @@ namespace Kirvana
             Vector3[] yer = { City.Node(3, 1) + new Vector3(3.5f, 0f, 24f), City.Node(1, 5) + new Vector3(24f, 0f, -3.5f), new Vector3(420f, 0f, 60f), new Vector3(-1560f, 0f, 40f) };
             Vector3[] yon = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
             Camera cam = g.cam; int maske = cam.cullingMask;
-            foreach (int q in new[] { 2, 0 })
+            foreach (int q in new[] { 3, 2, 0 })
             {
                 g.ApplyQuality(q);
                 for (int k = 0; k < yer.Length; k++)
                 {
-                    if (q == 0 && k != 0 && k != 3) continue;
+                    if (q != 3 && k != 0) continue;
                     PutCar(v, yer[k], yon[k]); g.rig.manual = false; g.rig.SnapBehind();
                     yield return W(9f);
                     string on = "q" + q + " " + ad[k] + " ";
