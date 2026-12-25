@@ -1,0 +1,150 @@
+12-25 02:42:48.252  6398  6421 W Unity   : 
+12-25 02:42:48.252  6398  6421 W Unity   : 
+12-25 02:42:48.264  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.264  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.264  6398  6421 W Unity   : 
+12-25 02:42:48.264  6398  6421 W Unity   : 
+12-25 02:42:48.275  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.275  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.275  6398  6421 W Unity   : 
+12-25 02:42:48.275  6398  6421 W Unity   : 
+12-25 02:42:48.284  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.284  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.284  6398  6421 W Unity   : 
+12-25 02:42:48.284  6398  6421 W Unity   : 
+12-25 02:42:48.295  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.295  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.295  6398  6421 W Unity   : 
+12-25 02:42:48.295  6398  6421 W Unity   : 
+12-25 02:42:48.302  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.302  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.302  6398  6421 W Unity   : 
+12-25 02:42:48.302  6398  6421 W Unity   : 
+12-25 02:42:48.309  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.309  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.309  6398  6421 W Unity   : 
+12-25 02:42:48.309  6398  6421 W Unity   : 
+12-25 02:42:48.321  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.321  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.321  6398  6421 W Unity   : 
+12-25 02:42:48.321  6398  6421 W Unity   : 
+12-25 02:42:48.328  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.328  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.328  6398  6421 W Unity   : 
+12-25 02:42:48.328  6398  6421 W Unity   : 
+12-25 02:42:48.342  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.342  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.342  6398  6421 W Unity   : 
+12-25 02:42:48.342  6398  6421 W Unity   : 
+12-25 02:42:48.350  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.350  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.350  6398  6421 W Unity   : 
+12-25 02:42:48.350  6398  6421 W Unity   : 
+12-25 02:42:48.358  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.358  6398  6421 W Unity   : -------- GLSL link error: Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-25 02:42:48.358  6398  6421 W Unity   : 
+12-25 02:42:48.358  6398  6421 W Unity   : 
+12-25 02:42:48.367  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.367  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.367  6398  6421 W Unity   : 
+12-25 02:42:48.367  6398  6421 W Unity   : 
+12-25 02:42:48.376  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.376  6398  6421 W Unity   : -------- GLSL link error: Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-25 02:42:48.376  6398  6421 W Unity   : 
+12-25 02:42:48.376  6398  6421 W Unity   : 
+12-25 02:42:48.385  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.385  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.385  6398  6421 W Unity   : 
+12-25 02:42:48.385  6398  6421 W Unity   : 
+12-25 02:42:48.392  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.392  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.392  6398  6421 W Unity   : 
+12-25 02:42:48.392  6398  6421 W Unity   : 
+12-25 02:42:48.404  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.404  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.404  6398  6421 W Unity   : 
+12-25 02:42:48.404  6398  6421 W Unity   : 
+12-25 02:42:48.411  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.411  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.411  6398  6421 W Unity   : 
+12-25 02:42:48.411  6398  6421 W Unity   : 
+12-25 02:42:48.418  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.418  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.418  6398  6421 W Unity   : 
+12-25 02:42:48.418  6398  6421 W Unity   : 
+12-25 02:42:48.425  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.425  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.425  6398  6421 W Unity   : 
+12-25 02:42:48.425  6398  6421 W Unity   : 
+12-25 02:42:48.432  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.432  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.432  6398  6421 W Unity   : 
+12-25 02:42:48.432  6398  6421 W Unity   : 
+12-25 02:42:48.439  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.439  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.439  6398  6421 W Unity   : 
+12-25 02:42:48.439  6398  6421 W Unity   : 
+12-25 02:42:48.446  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.446  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.446  6398  6421 W Unity   : 
+12-25 02:42:48.446  6398  6421 W Unity   : 
+12-25 02:42:48.776  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.776  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.776  6398  6421 W Unity   : 
+12-25 02:42:48.776  6398  6421 W Unity   : 
+12-25 02:42:48.785  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:48.785  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:48.785  6398  6421 W Unity   : 
+12-25 02:42:48.785  6398  6421 W Unity   : 
+12-25 02:42:53.619  6398  6421 I Unity   : YeniHarita: 87 nokta kuruldu
+12-25 02:42:54.751  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.751  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.751  6398  6421 W Unity   : 
+12-25 02:42:54.751  6398  6421 W Unity   : 
+12-25 02:42:54.755  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.755  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.755  6398  6421 W Unity   : 
+12-25 02:42:54.755  6398  6421 W Unity   : 
+12-25 02:42:54.759  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.759  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.759  6398  6421 W Unity   : 
+12-25 02:42:54.759  6398  6421 W Unity   : 
+12-25 02:42:54.762  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.762  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.762  6398  6421 W Unity   : 
+12-25 02:42:54.762  6398  6421 W Unity   : 
+12-25 02:42:54.766  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.766  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.766  6398  6421 W Unity   : 
+12-25 02:42:54.766  6398  6421 W Unity   : 
+12-25 02:42:54.769  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:42:54.769  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:42:54.769  6398  6421 W Unity   : 
+12-25 02:42:54.769  6398  6421 W Unity   : 
+12-25 02:42:59.762  3500  6496 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-25 02:42:59.772  3500  6496 W libc    : Access denied finding property "service.adb.tls.port"
+12-25 02:43:00.898  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:00.898  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:00.898  6398  6421 W Unity   : 
+12-25 02:43:00.898  6398  6421 W Unity   : 
+12-25 02:43:01.089  1117  1117 I ContentCaptureHelper: Setting logging level to DEBUG
+12-25 02:43:01.888  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:01.888  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:01.888  6398  6421 W Unity   : 
+12-25 02:43:01.888  6398  6421 W Unity   : 
+12-25 02:43:01.922  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:01.922  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:01.922  6398  6421 W Unity   : 
+12-25 02:43:01.922  6398  6421 W Unity   : 
+12-25 02:43:02.827  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:02.827  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:02.827  6398  6421 W Unity   : 
+12-25 02:43:02.827  6398  6421 W Unity   : 
+12-25 02:43:03.451  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:03.451  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:03.451  6398  6421 W Unity   : 
+12-25 02:43:03.451  6398  6421 W Unity   : 
+12-25 02:43:03.463  6398  6421 W Unity   : -------- Shader Ceyo/Standart
+12-25 02:43:03.463  6398  6421 W Unity   : -------- GLSL link error: Vertex shader active uniforms exceed GL_MAX_VERTEX_UNIFORM_VECTORS (256)
+12-25 02:43:03.463  6398  6421 W Unity   : 
+12-25 02:43:03.463  6398  6421 W Unity   : 
