@@ -25,6 +25,7 @@ namespace Kirvana
         readonly float[] ufuk = new float[S], cs = new float[S + 1], sn = new float[S + 1];
         float[] eK, nK; int[] eI, nI;
         bool hepsiAcik = true;
+        int sonKare = -9; Vector3 sonP; Quaternion sonR;
 
         public static void Temizle() { engeller.Clear(); }
 
@@ -137,6 +138,10 @@ namespace Kirvana
             if (nes == null || Game.I == null || c != Game.I.cam) return;
             Vector3 p = c.transform.position;
             if (Kapali || c.orthographic || p.y > 160f || Mathf.Abs(p.x) > 700f || Mathf.Abs(p.z) > 700f) { HepsiniAc(); return; }
+            // kamera neredeyse yerindeyse bir onceki karenin sonucu gecerli (en cok 1 kare)
+            Quaternion ro = c.transform.rotation;
+            if (!hepsiAcik && !TourBot.Active && Time.frameCount == sonKare + 1 && (p - sonP).sqrMagnitude < 0.8f && Quaternion.Angle(ro, sonR) < 2f) return;
+            sonKare = Time.frameCount; sonP = p; sonR = ro;
             hepsiAcik = false;
             double t0 = TourBot.Active ? Time.realtimeSinceStartupAsDouble : 0;
             float far = c.farClipPlane, golge = QualitySettings.shadows == ShadowQuality.Disable ? 0f : QualitySettings.shadowDistance + 30f;
@@ -226,7 +231,7 @@ namespace Kirvana
 
         // ---------------------------------------------------------------- dev parcalari bolme
         /// <summary>Kilometrelerce uzanan tek parca yol/agac/arazi modellerini karelere boler: arkada ve uzakta kalan kareler cizilmez.</summary>
-        public static void Parcala(Transform kok, float kare = 150f)
+        public static void Parcala(Transform kok, float kareAz = 150f)
         {
             int bol = 0, yeni = 0;
             foreach (MeshFilter mf in kok.GetComponentsInChildren<MeshFilter>())
@@ -234,9 +239,10 @@ namespace Kirvana
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>(); Mesh m = mf.sharedMesh;
                 if (mr == null || !mr.enabled || m == null || !m.isReadable) continue;
                 Vector3 bs = mr.bounds.size;
-                if (Mathf.Max(bs.x, bs.z) < kare * 1.8f) continue;
+                if (Mathf.Max(bs.x, bs.z) < kareAz * 1.8f) continue;
                 long top = 0; for (int i = 0; i < m.subMeshCount; i++) top += m.GetIndexCount(i);
                 if (top < 6000) continue;
+                float kare = Mathf.Max(bs.x, bs.z) > 1200f ? kareAz * 2f : kareAz;   // sehir disi: az cizim cagrisi icin daha buyuk kareler
                 Vector3[] v = m.vertices, nr = m.normals; Vector2[] uv = m.uv; Material[] ms = mr.sharedMaterials;
                 Matrix4x4 w = mf.transform.localToWorldMatrix;
                 Dictionary<int, List<int>[]> h = new Dictionary<int, List<int>[]>();
