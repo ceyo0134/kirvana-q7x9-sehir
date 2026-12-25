@@ -14,6 +14,7 @@ namespace Kirvana
     public class TourBot : MonoBehaviour
     {
         public static bool Active;
+        public static bool Oyna;             // "-pcoyna": bot hazirlar, sonra gercek klavye/fare oynar (video cekimi)
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
@@ -66,6 +67,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             if (System.Array.IndexOf(a, "-kalite") >= 0) t.kalOnly = true;
+            if (System.Array.IndexOf(a, "-pcoyna") >= 0) Oyna = true;
             if (System.Array.IndexOf(a, "-pctur") >= 0) { t.pcOnly = true; Hud.pcZorla = true; }
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1485,6 +1487,7 @@ namespace Kirvana
             if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
             if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
+            if (Oyna) { yield return PcOyna(); Application.Quit(); yield break; }
             if (pcOnly) { yield return PcTest(); Application.Quit(); yield break; }
             if (kalOnly) { yield return KaliteTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
@@ -1973,6 +1976,47 @@ namespace Kirvana
             File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), t.EncodeToJPG(93));
             Destroy(t); Destroy(rt);
             L("fon: " + name);
+        }
+
+        /// <summary>Oyuncuyu arabanin yanina koyar ve kontrolu gercek klavye/fareye birakir; her kareyi resim olarak yazar (sabit 30 fps).</summary>
+        IEnumerator PcOyna()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true; Ayarlar.en = false;
+            yield return W(2f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(1.5f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            g.ApplyQuality(2);
+            Hava.forceState = 0; Gece.forceMin = 16 * 60 + 30;
+            Vector3 n = City.Node(3, 0);
+            if (g.startCar != null) PutCar(g.startCar, n + new Vector3(3.5f, 0f, 30f), Vector3.forward);
+            g.player.Teleport(n + new Vector3(9.5f, 0.3f, 17f), 0f);
+            g.rig.manual = false; g.rig.SnapBehind();
+            float t = 0f;
+            while (t < 25f && Calls.I != null && (Calls.I.Busy || t < 4f)) { t += Time.unscaledDeltaTime; if (Calls.I.Busy) Calls.I.Tap(); yield return null; }
+            yield return W(3f);
+            string kd = Path.Combine(dir, "kare"); Directory.CreateDirectory(kd);
+            File.WriteAllText(Path.Combine(dir, "hazir.txt"), "1");
+            L("video: hazir");
+            while (!File.Exists(Path.Combine(dir, "basla.txt"))) yield return null;
+            Time.captureFramerate = 30;
+            Texture2D tx = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            WaitForEndOfFrame son = new WaitForEndOfFrame();
+            string dur = Path.Combine(dir, "dur.txt"), gece = Path.Combine(dir, "gece.txt");
+            bool geceOldu = false;
+            for (int i = 0; i < 6000; i++)
+            {
+                yield return son;
+                tx.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); tx.Apply();
+                File.WriteAllBytes(Path.Combine(kd, i.ToString("00000") + ".jpg"), tx.EncodeToJPG(90));
+                if (i % 5 != 0) continue;
+                if (File.Exists(dur)) break;
+                if (!geceOldu && File.Exists(gece)) { geceOldu = true; Gece.forceMin = 22 * 60 + 30; g.ApplyQuality(3); }
+            }
+            Time.captureFramerate = 0;
+            L("video bitti");
         }
 
         /// <summary>Windows derlemesi: gercek Windows makinesinde kisa tur (menu, araba, yaya, harita, gece ULTRA).</summary>

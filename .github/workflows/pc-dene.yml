@@ -28,6 +28,33 @@ jobs:
     uses: ./.github/workflows/pc.yml
     with:
       no: '1'
-      dene: true
+      dene: false
       oyun_run: ${{ needs.oku.outputs.run }}
     secrets: inherit
+
+  video:
+    needs: [oku, pc]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - uses: actions/download-artifact@v4
+        with: { name: pc-oyun, path: g, run-id: "${{ needs.oku.outputs.run || github.run_id }}", github-token: "${{ github.token }}" }
+      - name: Oyna ve çek
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress | Select-Object -Last 2
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { }
+          Expand-Archive g\CeyoCity-PC.zip oyun
+          Invoke-WebRequest https://github.com/ceyo0134/ceyo-city-indir/releases/latest/download/CeyoLauncher.zip -OutFile l.zip
+          Expand-Archive l.zip "$env:USERPROFILE\Desktop\Ceyo Launcher"
+          python -u tools/pc_video.py
+      - name: Gönder
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p v; cd v; rm -rf kare; ls -la
+          git init -q; git checkout -q -b video-pc; git add -A
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "video"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" video-pc

@@ -20,7 +20,7 @@ namespace Kirvana
         {
             get
             {
-                if (pcZorla) return true;
+                if (pcZorla || TourBot.Oyna) return true;
                 return !Application.isMobilePlatform && !TourBot.Active && !dokunmatikPc;
             }
         }
