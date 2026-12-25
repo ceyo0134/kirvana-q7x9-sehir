@@ -25,7 +25,7 @@ def bekle(f, sn, ne):
     print(f'{ne}: OLMADI, ekran', ust()); return False
 sonuc = []; kontrol = lambda ad, ok: (sonuc.append((ad, ok)), print(('OK   ' if ok else 'HATA ') + ad))
 w = sp.Popen([sys.executable, '-m', 'http.server', '8077', '--directory', 'web'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-adb('reverse', 'tcp:8077', 'tcp:8077'); print(adb('install', '-r', 'CeyoLauncher.apk')[-200:]); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; svc power stayon true')
+adb('reverse', 'tcp:8077', 'tcp:8077'); print(adb('install', '-r', 'CeyoLauncher.apk')[-200:]); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; svc power stayon true; settings put secure immersive_mode_confirmations confirmed')
 ac = lambda: sh(f'am start -n {P}/com.unity3d.player.UnityPlayerActivity -e unity "-kaynak http://localhost:8077"')
 print(ac()); time.sleep(22); cek('1_ilk'); print('ekran', sh('wm size'), ust())
 # px = birim * 2 (yukseklik 540 birim, 1080 px)
