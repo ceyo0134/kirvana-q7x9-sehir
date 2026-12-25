@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [mobil]
-    paths: ['Launcher/**', 'tools/mobil_dene.py', '.github/workflows/mobil*.yml', '.github/scripts/launcher-anahtar.sh']
+    paths: ['Launcher/**', 'tools/mobil_dene.py', '.github/workflows/mobil*.yml', '.github/scripts/launcher-anahtar.sh', '.github/mobil-launcher-run']
 
 permissions:
   contents: write
@@ -14,20 +14,32 @@ permissions:
 concurrency: { group: mobil-dene, cancel-in-progress: true }
 
 jobs:
-  launcher:
+  oku:
+    runs-on: ubuntu-latest
+    outputs: { run: "${{ steps.o.outputs.run }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - id: o
+        run: echo "run=$(cat .github/mobil-launcher-run 2>/dev/null | tr -dc 0-9)" >> "$GITHUB_OUTPUT"
+
+  launcher:       # .github/mobil-launcher-run doluysa yeniden derlenmez, o calismanin APK'si denenir
+    needs: oku
+    if: needs.oku.outputs.run == ''
     uses: ./.github/workflows/mobil-launcher.yml
     with: { test: true }
     secrets: inherit
 
   telefon:
-    needs: launcher
+    needs: [oku, launcher]
+    if: ${{ !cancelled() && (needs.launcher.result == 'success' || needs.oku.outputs.run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: ".github\ntools\nLauncher/Assets/Editor\nLauncher/pc_acik.pem\nSURUM-NOTLARI.txt", sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
-        with: { name: mobil-launcher }
+        with: { name: mobil-launcher, run-id: "${{ needs.oku.outputs.run || github.run_id }}", github-token: "${{ github.token }}" }
       - name: İki sahte oyun sürümü (aynı iç numara) ve imzalı liste
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}

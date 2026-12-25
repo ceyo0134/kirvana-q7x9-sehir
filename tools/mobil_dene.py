@@ -25,9 +25,13 @@ def bekle(f, sn, ne):
     print(f'{ne}: OLMADI, ekran', ust()); return False
 sonuc = []; kontrol = lambda ad, ok: (sonuc.append((ad, ok)), print(('OK   ' if ok else 'HATA ') + ad))
 w = sp.Popen([sys.executable, '-m', 'http.server', '8077', '--directory', 'web'], stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-adb('reverse', 'tcp:8077', 'tcp:8077'); print(adb('install', '-r', 'CeyoLauncher.apk')[-200:]); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; svc power stayon true; settings put secure immersive_mode_confirmations confirmed')
+adb('reverse', 'tcp:8077', 'tcp:8077'); print(adb('install', '-r', 'CeyoLauncher.apk')[-200:]); sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1; svc power stayon true; settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1')
 ac = lambda: sh(f'am start -n {P}/com.unity3d.player.UnityPlayerActivity -e unity "-kaynak http://localhost:8077"')
-print(ac()); time.sleep(22); cek('1_ilk'); print('ekran', sh('wm size'), ust())
+time.sleep(45)      # sanal telefon acilista cok yavas
+for d in range(6):
+    print(ac()[-160:]); time.sleep(20)
+    if P in ust(): break
+time.sleep(8); cek('1_ilk'); print('ekran', sh('wm size'), ust())
 # px = birim * 2 (yukseklik 540 birim, 1080 px)
 ANA, SURUM = (2088, 968), (334, 968)
 bas(*ANA); kontrol('izin ekrani acildi', bekle(lambda: 'settings' in ust().lower(), 60, 'izin ekrani')); time.sleep(2); cek('2_izin')
