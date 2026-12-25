@@ -30,10 +30,12 @@ jobs:
           adb shell getprop ro.product.cpu.abilist
           adb shell "settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1"
           adb install $E.apk 2>&1 | tail -1; adb shell dumpsys package com.ceyo.ceyocity | grep -E "versionName|versionCode" | head -2
+          sleep 30; adb logcat -c; adb shell monkey -p com.ceyo.ceyocity -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 40
+          adb logcat -d | grep -m1 -E "Fatal signal" | sed "s/^/KIYAS (yayindaki eski surum): /"
           adb install -r $Y.apk 2>&1 | tail -1; adb shell dumpsys package com.ceyo.ceyocity | grep -E "versionName|versionCode" | head -2
           adb install CeyoLauncher.apk 2>&1 | tail -1
           sleep 30; adb shell monkey -p com.ceyo.launcher -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 40; adb exec-out screencap -p > shots/launcher.png
-          adb logcat -c; adb shell monkey -p com.ceyo.ceyocity -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 150; adb exec-out screencap -p > shots/oyun.png
+          adb logcat -c; adb shell monkey -p com.ceyo.ceyocity -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 60; adb exec-out screencap -p > shots/oyun.png
           adb shell pidof com.ceyo.ceyocity && echo "OYUN AYAKTA" || echo "OYUN KAPANDI"
           adb logcat -d | grep -E "Unity|AndroidRuntime|DEBUG|libc" | tail -150 > shots/oyun.log
           S
