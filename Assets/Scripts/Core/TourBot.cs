@@ -1959,6 +1959,22 @@ namespace Kirvana
 
         /// <summary>Kalite kademelerini gece/gunduz yan yana ekran goruntusuyle karsilastirir (renk, gece gorusu, yansima).</summary>
         /// <summary>Goruntu kalitesi karsilastirmasi: ayni yerler, ayni saatler. Once/sonra farki gormek icin.</summary>
+        /// <summary>Ekran kucuk olsa da 1920x1080 kare (launcher arka plani).</summary>
+        IEnumerator FonShot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            Camera c = Game.I.cam;
+            RenderTexture rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            c.targetTexture = rt; c.Render(); c.Render();
+            RenderTexture old = RenderTexture.active; RenderTexture.active = rt;
+            Texture2D t = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            t.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); t.Apply();
+            RenderTexture.active = old; c.targetTexture = null;
+            File.WriteAllBytes(Path.Combine(dir, name + ".jpg"), t.EncodeToJPG(93));
+            Destroy(t); Destroy(rt);
+            L("fon: " + name);
+        }
+
         /// <summary>Windows derlemesi: gercek Windows makinesinde kisa tur (menu, araba, yaya, harita, gece ULTRA).</summary>
         IEnumerator PcTest()
         {
@@ -1998,9 +2014,9 @@ namespace Kirvana
                 yield return W(5f);
                 Vector3 f = v.transform.forward, r = v.transform.right, c = v.transform.position;
                 Cam(c + f * 5.2f - r * 2.6f + Vector3.up * 0.75f, c + r * 1.7f + Vector3.up * 0.95f); yield return W(1.2f);
-                yield return Shot("fon_" + (i + 1) + "a");
+                yield return FonShot("fon_" + (i + 1) + "a");
                 Cam(c - f * 5.4f - r * 2.4f + Vector3.up * 1.0f, c + r * 1.5f + f * 1.5f + Vector3.up * 1.0f); yield return W(1.2f);
-                yield return Shot("fon_" + (i + 1) + "b");
+                yield return FonShot("fon_" + (i + 1) + "b");
             }
             Hud.hideAll = false;
             g.rig.manual = false;

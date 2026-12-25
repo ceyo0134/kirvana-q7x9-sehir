@@ -3,10 +3,11 @@ name: APK Derle
 on:
   workflow_dispatch:
   push:
-    branches: [main, unity6]
+    branches: [main]
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: apk-derle-${{ github.ref }}
@@ -101,31 +102,51 @@ jobs:
 
       - name: APK'yı yükle
         uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          retention-days: 3
-          name: CeyoCity-apk
-          path: build/Android/*.apk
-          if-no-files-found: error
+        with: { name: CeyoCity-apk, path: build/Android/CeyoCity.apk, if-no-files-found: error, compression-level: 0, retention-days: 3 }
 
-      - name: APK'yı Release olarak yayınla
-        if: github.ref_name == 'main' || github.ref_name == 'unity6'
+  # Bilgisayar surumu + Ceyo Launcher: APK ile ayni numara (online'da ayni odaya girebilsinler)
+  pc:
+    uses: ./.github/workflows/pc.yml
+    with:
+      no: ${{ format('{0}', github.run_number) }}
+    secrets: inherit
+
+  yayin:
+    needs: [android, pc]
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - uses: actions/download-artifact@v4
+        with: { path: d, merge-multiple: true }
+      - name: Release olarak yayınla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo cp build/Android/CeyoCity.apk CeyoCity.apk
-          if [ "${{ github.ref_name }}" != "main" ]; then
-            gh release delete unity6-deneme --repo "${{ github.repository }}" --yes --cleanup-tag 2>/dev/null || true
-            gh release create unity6-deneme CeyoCity.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Unity 6 deneme" --notes "Unity 6 deneme surumu" --prerelease --latest=false
-            exit 0
-          fi
+          ls -la d
+          for f in CeyoCity.apk CeyoCity-PC.zip CeyoLauncher.zip pc.json; do test -s "d/$f"; done
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" CeyoCity.apk --repo "${{ github.repository }}" --title "Ceyo City APK #${{ github.run_number }}" --notes "Ceyo City — GTA tarzı açık dünya (Unity). Doğrudan indir: CeyoCity.apk" --latest
-          echo "İndirme: https://github.com/${{ github.repository }}/releases/latest/download/CeyoCity.apk"
+          gh release create "$TAG" d/CeyoCity.apk d/CeyoCity-PC.zip d/CeyoLauncher.zip d/pc.json --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ceyo City 3.${{ github.run_number }}" --notes "Oyuncular icin indirme sayfasi: https://github.com/ceyo0134/ceyo-city-indir/releases/latest" --latest
 
+  # Oyun ve launcher sadece ceyo-city-indir deposuna bakar; oradaki "Yayinla" islemi bu surumu oraya aktarir.
+  # En dusuk surum ancak oyuncular yenisini indirebilir hale gelince yazilir (yoksa kimse online'a giremezdi).
+  surum:
+    needs: yayin
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - name: İndirme deposunda görünene kadar bekle
+        run: |
+          for i in $(seq 1 300); do
+            C=$(curl -s -o /dev/null -w '%{http_code}' -I "https://github.com/ceyo0134/ceyo-city-indir/releases/download/build-${{ github.run_number }}/CeyoCity-PC.zip")
+            [ "$C" = 302 ] && { echo "tamam ($i dk)"; exit 0; }; sleep 60
+          done; echo "indirme deposunda yok, en dusuk surum yazilmadi"; exit 1
       - name: Yeni sürümü Unity'ye yaz (eski sürümler online'a ve buluta giremez)
-        if: github.ref_name == 'main'
-        continue-on-error: true
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}

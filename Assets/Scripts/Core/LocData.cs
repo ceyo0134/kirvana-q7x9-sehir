@@ -96,7 +96,7 @@ namespace Kirvana
             t["Hastane"] = "Hospital";
             t["arıyor...  (açmak için Y)"] = "is calling...  (Y to answer)";
             t["BOŞLUK ›"] = "SPACE ›"; t["HARİTA: M"] = "MAP: M"; t["ÇIKIŞ"] = "QUIT"; t["SOHBET (ENTER)"] = "CHAT (ENTER)";
-            t["BOŞLUK"] = "SPACE"; t["SOL TIK"] = "LEFT CLICK"; t["Tuşlar"] = "Keys"; t["Sür"] = "Drive"; t["Yürü"] = "Walk"; t["El freni"] = "Handbrake";
+            t["BOŞLUK"] = "SPACE"; t["SOL TIK"] = "LEFT CLICK"; t["Tuşlar"] = "Keys"; t["Gizle"] = "Hide"; t["Koş"] = "Run"; t["Zıpla"] = "Jump"; t["Vur"] = "Punch"; t["Ateş"] = "Shoot"; t["Menü"] = "Menu"; t["YOLCU BİN"] = "RIDE ALONG"; t["Sür"] = "Drive"; t["Yürü"] = "Walk"; t["El freni"] = "Handbrake";
             t["İç kamera"] = "Inside camera"; t["İn"] = "Get out"; t["Bin"] = "Get in"; t["Fareyi aç"] = "Free mouse"; t["Düğmeye basmak için fareyi aç"] = "Free the mouse to press the button";
             t["Güncellemek için oyunu Ceyo Launcher'dan aç."] = "Open the game from Ceyo Launcher to update.";
             t["GPS hedefi (haritaya dokun)"] = "GPS target (tap the map)";

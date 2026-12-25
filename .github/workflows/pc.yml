@@ -99,7 +99,7 @@ jobs:
         run: |
           sudo chown -R "$USER" build
           cd build/StandaloneWindows64
-          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame
+          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame; find . -name '*.pdb' -delete
           ls -la; du -sh .
           node "$GITHUB_WORKSPACE/tools/exe_ikon.mjs" CeyoCity.exe "$GITHUB_WORKSPACE/tools/ceyo.ico" "Ceyo City" "3.${{ inputs.no }}"
           zip -qr -9 ../CeyoCity-PC.zip .
@@ -192,7 +192,7 @@ jobs:
         run: |
           B=$(dirname "$(find . -name CeyoLauncher.exe -not -path './Launcher/Library/*' | head -1)"); echo "$B"
           sudo chown -R "$USER" "$B"; cd "$B"
-          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame
+          rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame; find . -name '*.pdb' -delete
           S=$(sed -n 's/.*public const string Surum = "\([^"]*\)".*/\1/p' "$GITHUB_WORKSPACE/Launcher/Assets/Editor/LauncherBuild.cs")
           node "$GITHUB_WORKSPACE/tools/exe_ikon.mjs" CeyoLauncher.exe "$GITHUB_WORKSPACE/tools/ceyo.ico" "Ceyo Launcher" "$S"
           ls -la; du -sh .
@@ -218,9 +218,11 @@ jobs:
         run: |
           bash .github/scripts/pc-imza.sh "$RUNNER_TEMP/pc.pem"
           bash .github/scripts/pc-paketle.sh "${{ inputs.no }}" CeyoCity-PC.zip "$RUNNER_TEMP/pc.pem" pc.json
+          # deneme: ayni ZIP "bir sonraki surum" gibi de imzalanir (eski surum + ayri kayit denemesi icin)
+          if [ "${{ inputs.dene }}" = "true" ]; then bash .github/scripts/pc-paketle.sh "$(( ${{ inputs.no }} + 1 ))" CeyoCity-PC.zip "$RUNNER_TEMP/pc.pem" pc2.json; fi
           rm -f "$RUNNER_TEMP/pc.pem"
       - uses: actions/upload-artifact@v4
-        with: { name: pc-imza, path: pc.json, retention-days: 5 }
+        with: { name: pc-imza, path: "pc*.json", retention-days: 5 }
 
   dene:
     if: ${{ !cancelled() && inputs.dene && needs.imza.result == 'success' }}

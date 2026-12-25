@@ -129,19 +129,24 @@ namespace Kirvana
                 : new[] { "W A S D", "Yürü", "SHIFT", "Koş", "BOŞLUK", "Zıpla", "SOL TIK", g.hasGun ? "Ateş" : "Vur", "F", "Bin", "M", "Harita", "T", "Telefon", "ALT", "Fareyi aç", "ESC", "Menü" };
             float x = W - 18 * S, y = H - 30 * S;
             float a = ipucuAcik ? Mathf.Clamp01(14f - ipucuT) : 0f;   // 14 sn gorunur, sonra sadece F1 hatirlatmasi kalir
-            Tus(new Vector2(x, y), "F1", "Tuşlar", 0.8f, false, 0.55f);
+            Tus(new Vector2(x, y), "F1", ipucuAcik && a > 0f ? "Gizle" : "Tuşlar", 0.8f, false, 0.7f);
             if (a <= 0f) return;
-            y -= 34 * S;
-            for (int i = k.Length - 2; i >= 0; i -= 2) { Tus(new Vector2(x, y), k[i], k[i + 1], 0.9f, false, a); y -= 34 * S; }
+            // aciklamalar ayni hizada baslasin: en uzun yaziya gore sutun
+            GUIStyle ls = St(sLeft, 17 * 0.9f, (int)TextAnchor.MiddleLeft, (int)FontStyle.Normal, 0), ts = St(sCenter, 16 * 0.9f, (int)TextAnchor.MiddleCenter, (int)FontStyle.Bold, 0);
+            float lw = 0f, tw = 0f, sat = 32 * S;
+            for (int i = 0; i < k.Length; i += 2) { lw = Mathf.Max(lw, ls.CalcSize(new GUIContent(Loc.T(k[i + 1]))).x); tw = Mathf.Max(tw, ts.CalcSize(new GUIContent(Loc.T(k[i]))).x + 15 * S); }
+            float boy = sat * (k.Length / 2) + 16 * S, ust = y - 24 * S - boy;
+            RoundBox(new Rect(x - lw - tw - 32 * S, ust, lw + tw + 42 * S, boy), new Color(0.03f, 0.04f, 0.07f, 0.62f * a));
+            for (int i = 0; i < k.Length; i += 2) Tus(new Vector2(x - lw - 10 * S, ust + 8 * S + sat * (i / 2 + 0.5f)), k[i], k[i + 1], 0.9f, false, a, true);
         }
 
-        /// <summary>Klavye tusu + aciklama. orta: p ortasi, degilse p sag ucu.</summary>
-        void Tus(Vector2 p, string tus, string ad, float b, bool orta, float a = 1f)
+        /// <summary>Klavye tusu + aciklama. orta: p ortasi, sutun: p aciklamanin basi, digerinde p sag ucu.</summary>
+        void Tus(Vector2 p, string tus, string ad, float b, bool orta, float a = 1f, bool sutun = false)
         {
             GUIStyle ts = St(sCenter, 16 * b, (int)TextAnchor.MiddleCenter, (int)FontStyle.Bold, 0), ls = St(sLeft, 17 * b, (int)TextAnchor.MiddleLeft, (int)FontStyle.Normal, 0);
             ad = Loc.T(ad); tus = Loc.T(tus);
             float h = 28 * S * b, tw = Mathf.Max(h, ts.CalcSize(new GUIContent(tus)).x + 16 * S * b), lw = ls.CalcSize(new GUIContent(ad)).x, gap = 10 * S * b;
-            float tot = tw + gap + lw, x = orta ? p.x - tot * 0.5f : p.x - tot;
+            float tot = tw + gap + lw, x = orta ? p.x - tot * 0.5f : sutun ? p.x - gap - tw + 10 * S : p.x - tot;
             Rect r = new Rect(x, p.y - h * 0.5f, tw, h);
             if (orta) RoundBox(new Rect(x - 14 * S, r.y - 10 * S, tot + 28 * S, h + 20 * S), new Color(0.03f, 0.04f, 0.07f, 0.72f * a));
             RoundBox(new Rect(r.x, r.y + 2.5f * S, r.width, r.height), new Color(0f, 0f, 0f, 0.6f * a));

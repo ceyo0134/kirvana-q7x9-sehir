@@ -80,7 +80,9 @@ namespace CeyoLauncher
             // buyuk (2K/4K) ekranda pencere kucucuk kalmasin
             if (test == null)
             {
-                float k = Mathf.Clamp(Mathf.Floor(Display.main.systemHeight / 1080f * 2f) / 2f, 1f, 2.5f);
+                int ew = Display.main.systemWidth, eh = Display.main.systemHeight;
+                float k = Mathf.Clamp(Mathf.Floor(eh / 1080f * 2f) / 2f, 1f, 2.5f);
+                k = Mathf.Max(0.6f, Mathf.Min(k, Mathf.Min((ew - 20) / W, (eh - 90) / H)));      // kucuk ekrana sigsin
                 Screen.SetResolution((int)(W * k), (int)(H * k), FullScreenMode.Windowed);
             }
             Ui.Hazirla();
@@ -358,8 +360,8 @@ namespace CeyoLauncher
                 fon[i].color = new Color(1, 1, 1, i == 0 && fonlar.Length > 0 ? 1f : 0f);
             }
             RawImage sol = Ui.Yeni<RawImage>(k, "sol"); Ui.Yer(sol, 0, 0, 820, H); sol.raycastTarget = false;
-            Color g0 = Ui.Gece; g0.a = 0.93f; Color g1 = Ui.Gece; g1.a = 0f;
-            sol.texture = Ui.Gecis(false, g0, g1, 1.25f);
+            Color g0 = Ui.Gece; g0.a = 0.97f; Color g1 = Ui.Gece; g1.a = 0f;
+            sol.texture = Ui.Gecis(false, g0, g1, 1.7f);
             RawImage al = Ui.Yeni<RawImage>(k, "alt"); Ui.Yer(al, 0, 390, W, 175); al.raycastTarget = false;
             al.texture = Ui.Gecis(true, new Color(g0.r, g0.g, g0.b, 0.85f), g1, 0.8f);
 
@@ -545,8 +547,17 @@ namespace CeyoLauncher
             while (!listeGeldi && t < 30f) { t += Time.unscaledDeltaTime; yield return null; }
             yield return new WaitForSecondsRealtime(1.5f);
             Debug.Log("[TEST] surum sayisi=" + liste.Count + " internet=" + internet);
-            yield return Cek(d, "l1_ilk");
+            bool eskiT = Array.IndexOf(Environment.GetCommandLineArgs(), "-eski") >= 0;
+            if (eskiT) Sec(liste[liste.Count - 1]);
+            yield return Cek(d, eskiT ? "e1_eski" : "l1_ilk");
             if (sec == null) { Application.Quit(); yield break; }
+            if (eskiT || Kurulu(sec))
+            {
+                if (!Kurulu(sec)) AnaBas();
+                t = 0f; while (isler != Is.Bos && t < 900f) { t += Time.unscaledDeltaTime; yield return null; }
+                PerdeAc(true); yield return null; yield return Cek(d, eskiT ? "e2_liste" : "y1_liste"); PerdeAc(false);
+                AnaBas(); Debug.Log("[TEST] acilan=" + sec.surum + " " + durumYazi.text + " " + ayrintiYazi.text); yield break;
+            }
             if (!Kurulu(sec) && isler == Is.Bos) AnaBas();
             t = 0f; while (ilerleme == 0 && !(isler == Is.Indiriyor && ((RectTransform)cubuk.transform).sizeDelta.x > 60f) && isler != Is.Bos && t < 60f) { t += Time.unscaledDeltaTime; yield return null; }
             yield return Cek(d, "l2_iniyor");
