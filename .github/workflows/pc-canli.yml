@@ -1,0 +1,20 @@
+name: Yayini dene
+
+# Yayindaki launcher'i ceyo-city-indir'den indirir, gercek Windows'ta oyunu onunla kurup acar.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  canli:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - shell: pwsh
+        run: |
+          mkdir g | Out-Null
+          Invoke-WebRequest https://github.com/ceyo0134/ceyo-city-indir/releases/latest/download/CeyoLauncher.zip -OutFile g/CeyoLauncher.zip
+          ./tools/pc_dene.ps1 -Canli

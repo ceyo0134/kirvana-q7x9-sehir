@@ -1,11 +1,21 @@
 # Gercek Windows makinesinde uctan uca deneme: yerel sunucudan launcher ile indir + dogrula + kur, eski surum/kayit ayrimi, oyunu ac, kisa tur.
-param([string]$No = "1")
+param([string]$No = "1", [switch]$Canli)
 $ErrorActionPreference = "Continue"
 New-Item -ItemType Directory -Force shots | Out-Null
 $S = "$PWD\shots"
 try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "cozunurluk: $_" }
 Expand-Archive g\CeyoLauncher.zip launcher
 Get-Item launcher\CeyoLauncher.exe | ForEach-Object { $_.VersionInfo | Format-List FileDescription, FileVersion, CompanyName }
+
+if ($Canli) {   # yayindaki gercek depodan indir, kur, ac
+  $L = Start-Process launcher\CeyoLauncher.exe -PassThru -ArgumentList "-ltest", $S, "-oyna", "-screen-width", "1200", "-screen-height", "675", "-force-driver-type-warp", "-logFile", "$S\launcher_canli.log"
+  for ($i = 0; $i -lt 120; $i++) { Start-Sleep 5; if ($L.HasExited) { break }; if (Get-Process CeyoCity -ErrorAction SilentlyContinue) { break } }
+  Start-Sleep 40
+  Write-Host "== canli : $((Get-CimInstance Win32_Process -Filter "Name='CeyoCity.exe'").CommandLine)"
+  Get-Content "$S\launcher_canli.log" | Select-String "\[TEST\]|imza|Exception|liste"
+  Get-Process CeyoCity, CeyoLauncher -ErrorAction SilentlyContinue | Stop-Process -Force
+  exit 0
+}
 
 # yerel "indirme deposu": iki surum (ayni ZIP) + imzasi bozuk bir kayit (listede gorunmemeli)
 $N2 = [int]$No + 1
