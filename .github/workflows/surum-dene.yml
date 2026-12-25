@@ -34,7 +34,7 @@ jobs:
           adb logcat -d | grep -m1 -E "Fatal signal" | sed "s/^/KIYAS (yayindaki eski surum): /"
           adb install -r $Y.apk 2>&1 | tail -1; adb shell dumpsys package com.ceyo.ceyocity | grep -E "versionName|versionCode" | head -2
           adb install CeyoLauncher.apk 2>&1 | tail -1
-          sleep 30; adb shell monkey -p com.ceyo.launcher -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 40; adb exec-out screencap -p > shots/launcher.png
+          sleep 20; for d in 1 2 3; do adb logcat -c; adb shell am start -W -n com.ceyo.launcher/com.unity3d.player.UnityPlayerActivity | grep -E "Status|Error"; sleep 45; adb exec-out screencap -p > shots/launcher$d.png; adb logcat -d | grep -E "Fatal signal|CPU 'arm64|FATAL" | cut -c1-200 | sed "s/^/LAUNCHER $d: /"; adb shell pidof com.ceyo.launcher && { echo "LAUNCHER AYAKTA"; break; }; done
           adb logcat -c; adb shell monkey -p com.ceyo.ceyocity -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 60; adb exec-out screencap -p > shots/oyun.png
           adb shell pidof com.ceyo.ceyocity && echo "OYUN AYAKTA" || echo "OYUN KAPANDI"
           adb logcat -d | grep -E "Unity|AndroidRuntime|DEBUG|libc" | tail -150 > shots/oyun.log
