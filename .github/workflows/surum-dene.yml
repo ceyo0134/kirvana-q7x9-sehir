@@ -1,0 +1,73 @@
+name: Bekleyeni dene
+
+# Yayina acilmadan once bekleyen gercek dosyalar denenir. Numara: .github/bekleyen  ("yeni eski")
+on:
+  push:
+    branches: [mobil]
+    paths: ['.github/bekleyen', '.github/workflows/surum-dene.yml']
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  telefon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - run: |
+          read Y E < .github/bekleyen
+          for n in $Y $E; do gh release download build-$n -R ${{ github.repository }} -p CeyoCity.apk -O $n.apk; done
+          gh release download build-$Y -R ${{ github.repository }} -p CeyoLauncher.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)
+          for f in $E.apk $Y.apk CeyoLauncher.apk; do echo "== $f"; "$BT/aapt2" dump badging $f | grep -E "^package|^native-code" | cut -c1-160; "$BT/apksigner" verify --print-certs $f | grep -m1 "SHA-256"; done
+          cat > t.sh <<'S'
+          read Y E < .github/bekleyen; mkdir -p shots
+          adb shell getprop ro.product.cpu.abilist
+          adb shell "settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1"
+          adb install $E.apk 2>&1 | tail -1; adb shell dumpsys package com.ceyo.ceyocity | grep -E "versionName|versionCode" | head -2
+          adb install -r $Y.apk 2>&1 | tail -1; adb shell dumpsys package com.ceyo.ceyocity | grep -E "versionName|versionCode" | head -2
+          adb install CeyoLauncher.apk 2>&1 | tail -1
+          sleep 30; adb shell monkey -p com.ceyo.launcher -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 40; adb exec-out screencap -p > shots/launcher.png
+          adb logcat -c; adb shell monkey -p com.ceyo.ceyocity -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 150; adb exec-out screencap -p > shots/oyun.png
+          adb shell pidof com.ceyo.ceyocity && echo "OYUN AYAKTA" || echo "OYUN KAPANDI"
+          adb logcat -d | grep -E "Unity|AndroidRuntime|DEBUG|libc" | tail -150 > shots/oyun.log
+          S
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 6000M
+          disk-size: 9000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash t.sh
+      - if: always()
+        run: |
+          cd shots; git init -q; git checkout -q -b shots-bekleyen; git add -A; git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm x
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-bekleyen
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: .github }
+      - shell: pwsh
+        run: |
+          $Y = (Get-Content .github/bekleyen).Split(' ')[0]
+          gh release download "build-$Y" -R ${{ github.repository }} -p CeyoCity-PC.zip
+          Expand-Archive CeyoCity-PC.zip o
+          $p = Start-Process o\CeyoCity.exe -PassThru -ArgumentList "-tour","-pctur","-shotdir","$PWD\s","-screen-fullscreen","0","-force-driver-type-warp","-logFile","$PWD\o.log"
+          Start-Sleep 75
+          Write-Host "PC oyunu ayakta: $(-not $p.HasExited)"
+          Write-Host "test botu calisti mi: $(Test-Path s\tour.txt)"
+          Get-Content o.log | Select-String "Exception|NullRef" | Select-Object -First 5
+          Stop-Process $p -Force -ErrorAction SilentlyContinue
