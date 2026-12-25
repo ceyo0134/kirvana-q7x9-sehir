@@ -1,0 +1,67 @@
+name: Mobil Dene
+
+# mobil dalinda: Android launcher'i derlenir ve sanal telefonda (Android 14) denenir. YAYINLAMAZ.
+on:
+  workflow_dispatch:
+  push:
+    branches: [mobil]
+    paths: ['Launcher/**', 'tools/mobil_dene.py', '.github/workflows/mobil*.yml', '.github/scripts/launcher-anahtar.sh']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency: { group: mobil-dene, cancel-in-progress: true }
+
+jobs:
+  launcher:
+    uses: ./.github/workflows/mobil-launcher.yml
+    with: { test: true }
+    secrets: inherit
+
+  telefon:
+    needs: launcher
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ".github\ntools\nLauncher/Assets/Editor\nLauncher/pc_acik.pem\nSURUM-NOTLARI.txt", sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { name: mobil-launcher }
+      - name: İki sahte oyun sürümü (aynı iç numara) ve imzalı liste
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1); PL=$(ls -d "$ANDROID_HOME"/platforms/android-3* | tail -1)
+          bash .github/scripts/pc-imza.sh "$RUNNER_TEMP/k.pem"
+          keytool -genkeypair -keystore t.ks -alias t -keyalg RSA -validity 100 -dname CN=t -storepass 123456 -keypass 123456 2>/dev/null
+          head -c 30000000 /dev/urandom > dolgu.bin
+          for n in 1 2; do
+            mkdir -p web/$n s/assets; cp dolgu.bin s/assets/
+            printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ceyo.ceyocity" android:versionCode="70000" android:versionName="3.%s"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><application android:label="Ceyo City" android:hasCode="false"><activity android:name="android.app.Activity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>' $n > s/AndroidManifest.xml
+            "$BT/aapt2" link -o u.apk -I "$PL/android.jar" --manifest s/AndroidManifest.xml -A s/assets
+            "$BT/zipalign" -f 4 u.apk a.apk; "$BT/apksigner" sign --ks t.ks --ks-pass pass:123456 --out web/$n/CeyoCity.apk a.apk
+            bash .github/scripts/pc-paketle.sh $n web/$n/CeyoCity.apk "$RUNNER_TEMP/k.pem" $n.json
+          done
+          rm -f "$RUNNER_TEMP/k.pem"; jq -s '{surumler:[],android:.}' 2.json 1.json > web/surumler.json
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 -u tools/mobil_dene.py
+      - name: Görüntüler
+        if: always()
+        run: |
+          mkdir -p shots; cd shots; ls -la; git init -q; git checkout -q -b shots-mobil; git add -A
+          git -c user.name=ceyo-bot -c user.email=bot@users.noreply.github.com commit -qm "mobil"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-mobil

@@ -1945,7 +1945,7 @@ public static class KirvanaBuild
         }
         else Debug.LogWarning("[KIRVANA] Keystore bulunamadi, debug anahtari kullanilacak");
         // surum kodu her derlemede artar (guncelleme olarak kurulabilsin)
-        PlayerSettings.Android.bundleVersionCode = Mathf.Max(2, (int)((DateTime.UtcNow - new DateTime(2026, 1, 1)).TotalMinutes / 10));
+        PlayerSettings.Android.bundleVersionCode = 70000;   // SABIT: launcher eski surumu de yeninin ustune kurabilsin (Android ancak ayni ya da buyuk numarayi kurar). Play Store icin bu artmali.
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;

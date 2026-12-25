@@ -22,7 +22,9 @@ namespace CeyoLauncher
     {
         const string Depo = "https://github.com/ceyo0134/ceyo-city-indir";
         const string Discord = "https://discord.gg/u8y9trJrpX";
-        const float W = 1200f, H = 675f;
+        // arayuz olculeri: PC'de sabit pencere, telefonda ekranin oranina gore (yazilar ve dugmeler parmaga gore buyur)
+        static float W = 1200f, H = 675f, Sol = 44f, Sag = 44f;
+        static bool Mobil { get { return Application.platform == RuntimePlatform.Android; } }
 
         enum Is { Bos, Indiriyor, Kontrol, Kuruyor, Oyunda }
 
@@ -35,6 +37,8 @@ namespace CeyoLauncher
         long ilerleme;                  // baska is parcacigindan yazilir (Interlocked)
         Process oyun;
         float oyunBasi;
+        string telefonda;               // Android: telefonda kurulu oyun surumu
+        Bilgi izinBekleyen, kurulumda;  // Android: kurulum adimlari
 
         // arayuz
         RawImage[] fon = new RawImage[2];
@@ -49,19 +53,24 @@ namespace CeyoLauncher
         Text otoYazi;
         Image otoIsaret;
         string silinecek = "";
+        float orta = 340f, ortaW = 540f;
 
         static string Kok
         {
             get
             {
                 string b = Application.platform == RuntimePlatform.WindowsPlayer ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : Application.persistentDataPath;
-                return Path.Combine(b, "Ceyo City");
+                return Mobil ? b : Path.Combine(b, "Ceyo City");
             }
         }
         static string Klasor(Bilgi b) { return Path.Combine(Path.Combine(Kok, "surumler"), b.surum); }
         static string Exe(Bilgi b) { return Path.Combine(Klasor(b), "CeyoCity.exe"); }
-        static bool Kurulu(Bilgi b) { return b != null && File.Exists(Path.Combine(Klasor(b), "bilgi.json")) && File.Exists(Exe(b)); }
-        static string Parca(Bilgi b) { return Path.Combine(Path.Combine(Kok, "indirilen"), b.surum + ".zip.part"); }
+        bool Kurulu(Bilgi b) { return b != null && (Mobil ? telefonda == b.surum : PcKurulu(b)); }
+        bool BiriKurulu { get { return Mobil ? telefonda != null : liste.Any(PcKurulu); } }
+        static string Apk(Bilgi b) { return Path.Combine(Path.Combine(Kok, "indirilen"), b.surum + ".apk"); }
+        static bool ApkHazir(Bilgi b) { return Mobil && b != null && File.Exists(Apk(b)) && new FileInfo(Apk(b)).Length == b.boyut; }
+        static bool PcKurulu(Bilgi b) { return b != null && File.Exists(Path.Combine(Klasor(b), "bilgi.json")) && File.Exists(Exe(b)); }
+        static string Parca(Bilgi b) { return Path.Combine(Path.Combine(Kok, "indirilen"), b.surum + (Mobil ? ".apk.part" : ".zip.part")); }
         bool EnYeni(Bilgi b) { return liste.Count > 0 && b == liste[0]; }
         static bool Oto { get { return PlayerPrefs.GetInt("oto", 1) == 1; } set { PlayerPrefs.SetInt("oto", value ? 1 : 0); PlayerPrefs.Save(); } }
 
@@ -78,7 +87,18 @@ namespace CeyoLauncher
             string test = null;
             for (int i = 0; i + 1 < a.Length; i++) { if (a[i] == "-kaynak") kaynak = a[i + 1].TrimEnd('/'); if (a[i] == "-ltest") test = a[i + 1]; }
             // buyuk (2K/4K) ekranda pencere kucucuk kalmasin
-            if (test == null)
+            if (Mobil)
+            {
+                Screen.sleepTimeout = SleepTimeout.NeverSleep;      // indirme yarida kalmasin
+                Rect g = Screen.safeArea;
+                float o = Screen.width / (float)Screen.height;
+                H = 540f; W = H * o;
+                if (W < 1080f) { W = 1080f; H = W / o; }            // tablet
+                float k = W / Screen.width;
+                Sol = Mathf.Max(36f, g.xMin * k + 12f); Sag = Mathf.Max(36f, (Screen.width - g.xMax) * k + 12f);
+                telefonda = Telefon.Surum();
+            }
+            else if (test == null)
             {
                 int ew = Display.main.systemWidth, eh = Display.main.systemHeight;
                 float k = Mathf.Clamp(Mathf.Floor(eh / 1080f * 2f) / 2f, 1f, 2.5f);
@@ -97,6 +117,7 @@ namespace CeyoLauncher
         /// <summary>Diskte kurulu surumler (internet yokken de oynanabilsin).</summary>
         void YukluleriOku()
         {
+            if (Mobil) return;
             try
             {
                 string d = Path.Combine(Kok, "surumler");
@@ -126,6 +147,34 @@ namespace CeyoLauncher
             }
         }
 
+        /// <summary>Android: kurulum ya da izin ekranindan donus.</summary>
+        IEnumerator Donus()
+        {
+            yield return new WaitForSecondsRealtime(0.6f);
+            telefonda = Telefon.Surum();
+            if (izinBekleyen != null) { Bilgi b = izinBekleyen; izinBekleyen = null; if (Telefon.Izin()) { ApkKur(b); yield break; } hata = "İzin verilmedi. KUR'a basıp \"Bu kaynaktan izin ver\"i aç."; }
+            else if (kurulumda != null)
+            {
+                Bilgi b = kurulumda; kurulumda = null;
+                if (telefonda == b.surum) { hata = ""; try { File.Delete(Apk(b)); } catch { } }
+                else hata = "Kurulum tamamlanmadı. KUR'a tekrar bas. Yine olmazsa telefondaki oyunu silip dene.";
+            }
+            Yenile();
+        }
+
+        void ApkKur(Bilgi b)
+        {
+            try
+            {
+                if (!Telefon.Izin()) { izinBekleyen = b; Telefon.IzinAc(); return; }
+                kurulumda = b;
+                Telefon.Kur(b.surum + ".apk");
+            }
+            catch (Exception e) { kurulumda = null; izinBekleyen = null; hata = "Kurulum ekranı açılamadı: " + e.Message; Yenile(); }
+        }
+
+        void OnApplicationPause(bool p) { if (!p && Mobil && satirlar != null && isler == Is.Bos) StartCoroutine(Donus()); }
+
         void OnApplicationFocus(bool f) { if (f && Time.realtimeSinceStartup - sonBakis > 45f) sonBakis = -1f; }
 
         IEnumerator ListeCek()
@@ -146,8 +195,9 @@ namespace CeyoLauncher
                     {
                         Liste l = JsonUtility.FromJson<Liste>(r.downloadHandler.text);
                         int gecersiz = 0;
-                        if (l != null && l.surumler != null)
-                            foreach (Imzali k in l.surumler) { Bilgi b = Imza.Ac(k); if (b != null) Ekle(b); else gecersiz++; }
+                        Imzali[] ls = l == null ? null : Mobil ? l.android : l.surumler;
+                        if (ls != null)
+                            foreach (Imzali k in ls) { Bilgi b = Imza.Ac(k); if (b != null) Ekle(b); else gecersiz++; }
                         if (gecersiz > 0) Debug.LogWarning("imzasi tutmayan surum: " + gecersiz);
                     }
                     catch (Exception e) { Debug.LogWarning("liste: " + e.Message); }
@@ -160,10 +210,13 @@ namespace CeyoLauncher
             }
             Yenile();
             // daha once kurmus oyuncuda yeni surum kendiliginden iner (ayardan kapatilabilir); ilk kurulum dugmeyle
-            if (internet && Oto && !otoDenendi && isler == Is.Bos && liste.Count > 1 && !Kurulu(liste[0]) && liste.Any(Kurulu)) { otoDenendi = true; Sec(liste[0]); StartCoroutine(Indir(liste[0])); }
+            bool wifi = !Mobil || Application.internetReachability == NetworkReachability.ReachableViaLocalAreaNetwork;
+            if (internet && Oto && wifi && !otoDenendi && isler == Is.Bos && liste.Count > 0 && !Kurulu(liste[0]) && !ApkHazir(liste[0]) && BiriKurulu) { otoDenendi = true; Sec(liste[0]); StartCoroutine(Indir(liste[0])); }
         }
 
         // ================================================================ indirme
+        static string Dosya { get { return Mobil ? "CeyoCity.apk" : "CeyoCity-PC.zip"; } }
+
         class Yazici : DownloadHandlerScript
         {
             readonly string yol; readonly UnityWebRequest rq; FileStream f;
@@ -197,8 +250,8 @@ namespace CeyoLauncher
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(p)); Directory.CreateDirectory(Path.GetDirectoryName(hedef));
-                long bos = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(p))).AvailableFreeSpace, gerek = b.boyut + b.acik + 200L * 1024 * 1024 - (File.Exists(p) ? new FileInfo(p).Length : 0);
-                if (bos < gerek) h = "Diskte yer yok: " + Boy(gerek - bos) + " daha boşalt.";
+                long bos = Mobil ? Telefon.BosYer(Path.GetDirectoryName(p)) : new DriveInfo(Path.GetPathRoot(Path.GetFullPath(p))).AvailableFreeSpace, gerek = b.boyut + b.acik + 200L * 1024 * 1024 - (File.Exists(p) ? new FileInfo(p).Length : 0);
+                if (bos < gerek) h = (Mobil ? "Telefonda" : "Diskte") + " yer yok: " + Boy(gerek - bos) + " daha boşalt.";
             }
             catch (Exception e) { h = "Klasör açılamadı: " + e.Message; }
             if (h != null) { Bitti(h); yield break; }
@@ -210,7 +263,7 @@ namespace CeyoLauncher
                 if (var > b.boyut) { File.Delete(p); var = 0; }
                 if (var < b.boyut)
                 {
-                    string u = kaynak != null ? kaynak + "/" + b.no + "/CeyoCity-PC.zip" : Depo + "/releases/download/build-" + b.no + "/CeyoCity-PC.zip";
+                    string u = kaynak != null ? kaynak + "/" + b.no + "/" + Dosya : Depo + "/releases/download/build-" + b.no + "/" + Dosya;
                     using (UnityWebRequest r = new UnityWebRequest(u, "GET"))
                     {
                         Yazici y = new Yazici(p, r);
@@ -262,6 +315,13 @@ namespace CeyoLauncher
                 Bitti("Dosya bozuk ya da değiştirilmiş, kurulmadı. Tekrar indir."); yield break;
             }
 
+            if (Mobil)
+            {
+                // Android: dogrulanan APK kurulum ekranina verilir, telefondaki oyunun ustune kurulur
+                try { if (File.Exists(Apk(b))) File.Delete(Apk(b)); File.Move(p, Apk(b)); } catch (Exception e) { Bitti("Dosya hazırlanamadı: " + e.Message); yield break; }
+                Bitti(""); ApkKur(b); yield break;
+            }
+
             isler = Is.Kuruyor; Yenile(); Say(0);
             Task ac = Task.Run(() => Ac(p, gecici, hedef, b));
             while (!ac.IsCompleted) { float o = Mathf.Clamp01(Oku() / (float)Math.Max(1, b.acik)); Cubuk(o); durumYazi.text = "Kuruluyor  %" + Mathf.FloorToInt(o * 100f); ayrintiYazi.text = "Birazdan hazır"; yield return null; }
@@ -309,6 +369,11 @@ namespace CeyoLauncher
         // ================================================================ oyun
         void Oyna(Bilgi b)
         {
+            if (Mobil)
+            {
+                try { hata = Telefon.Ac() ? "" : "Oyun açılamadı."; } catch (Exception e) { hata = "Oyun açılamadı: " + e.Message; }
+                Yenile(); return;
+            }
             hata = Kayit.Hazirla(EnYeni(b) ? Kayit.Guncel : b.surum) ?? "";
             if (hata != "") { Yenile(); return; }
             try
@@ -349,6 +414,7 @@ namespace CeyoLauncher
             c.renderMode = RenderMode.ScreenSpaceOverlay;
             CanvasScaler cs = c.gameObject.AddComponent<CanvasScaler>();
             cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; cs.referenceResolution = new Vector2(W, H); cs.matchWidthOrHeight = 0.5f;
+            float ust = Mobil ? 30f : 58f, bar = H - 112f;      // logo ustu, alt serit
             c.gameObject.AddComponent<GraphicRaycaster>();
             Transform k = c.transform;
 
@@ -359,62 +425,65 @@ namespace CeyoLauncher
                 fon[i].texture = fonlar.Length > 0 ? fonlar[Mathf.Min(i, fonlar.Length - 1)] : null;
                 fon[i].color = new Color(1, 1, 1, i == 0 && fonlar.Length > 0 ? 1f : 0f);
             }
-            RawImage sol = Ui.Yeni<RawImage>(k, "sol"); Ui.Yer(sol, 0, 0, 820, H); sol.raycastTarget = false;
+            RawImage sol = Ui.Yeni<RawImage>(k, "sol"); Ui.Yer(sol, 0, 0, Mobil ? W * 0.62f : 820, H); sol.raycastTarget = false;
             Color g0 = Ui.Gece; g0.a = 0.97f; Color g1 = Ui.Gece; g1.a = 0f;
             sol.texture = Ui.Gecis(false, g0, g1, 1.7f);
-            RawImage al = Ui.Yeni<RawImage>(k, "alt"); Ui.Yer(al, 0, 390, W, 175); al.raycastTarget = false;
+            RawImage al = Ui.Yeni<RawImage>(k, "alt"); Ui.Yer(al, 0, bar - 173, W, 175); al.raycastTarget = false;
             al.texture = Ui.Gecis(true, new Color(g0.r, g0.g, g0.b, 0.85f), g1, 0.8f);
 
             Image logo = Ui.Yeni<Image>(k, "logo"); logo.raycastTarget = false; logo.preserveAspect = true;
             Texture2D lt = Resources.Load<Texture2D>("logo");
             if (lt != null) logo.sprite = Sprite.Create(lt, new Rect(0, 0, lt.width, lt.height), new Vector2(0.5f, 0.5f));
-            Ui.Yer(logo, 44, 58, 400, 111);
+            Ui.Yer(logo, Sol, ust, Mobil ? 320 : 400, Mobil ? 89 : 111);
+            float ny = Mobil ? 142 : 216;
 
-            notBaslik = Ui.Metin(k, "", Ui.Kalin, 22, Ui.Yazi, 50, 216, 460, 30);
-            notYazi = Ui.Metin(k, "", Ui.Orta, 18, Ui.Hex(0xDDD3EA), 50, 254, 460, 260);
+            notBaslik = Ui.Metin(k, "", Ui.Kalin, 22, Ui.Yazi, Sol + 6, ny, 460, 30);
+            notYazi = Ui.Metin(k, "", Ui.Orta, 18, Ui.Hex(0xDDD3EA), Sol + 6, ny + 38, 460, 260);
             notYazi.lineSpacing = 1.12f;
 
             // sag ust
-            Ufak(k, "Klasörü aç", 878, 26, 130, () => { try { Directory.CreateDirectory(Path.Combine(Kok, "surumler")); } catch { } Application.OpenURL("file:///" + Path.Combine(Kok, "surumler").Replace('\\', '/')); });
-            Ufak(k, "Discord", 1020, 26, 130, () => Application.OpenURL(Discord));
-            Button yl = Ui.Dugme(k, Ui.Dolgu, Color.white, 878, 76, 272, 40, () => Application.OpenURL(Depo + "/releases/latest"));
-            Ui.Metin(yl.transform, "Launcher'ın yenisi çıktı, indir", Ui.Kalin, 17, Ui.Koyu, 0, 0, 272, 38, TextAnchor.MiddleCenter);
+            if (!Mobil) Ufak(k, "Klasörü aç", W - 322, 26, 130, () => { try { Directory.CreateDirectory(Path.Combine(Kok, "surumler")); } catch { } Application.OpenURL("file:///" + Path.Combine(Kok, "surumler").Replace('\\', '/')); });
+            Ufak(k, "Discord", W - Sag - 136, 26, 136, () => Application.OpenURL(Discord));
+            Button yl = Ui.Dugme(k, Ui.Dolgu, Color.white, W - Sag - 272, 78, 272, 44, () => Application.OpenURL(Depo + "/releases/latest" + (Mobil ? "/download/CeyoLauncher.apk" : "")));
+            Ui.Metin(yl.transform, "Launcher'ın yenisi çıktı, indir", Ui.Kalin, 17, Ui.Koyu, 0, 0, 272, 42, TextAnchor.MiddleCenter);
             yeniLauncher = yl.gameObject; yeniLauncher.SetActive(false);
 
             // alt serit
-            Image alt = Ui.Kare(k, Ui.Panel, 0, 563, W, 112, false);
+            Image alt = Ui.Kare(k, Ui.Panel, 0, bar, W, 112, false);
+            orta = Sol + 296f; ortaW = W - Sag - 240f - 36f - orta;
             Ui.Kare(alt.transform, Ui.Cizgi, 0, 0, W, 1, false).raycastTarget = false;
-            surumDugme = Ui.Dugme(alt.transform, Ui.Kutu, Ui.Panel2, 44, 24, 262, 64, () => PerdeAc(true));
+            surumDugme = Ui.Dugme(alt.transform, Ui.Kutu, Ui.Panel2, Sol, 24, 262, 64, () => PerdeAc(true));
             surumYazi = Ui.Metin(surumDugme.transform, "", Ui.Kalin, 23, Ui.Yazi, 18, 7, 200, 28);
             surumAlt = Ui.Metin(surumDugme.transform, "", Ui.Orta, 16, Ui.Soluk, 18, 35, 210, 22);
             Image ok = Ui.Yeni<Image>(surumDugme.transform, "ok"); ok.sprite = Ui.Ok; ok.color = Ui.Soluk; ok.raycastTarget = false; Ui.Yer(ok, 222, 20, 24, 24);
 
-            durumYazi = Ui.Metin(alt.transform, "", Ui.Kalin, 19, Ui.Yazi, 340, 22, 540, 26);
-            ayrintiYazi = Ui.Metin(alt.transform, "", Ui.Orta, 16, Ui.Soluk, 340, 68, 540, 24);
-            cubukArka = Ui.Kare(alt.transform, Ui.Panel2, 340, 54, 540, 8);
+            durumYazi = Ui.Metin(alt.transform, "", Ui.Kalin, 19, Ui.Yazi, orta, 22, ortaW, 26);
+            ayrintiYazi = Ui.Metin(alt.transform, "", Ui.Orta, 16, Ui.Soluk, orta, 68, ortaW, 24);
+            cubukArka = Ui.Kare(alt.transform, Ui.Panel2, orta, 54, ortaW, 8);
             cubuk = Ui.Kare(cubukArka.transform, Ui.Sari, 0, 0, 8, 8);
 
-            ana = Ui.Dugme(alt.transform, Ui.Dolgu, Color.white, 916, 20, 240, 72, AnaBas);
+            ana = Ui.Dugme(alt.transform, Ui.Dolgu, Color.white, W - Sag - 240, 20, 240, 72, AnaBas);
             anaYazi = Ui.Metin(ana.transform, "", Ui.Baslik, 33, Ui.Koyu, 0, 0, 240, 70, TextAnchor.MiddleCenter);
 
             // surum listesi penceresi
+            float pb = Mathf.Min(430f, bar - 8f);
             Image pr = Ui.Yeni<Image>(k, "perde"); Ui.Doldur(pr); pr.color = new Color(0, 0, 0, 0.35f);
             pr.gameObject.AddComponent<Button>().onClick.AddListener(() => PerdeAc(false));
             pr.GetComponent<Button>().transition = Selectable.Transition.None;
             perde = pr.gameObject;
-            Image cr = Ui.Kare(pr.transform, Ui.Cizgi, 43, 145, 512, 430);
-            Image kt = Ui.Kare(cr.transform, Ui.Panel, 1, 1, 510, 428);
+            Image cr = Ui.Kare(pr.transform, Ui.Cizgi, Sol - 1, bar - pb + 12, 512, pb);
+            Image kt = Ui.Kare(cr.transform, Ui.Panel, 1, 1, 510, pb - 2);
             Ui.Metin(kt.transform, "Sürümler", Ui.Kalin, 22, Ui.Yazi, 22, 16, 300, 30);
-            Image gor = Ui.Yeni<Image>(kt.transform, "gorunum"); Ui.Yer(gor, 12, 58, 486, 304); gor.color = new Color(0, 0, 0, 0.004f);
+            Image gor = Ui.Yeni<Image>(kt.transform, "gorunum"); Ui.Yer(gor, 12, 58, 486, pb - 126); gor.color = new Color(0, 0, 0, 0.004f);
             gor.gameObject.AddComponent<RectMask2D>();
             GameObject ic = new GameObject("satirlar", typeof(RectTransform)); ic.transform.SetParent(gor.transform, false);
             satirlar = (RectTransform)ic.transform; satirlar.anchorMin = new Vector2(0, 1); satirlar.anchorMax = Vector2.one; satirlar.pivot = new Vector2(0.5f, 1); satirlar.anchoredPosition = Vector2.zero; satirlar.sizeDelta = Vector2.zero;
             ScrollRect sr = gor.gameObject.AddComponent<ScrollRect>();
             sr.content = satirlar; sr.viewport = (RectTransform)gor.transform; sr.horizontal = false; sr.scrollSensitivity = 28f; sr.movementType = ScrollRect.MovementType.Clamped;
-            Ui.Kare(kt.transform, Ui.Cizgi, 0, 372, 510, 1, false);
-            Button ot = Ui.Dugme(kt.transform, Ui.Kutu, new Color(1, 1, 1, 0.001f), 12, 380, 486, 40, () => { Oto = !Oto; OtoYaz(); });
+            Ui.Kare(kt.transform, Ui.Cizgi, 0, pb - 58, 510, 1, false);
+            Button ot = Ui.Dugme(kt.transform, Ui.Kutu, new Color(1, 1, 1, 0.001f), 12, pb - 50, 486, 40, () => { Oto = !Oto; OtoYaz(); });
             otoIsaret = Ui.Kare(ot.transform, Ui.Sari, 10, 10, 20, 20); otoIsaret.raycastTarget = false;
-            otoYazi = Ui.Metin(ot.transform, "Yeni sürüm çıkınca kendiliğinden indir", Ui.Orta, 17, Ui.Yazi, 42, 0, 420, 38, TextAnchor.MiddleLeft);
+            otoYazi = Ui.Metin(ot.transform, Mobil ? "Yeni sürüm çıkınca Wi-Fi'da kendiliğinden indir" : "Yeni sürüm çıkınca kendiliğinden indir", Ui.Orta, 17, Ui.Yazi, 42, 0, 420, 38, TextAnchor.MiddleLeft);
             OtoYaz();
             perde.SetActive(false);
         }
@@ -441,21 +510,22 @@ namespace CeyoLauncher
             foreach (Bilgi b in liste)
             {
                 Bilgi s = b;
-                bool kur = Kurulu(b);
+                bool kur = Kurulu(b), inik = ApkHazir(b);
                 Button r = Ui.Dugme(satirlar, Ui.Kutu, b == sec ? Ui.Panel2 : new Color(1, 1, 1, 0.012f), 0, y, 486, 62, () => { Sec(s); PerdeAc(false); });
                 Ui.Metin(r.transform, "Sürüm " + b.surum, Ui.Kalin, 20, Ui.Yazi, 14, 8, 250, 26);
                 Ui.Metin(r.transform, (EnYeni(b) ? "En yeni  •  " : "") + b.tarih + "  •  " + Boy(kur ? b.acik : b.boyut), Ui.Orta, 16, Ui.Soluk, 14, 34, 300, 22);
-                if (kur)
+                if (Mobil && kur) Ui.Metin(r.transform, "Yüklü", Ui.Kalin, 16, Ui.Yesil, 380, 0, 90, 62, TextAnchor.MiddleRight);
+                else if (kur || inik)
                 {
                     bool emin = silinecek == b.surum;
-                    if (!emin) Ui.Metin(r.transform, "Yüklü", Ui.Kalin, 16, Ui.Yesil, 290, 0, 80, 62, TextAnchor.MiddleRight);
+                    if (!emin) Ui.Metin(r.transform, inik ? "İndi" : "Yüklü", Ui.Kalin, 16, Ui.Yesil, 290, 0, 80, 62, TextAnchor.MiddleRight);
                     if (isler == Is.Bos)
                     {
                         Button x = Ui.Dugme(r.transform, Ui.Kutu, emin ? Ui.Kirmizi : Ui.Cizgi, emin ? 344 : 390, 14, emin ? 130 : 84, 34, () =>
                         {
                             if (silinecek != s.surum) { silinecek = s.surum; Satirlar(); return; }
                             silinecek = "";
-                            try { Directory.Delete(Klasor(s), true); } catch (Exception e) { hata = "Silinemedi: " + e.Message; }
+                            try { if (Mobil) File.Delete(Apk(s)); else Directory.Delete(Klasor(s), true); } catch (Exception e) { hata = "Silinemedi: " + e.Message; }
                             Yenile(); Satirlar();
                         });
                         Ui.Metin(x.transform, emin ? "Sil, eminim" : "Sil", Ui.Kalin, 16, emin ? Ui.Koyu : Ui.Yazi, 0, 0, emin ? 130 : 84, 32, TextAnchor.MiddleCenter);
@@ -473,11 +543,11 @@ namespace CeyoLauncher
             if (isler == Is.Indiriyor) { durdur = true; return; }
             if (isler != Is.Bos) return;
             if (sec == null) { sonBakis = -1f; durumYazi.text = "Sürümler alınıyor..."; ayrintiYazi.text = ""; return; }
-            if (Kurulu(sec)) Oyna(sec); else StartCoroutine(Indir(sec));
+            if (Kurulu(sec)) Oyna(sec); else if (ApkHazir(sec)) { hata = ""; ApkKur(sec); } else StartCoroutine(Indir(sec));
             Yenile();
         }
 
-        void Cubuk(float o) { ((RectTransform)cubuk.transform).sizeDelta = new Vector2(Mathf.Max(8f, 540f * Mathf.Clamp01(o)), 8f); }
+        void Cubuk(float o) { ((RectTransform)cubuk.transform).sizeDelta = new Vector2(Mathf.Max(8f, ortaW * Mathf.Clamp01(o)), 8f); }
 
         void Yenile()
         {
@@ -493,19 +563,20 @@ namespace CeyoLauncher
             if (mesgul) Cubuk(0f);
             ana.interactable = isler == Is.Bos || isler == Is.Indiriyor;
             Text dy = durumYazi, ay = ayrintiYazi;
-            Ui.Yer(dy, 340, mesgul ? 22 : 30, 540, 26); Ui.Yer(ay, 340, mesgul ? 68 : 57, 540, 24);
+            Ui.Yer(dy, orta, mesgul ? 22 : 30, ortaW, 26); Ui.Yer(ay, orta, mesgul ? 68 : 57, ortaW, 24);
             ay.color = Ui.Soluk;
             if (isler == Is.Indiriyor) { anaYazi.text = "DURDUR"; return; }
             if (mesgul) { anaYazi.text = "BEKLE"; return; }
             if (isler == Is.Oyunda) { anaYazi.text = "OYUN AÇIK"; dy.text = "İyi oyunlar!"; ay.text = "Oyun kapanınca burası geri gelir."; return; }
-            bool yarim = b != null && !kur && File.Exists(Parca(b));
-            anaYazi.text = b == null ? "TEKRAR DENE" : kur ? "OYNA" : yarim ? "DEVAM ET" : EnYeni(b) && liste.Any(Kurulu) ? "GÜNCELLE" : "İNDİR";
+            bool inik = ApkHazir(b);
+            bool yarim = b != null && !kur && !inik && File.Exists(Parca(b));
+            anaYazi.text = b == null ? "TEKRAR DENE" : kur ? "OYNA" : inik ? "KUR" : yarim ? "DEVAM ET" : EnYeni(b) && BiriKurulu ? "GÜNCELLE" : "İNDİR";
             if (b == null) { dy.text = listeGeldi ? "Henüz sürüm yayınlanmamış." : internet ? "Sürümler alınıyor..." : "İnternete bağlanılamadı."; ay.text = listeGeldi || internet ? "" : "Bağlantını kontrol edip tekrar dene."; }
             else if (hata != "") { dy.text = "Olmadı"; ay.text = hata; ay.color = Ui.Kirmizi; }
             else
             {
-                dy.text = kur ? "Oynamaya hazır" : yarim ? "İndirme yarım kaldı" : EnYeni(b) && liste.Any(Kurulu) ? "Yeni sürüm çıktı" : "İndirilmeye hazır";
-                ay.text = eski ? "Eski sürüm çevrimdışı oynanır, kaydı güncel oyundan ayrıdır." : !internet ? "İnternet yok, yüklü sürümü oynayabilirsin." : kur ? "Son sürüm yüklü." : Boy(b.boyut) + " inecek, " + Boy(b.acik) + " yer kaplar.";
+                dy.text = kur ? "Oynamaya hazır" : inik ? "Kurulmaya hazır" : yarim ? "İndirme yarım kaldı" : EnYeni(b) && BiriKurulu ? "Yeni sürüm çıktı" : "İndirilmeye hazır";
+                ay.text = inik ? "Telefondaki oyunun üstüne kurulur, kaydın silinmez." : eski ? (Mobil ? "Eski sürüm çevrimdışı oynanır. Telefondaki oyunun yerine geçer." : "Eski sürüm çevrimdışı oynanır, kaydı güncel oyundan ayrıdır.") : !internet ? "İnternet yok, yüklü sürümü oynayabilirsin." : kur ? "Son sürüm yüklü." : Mobil ? Boy(b.boyut) + " inecek" + (telefonda != null ? ", telefondaki " + telefonda + " güncellenecek." : ".") : Boy(b.boyut) + " inecek, " + Boy(b.acik) + " yer kaplar.";
             }
             string ls = liste.Count > 0 ? liste[0].launcher : null;
             Version v1, v2;
@@ -517,6 +588,7 @@ namespace CeyoLauncher
 
         void Update()
         {
+            if (Mobil && Input.GetKeyDown(KeyCode.Escape)) { if (perde.activeSelf) PerdeAc(false); else if (isler == Is.Bos) Application.Quit(); }   // geri tusu
             // arka plan: yavas yaklasma ve 9 sn'de bir yumusak gecis
             if (fonlar.Length == 0) return;
             fonT += Time.unscaledDeltaTime;
@@ -525,7 +597,8 @@ namespace CeyoLauncher
             ust.color = new Color(1, 1, 1, fonNo == 0 ? 1f : Mathf.SmoothStep(0f, 1f, fonT / 1.6f));
             if (fonNo > 0) dip.color = Color.white;
             float z = 0.965f - 0.03f * Mathf.Clamp01(fonT / 11f);
-            ust.uvRect = new Rect((1f - z) * 0.5f, (1f - z) * 0.5f, z, z);
+            float fo = (W / H) / (16f / 9f), zx = z * Mathf.Min(1f, fo), zy = z * Mathf.Min(1f, 1f / fo);      // telefon oraninda gorsel ezilmesin
+            ust.uvRect = new Rect((1f - zx) * 0.5f, (1f - zy) * 0.45f, zx, zy);
         }
 
         void OnApplicationQuit() { durdur = true; }

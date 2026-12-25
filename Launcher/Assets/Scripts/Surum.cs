@@ -23,7 +23,7 @@ namespace CeyoLauncher
     }
 
     [Serializable] public class Imzali { public string bilgi, imza; }
-    [Serializable] public class Liste { public Imzali[] surumler; }
+    [Serializable] public class Liste { public Imzali[] surumler, android; }
 
     public static class Imza
     {

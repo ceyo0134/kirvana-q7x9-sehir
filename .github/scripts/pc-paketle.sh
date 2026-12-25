@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # PC surumunun kimligini (surum, boyut, sha256, notlar) yazar ve PC anahtariyla imzalar -> pc.json
-# Kullanim: pc-paketle.sh <no> <CeyoCity-PC.zip> <gizli anahtar> <cikti pc.json>
+# Kullanim: pc-paketle.sh <no> <CeyoCity-PC.zip | CeyoCity.apk> <gizli anahtar> <cikti pc.json | apk.json>
 set -euo pipefail
 NO="$1"; ZIP="$2"; KEY="$3"; OUT="$4"
-LS=$(sed -n 's/.*public const string Surum = "\([^"]*\)".*/\1/p' Launcher/Assets/Editor/LauncherBuild.cs)
-ACIK=$(unzip -Zt "$ZIP" | awk '{print $3}')
+AD=Surum; ACIK=$(unzip -Zt "$ZIP" | awk '{print $3}')
+case "$ZIP" in *.apk) AD=SurumAndroid; ACIK=$(stat -c %s "$ZIP");; esac
+LS=$(sed -n "s/.*public const string $AD = \"\([^\"]*\)\".*/\1/p" Launcher/Assets/Editor/LauncherBuild.cs)
 NOTLAR=$(grep -v '^[[:space:]]*$' SURUM-NOTLARI.txt | head -7 | jq -R . | jq -s .)
 T=$(mktemp -d)
 jq -cj -n --argjson no "$NO" --arg s "3.$NO" --argjson b "$(stat -c %s "$ZIP")" --argjson a "$ACIK" --arg h "$(sha256sum "$ZIP" | cut -d' ' -f1)" \
