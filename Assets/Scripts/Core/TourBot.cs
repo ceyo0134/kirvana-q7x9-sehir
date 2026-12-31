@@ -71,6 +71,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             if (System.Array.IndexOf(a, "-perf") >= 0) t.perfOnly = true;
             if (System.Array.IndexOf(a, "-kalite") >= 0) t.kalOnly = true;
+            if (System.Array.IndexOf(a, "-reklam") >= 0) t.rekOnly = true;
             if (System.Array.IndexOf(a, "-pctur") >= 0) { t.pcOnly = true; Hud.pcZorla = true; }
             t.dir = d ?? Path.Combine(Application.persistentDataPath, "shots");
             Directory.CreateDirectory(t.dir);
@@ -1492,6 +1493,7 @@ namespace Kirvana
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
             if (pcOnly) { yield return PcTest(); Application.Quit(); yield break; }
             if (perfOnly) { yield return PerfTest(); Application.Quit(); yield break; }
+            if (rekOnly) { yield return ReklamCekimi(); Application.Quit(); yield break; }
             if (kalOnly) { yield return KaliteTest(); Application.Quit(); yield break; }
             L("tur basladi " + Screen.width + "x" + Screen.height + " gpu=" + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
             yield return W(5f);
@@ -2465,6 +2467,202 @@ namespace Kirvana
             Replay.I.StopPlay();
             Account.testFounder = false;
             L("kayit duzen testi bitti");
+        }
+
+        bool rekOnly;
+        // ---------------------------------------------------------------- reklam cekimi: sabit 30 kare/sn, her kare dosyaya
+        class Oyuncu { public Vehicle v; public List<Vector3> yol; public float s, hiz, yan; }
+
+        static Vector3 YolNokta(List<Vector3> y, float s, out Vector3 yon)
+        {
+            for (int i = 0; i + 1 < y.Count; i++)
+            {
+                float d = Vector3.Distance(y[i], y[i + 1]);
+                if (s <= d || i + 2 == y.Count) { yon = (y[i + 1] - y[i]).normalized; return Vector3.LerpUnclamped(y[i], y[i + 1], s / Mathf.Max(0.01f, d)); }
+                s -= d;
+            }
+            yon = Vector3.forward; return y[0];
+        }
+
+        void Sur(Oyuncu o, float dt)
+        {
+            if (o.v == null) return;
+            o.s += o.hiz * dt;
+            Vector3 y1, y2;
+            YolNokta(o.yol, o.s, out y1);
+            Vector3 q = YolNokta(o.yol, o.s + 5f, out y2);
+            Vector3 f = Util.Flat(y1 * 0.5f + y2 * 0.5f).normalized;
+            Vector3 hedef = q + Vector3.Cross(Vector3.up, f) * o.yan;
+            Vector3 pos = o.v.transform.position + o.v.transform.forward * 0f;
+            Vector3 d = Util.Flat(hedef - pos).normalized;
+            Vector3 vel = d * o.hiz; vel.y = Mathf.Clamp(o.v.rb.velocity.y, -9f, 3f);
+            o.v.rb.velocity = vel;
+            float yaw = Mathf.MoveTowardsAngle(o.v.transform.eulerAngles.y, Quaternion.LookRotation(d).eulerAngles.y, 130f * dt);
+            Vector3 e = o.v.transform.eulerAngles;
+            o.v.rb.angularVelocity = new Vector3(o.v.rb.angularVelocity.x, 0f, o.v.rb.angularVelocity.z);
+            o.v.transform.rotation = Quaternion.Euler(e.x, yaw, e.z);
+            o.v.health = 1000f;
+        }
+
+        void YolAc(List<Vehicle> bizim, Vector3 c, float r)
+        {
+            foreach (Vehicle v in FindObjectsOfType<Vehicle>())
+                if (!bizim.Contains(v) && (v.transform.position - c).sqrMagnitude < r * r) v.gameObject.SetActive(false);
+        }
+
+        IEnumerator Cek(string ad, float sn, float fov, System.Action<float, float> kare, int on = 24)
+        {
+            Game g = Game.I;
+            string kd = Path.Combine(dir, "../kareler/" + ad);
+            Directory.CreateDirectory(kd);
+            Time.captureFramerate = 30;
+            int n = Mathf.RoundToInt(sn * 30f);
+            Texture2D t = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            for (int i = -on; i < n; i++)
+            {
+                kare(i / 30f, 1f / 30f);
+                g.cam.fieldOfView = fov;
+                yield return new WaitForEndOfFrame();
+                if (i >= 0)
+                {
+                    t.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                    File.WriteAllBytes(Path.Combine(kd, i.ToString("0000") + ".jpg"), t.EncodeToJPG(93));
+                }
+                yield return null;
+            }
+            Destroy(t);
+            Time.captureFramerate = 0;
+            L("cekim " + ad + " " + n + " kare " + Screen.width + "x" + Screen.height);
+        }
+
+        Vehicle Araba(string model, ModData m, Vector3 p, Vector3 f)
+        {
+            Vehicle v = CarLib.Spawn(CarLib.Find(model) ?? CarLib.Starter, p + Vector3.up * 0.4f, Quaternion.LookRotation(f).eulerAngles.y);
+            Population.I.Release(v);
+            v.lodPinned = true;
+            if (v.lodGroup != null) v.lodGroup.ForceLOD(0);
+            if (m != null) CarMods.Apply(v, m);
+            return v;
+        }
+
+        void Bin(Vehicle v) { Game g = Game.I; if (g.inCar) g.ExitCar(true); g.EnterCar(v); PutCar(v, v.transform.position, v.transform.forward); }
+
+        IEnumerator ReklamCekimi()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            Game.guclu = 1;
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            Hud.hideAll = true;
+            g.ApplyQuality(3);
+            QualitySettings.lodBias = 3f; QualitySettings.shadowDistance = 90f; QualitySettings.shadowCascades = 2; QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            QualitySettings.antiAliasing = 4; g.cam.allowMSAA = true;
+            Population.I.pedTarget = 24; Population.I.trafficTarget = 10;
+            Hava.forceState = 0; Gece.forceMin = 17 * 60;
+            follow = false;
+            List<Vehicle> biz = new List<Vehicle>();
+            Vector3 X = Vector3.right, Z = Vector3.forward, U = Vector3.up;
+
+            // 1-2: sehir manzarasi (gun batimi / gunduz)
+            Vector3 mid = City.Node(3, 3);
+            yield return W(4f);
+            yield return Cek("a_sehir", 3f, 62f, (t, dt) => { Vector3 c = mid + new Vector3(-150f + t * 22f, 62f + t * 3f, -190f + t * 26f); Cam(c, mid + new Vector3(10f, 32f, 20f)); });
+            Gece.forceMin = 13 * 60; yield return W(3f);
+            yield return Cek("b_cadde", 3.6f, 66f, (t, dt) => { Vector3 c = City.Node(3, 0) + new Vector3(0f, 34f - t * 7.5f, 10f + t * 42f); Cam(c, c + new Vector3(0f, -9f + t * 1.6f, 40f)); });
+
+            // 3: caddede hizli araba
+            List<Vector3> duz = new List<Vector3> { City.Node(3, 1) + new Vector3(3.5f, 0f, -20f), City.Node(3, 6) + new Vector3(3.5f, 0f, 40f) };
+            Vehicle v1 = Araba("k_s_countach", new ModData { paint = 2, finish = 1 }, duz[0], Z);
+            biz.Add(v1); Bin(v1); yield return W(2f);
+            Oyuncu o1 = new Oyuncu { v = v1, yol = duz, s = 0f, hiz = 30f };
+            yield return Cek("c_gaz", 2.4f, 58f, (t, dt) => { YolAc(biz, v1.transform.position + Z * 14f, 16f); Sur(o1, dt); Vector3 p = v1.transform.position; float k = Mathf.Clamp01(t / 2.4f); Cam(p + new Vector3(-2.6f + k * 4.6f, 0.75f + k * 0.5f, 6.6f - k * 0.6f), p + new Vector3(0f, 0.65f, 0f)); });
+
+            // 4: drift
+            Vehicle v2 = Araba("k_s_r34", new ModData { paint = 8, finish = 1, spoiler = 3, kit = 1, smoke = 0, tire = 2 }, City.MeetC + new Vector3(-10f, 0f, -25f), X);
+            biz.Add(v2); Bin(v2); yield return W(2.5f);
+            float a = 0f; Vector3 dc = v2.transform.position;
+            yield return Cek("d_drift", 2.6f, 56f, (t, dt) =>
+            {
+                YolAc(biz, dc, 45f);
+                a += dt * 1.9f; Vector3 yc = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                Vector3 vel = yc * 15f; vel.y = Mathf.Clamp(v2.rb.velocity.y, -6f, 2f); v2.rb.velocity = vel;
+                v2.transform.rotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg + 38f, 0f); v2.rb.angularVelocity = Vector3.zero;
+                v2.throttle = 1f; v2.handbrake = 1f; v2.steer = -1f; v2.health = 1000f;
+                Vector3 p = v2.transform.position, dis = Vector3.Cross(U, yc);
+                Cam(p - dis * 5.4f + yc * 3.4f + U * 0.8f, p + U * 0.55f);
+            }, 45);
+            v2.handbrake = 0f; v2.throttle = 0f;
+
+            // 5: modifiye (ayni araba, parca parca)
+            Gece.forceMin = 13 * 60;
+            Vector3 mp0 = City.MeetC + new Vector3(18f, 0f, 14f);
+            Vehicle v3 = Araba("k_s_gt500", null, mp0, Z);
+            biz.Add(v3); yield return W(2f);
+            v3.rb.isKinematic = true;
+            ModData[] md = {
+                new ModData(), new ModData { paint = 0, finish = 1 }, new ModData { paint = 3, finish = 1 }, new ModData { paint = 7, finish = 3 },
+                new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4 }, new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 1 },
+                new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 3, spoiler = 3, spoilerMat = 1 }, new ModData { paint = 10, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 3, spoiler = 4, spoilerMat = 1, tint = 3 } };
+            int son = -1;
+            yield return Cek("e_modifiye", 4.6f, 50f, (t, dt) =>
+            {
+                YolAc(biz, mp0, 22f);
+                int k = Mathf.Clamp((int)(t / 0.56f), 0, md.Length - 1);
+                if (k != son) { son = k; CarMods.Apply(v3, md[k]); if (v3.lodGroup != null) v3.lodGroup.ForceLOD(0); }
+                float an = (200f + t * 38f) * Mathf.Deg2Rad; Vector3 p = v3.transform.position;
+                Cam(p + new Vector3(Mathf.Sin(an) * 6.2f, 1.5f, Mathf.Cos(an) * 6.2f), p + U * 0.55f);
+            });
+
+            // 6: gece + yagmur + neon
+            Gece.forceMin = 23 * 60; Hava.forceState = 2; yield return W(7f);
+            List<Vector3> gy = new List<Vector3> { City.Node(1, 3) + new Vector3(-10f, 0f, -3.5f), City.Node(6, 3) + new Vector3(30f, 0f, -3.5f) };
+            Vehicle v4 = Araba("k_s_vgt", new ModData { paint = 15, finish = 1, neon = 8, head = 0 }, gy[0], X);
+            biz.Add(v4); Bin(v4); yield return W(2f);
+            Oyuncu o4 = new Oyuncu { v = v4, yol = gy, hiz = 24f };
+            yield return Cek("f_gece", 4.4f, 60f, (t, dt) => { YolAc(biz, v4.transform.position + X * 14f, 16f); Sur(o4, dt); Vector3 p = v4.transform.position; float k = Mathf.Clamp01(t / 4.4f); float an = (150f - 125f * Mathf.SmoothStep(0f, 1f, k)) * Mathf.Deg2Rad; Cam(p + new Vector3(-Mathf.Cos(an) * -6f, 1.3f, -Mathf.Sin(an) * 6f), p + U * 0.6f); });
+
+            // 7: dag yolu
+            Hava.forceState = 0; Gece.forceMin = 14 * 60; yield return W(4f);
+            List<Vector3> mp = City.mountain.pts; int bas = mp.Count / 2;
+            List<Vector3> dag = mp.GetRange(bas, Mathf.Min(40, mp.Count - bas));
+            Vehicle v5 = Araba("k_s_c8", new ModData { paint = 3, finish = 0 }, dag[0], dag[1] - dag[0]);
+            biz.Add(v5); Bin(v5); yield return W(4f);
+            Oyuncu o5 = new Oyuncu { v = v5, yol = dag, hiz = 21f, yan = 1.5f };
+            Vector3 kp = Vector3.zero;
+            yield return Cek("g_dag", 2.4f, 64f, (t, dt) => { YolAc(biz, v5.transform.position, 25f); Sur(o5, dt); Vector3 p = v5.transform.position, f = v5.transform.forward; Vector3 h = p - f * 7f + v5.transform.right * 1.6f + U * 2.6f; kp = kp == Vector3.zero ? h : Vector3.Lerp(kp, h, 0.35f); Cam(kp, p + f * 4f + U * 1.1f); });
+
+            // 8: polis takibi
+            Population.I.pedTarget = 24;
+            List<Vector3> py = new List<Vector3> { City.Node(2, 5) + new Vector3(-3.5f, 0f, 30f), City.Node(2, 0) + new Vector3(-3.5f, 0f, 10f) };
+            Vehicle v6 = Araba("k_s_roma", new ModData { paint = 0, finish = 1 }, py[0], -Z);
+            Vehicle p1 = Araba(CarLib.PoliceCars[0].model, null, py[0] + Z * 11f + X * 2.4f, -Z), p2 = Araba(CarLib.PoliceCars[1].model, null, py[0] + Z * 15f - X * 1.6f, -Z);
+            biz.Add(v6); biz.Add(p1); biz.Add(p2); Bin(v6); yield return W(3f);
+            p1.sirenOn = 1f; p2.sirenOn = 1f;
+            Oyuncu o6 = new Oyuncu { v = v6, yol = py, s = 20f, hiz = 25f }, q1 = new Oyuncu { v = p1, yol = py, s = 9f, hiz = 25.6f, yan = -2.2f }, q2 = new Oyuncu { v = p2, yol = py, s = 4f, hiz = 26f, yan = 1.8f };
+            yield return Cek("h_polis", 2.4f, 62f, (t, dt) => { YolAc(biz, v6.transform.position - Z * 14f, 18f); YolAc(biz, p1.transform.position, 9f); Sur(o6, dt); Sur(q1, dt); Sur(q2, dt); p1.sirenOn = 1f; p2.sirenOn = 1f; Vector3 p = v6.transform.position; Cam(p + new Vector3(1.9f - t * 0.8f, 1.15f, -6.4f), p + new Vector3(-0.2f, 0.75f, 3f)); });
+
+            // 9: araba bulusmasi
+            Gece.forceMin = 17 * 60 + 5; yield return W(3f);
+            string[] sira = { "k_s_countach", "k_s_r34", "k_s_roma", "k_s_gt500", "k_s_vgt", "k_s_c8", "k_s_e92", "k_s_m1" };
+            int[] renk = { 2, 8, 0, 10, 13, 3, 12, 5 };
+            Vector3 b0 = City.MeetC + new Vector3(-38f, 0f, 14f);
+            YolAc(new List<Vehicle>(), City.MeetC, 90f);
+            List<Vehicle> dizi = new List<Vehicle>();
+            for (int i = 0; i < sira.Length; i++) dizi.Add(Araba(sira[i], new ModData { paint = renk[i], finish = 1 }, b0 + X * (i * 4.2f), Quaternion.Euler(0f, 205f, 0f) * Z));
+            yield return W(3f);
+            yield return Cek("i_bulusma", 3.8f, 60f, (t, dt) => { YolAc(dizi, b0 + X * 15f, 40f); Vector3 c = b0 + new Vector3(-5f + t * 7f, 1.7f, -8.2f); Cam(c, c + new Vector3(5.5f, -0.75f, 8.4f)); });
+
+            // 10: kapanis, kahraman araba
+            Vehicle v7 = dizi[0];
+            foreach (Vehicle z in dizi) if (z != v7) z.gameObject.SetActive(false);
+            v7.transform.position += new Vector3(24f, 0f, 0f);
+            yield return W(2f);
+            yield return Cek("j_final", 6.8f, 46f, (t, dt) => { YolAc(dizi, v7.transform.position, 30f); float an = (165f + t * 11f) * Mathf.Deg2Rad; Vector3 p = v7.transform.position; Cam(p + new Vector3(Mathf.Sin(an) * 7.6f, 1.05f, Mathf.Cos(an) * 7.6f), p + U * 1.15f); });
+            L("reklam cekimi bitti");
         }
 
         IEnumerator ArabalarTest()

@@ -111,6 +111,13 @@ jobs:
           chmod +x "$EXE"
           mkdir -p shots
           export LIBGL_ALWAYS_SOFTWARE=1
+          if [ "${{ inputs.mod }}" = "reklam" ]; then
+            sudo apt-get install -y -qq ffmpeg > /dev/null
+            timeout 4800 xvfb-run -a -s "-screen 0 1080x1920x24" "$EXE" -tour -reklam -shotdir "$PWD/shots" -screen-width 1080 -screen-height 1920 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
+            for d in kareler/*/; do n=$(basename "$d"); ffmpeg -loglevel error -y -framerate 30 -i "$d%04d.jpg" -c:v libx264 -crf 14 -preset fast -pix_fmt yuv420p "shots/$n.mp4" || true; done
+            ls -la shots
+            exit 0
+          fi
           if [ "${{ inputs.mod }}" = "spoyler" ] || [ "${{ inputs.mod }}" = "kit" ] || [ "${{ inputs.mod }}" = "dunya" ] || [ "${{ inputs.mod }}" = "logo" ] || [ "${{ inputs.mod }}" = "yeni" ] || [ "${{ inputs.mod }}" = "modifiye" ] || [ "${{ inputs.mod }}" = "ceyo" ] || [ "${{ inputs.mod }}" = "gorunum" ] || [ "${{ inputs.mod }}" = "harita" ] || [ "${{ inputs.mod }}" = "haritayap" ] || [ "${{ inputs.mod }}" = "arabalar" ] || [ "${{ inputs.mod }}" = "kayit" ] || [ "${{ inputs.mod }}" = "kalite" ] || [ "${{ inputs.mod }}" = "perf" ]; then
             timeout 2400 xvfb-run -a -s "-screen 0 800x450x24" "$EXE" -tour -${{ inputs.mod }} -shotdir "$PWD/shots" -screen-width 800 -screen-height 450 -screen-fullscreen 0 -force-glcore -logFile "$PWD/shots/player.log" || echo "cikis kodu $?"
             ls shots | wc -l

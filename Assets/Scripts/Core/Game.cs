@@ -542,7 +542,7 @@ namespace Kirvana
 
         /// <summary>Tam ekran efektleri (parlama, HDR) kaldirabilen ekran karti mi? Orta sinif telefonlarda (Adreno 6xx/710/720, Mali-G5x/6x) ULTRA'yi 20 FPS'e dusuruyordu.</summary>
         public static bool telefonGibi;       // olcum: bilgisayarda telefon ayarini dene
-        static int guclu = -1;
+        public static int guclu = -1;
         public static bool GucluGpu
         {
             get
