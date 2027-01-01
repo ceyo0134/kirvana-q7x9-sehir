@@ -31,6 +31,9 @@ namespace Kirvana
             init = false;
         }
 
+        /// <summary>Kamera arabanin icinde mi (ses boguklasir).</summary>
+        public static bool Icerde { get { return Game.I != null && Game.I.rig != null && Game.I.rig.glassCar != null; } }
+
         void LateUpdate()
         {
             Game g = Game.I;

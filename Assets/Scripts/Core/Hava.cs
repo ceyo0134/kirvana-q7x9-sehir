@@ -62,16 +62,8 @@ namespace Kirvana
             r.sharedMaterial = Mats.Fade(new Color(0.8f, 0.85f, 0.95f, 0.35f));
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ps.Play();
-            // yagmur sesi: yumusatilmis gurultu
-            int sr = 22050;
-            float[] d = new float[sr * 2];
-            System.Random rnd = new System.Random(5);
-            float lp = 0f;
-            for (int i = 0; i < d.Length; i++) { float n = (float)rnd.NextDouble() * 2f - 1f; lp += (n - lp) * 0.25f; d[i] = lp * 0.6f; }
-            AudioClip c = AudioClip.Create("yagmur", d.Length, 1, sr, false);
-            c.SetData(d, 0);
             rainSnd = go.AddComponent<AudioSource>();
-            rainSnd.clip = c; rainSnd.loop = true; rainSnd.volume = 0f; rainSnd.spatialBlend = 0f;
+            rainSnd.clip = Sfx.Clip("uzun_yagmur"); rainSnd.loop = true; rainSnd.volume = 0f; rainSnd.spatialBlend = 0f;
             rainSnd.Play();
         }
 
@@ -98,7 +90,7 @@ namespace Kirvana
                 bool covered = g.cam.transform.position.y < 13f && Mathf.Abs(g.cam.transform.position.x - City.GarageC.x) < 28f && Mathf.Abs(g.cam.transform.position.z - City.GarageC.z) < 28f;
                 em.rateOverTime = covered ? 0f : Rain * (Game.QualityLevel() == 0 ? 600f : 1400f);
             }
-            if (rainSnd != null) rainSnd.volume = Rain * 0.35f * (g.state == GameState.Title ? 0.3f : 1f);
+            if (rainSnd != null) rainSnd.volume = Rain * (g.inCar ? 0.4f : 0.65f) * (g.state == GameState.Title ? 0.3f : 1f);
         }
     }
 }

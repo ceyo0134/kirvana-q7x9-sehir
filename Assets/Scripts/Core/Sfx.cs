@@ -1,195 +1,109 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Kirvana
 {
-    /// <summary>Tum sesler kodla uretilir (telifli ses yok).</summary>
+    /// <summary>Oyunun sesleri: Resources/Ses icindeki gercek kayitlar (kaynaklar: Assets/Resources/Ses/KAYNAKLAR.txt).</summary>
     public static class Sfx
     {
-        public static AudioClip engine, siren, horn, crash, punch, pickup, pass, fail, wasted, gun, boom, cash, ring, shutter;
+        public static AudioClip siren, horn, hornAir, crash, punch, pickup, pass, fail, wasted, gun, boom, cash, ring, shutter;
+        static AudioClip[] guns, crashes, knocks, punches, steps, pops;
         static AudioSource ui;
-        const int SR = 22050;
+        static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
+        static AudioSource[] pool;
+        static int sonra;
+        static float sonCarpma;
 
-        static float Saw(float ph) { return 2f * (ph - Mathf.Floor(ph + 0.5f)); }
+        public static AudioClip Clip(string n)
+        {
+            AudioClip c;
+            if (clips.TryGetValue(n, out c) && c != null) { if (c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData(); return c; }
+            c = Resources.Load<AudioClip>("Ses/" + n);
+            if (c == null) Debug.LogWarning("ses yok: " + n);
+            else if (c.loadState == AudioDataLoadState.Unloaded) c.LoadAudioData();
+            clips[n] = c;
+            return c;
+        }
+
+        static AudioClip[] Dizi(string n, int k) { AudioClip[] a = new AudioClip[k]; for (int i = 0; i < k; i++) a[i] = Clip(n + i); return a; }
 
         public static void Init(GameObject host)
         {
             ui = host.AddComponent<AudioSource>();
             ui.spatialBlend = 0f;
-            System.Random r = new System.Random(3);
-            // motor: 1 sn dongu, temel frekans 55 Hz, harmonikler + gurultu
+            pool = new AudioSource[14];
+            for (int i = 0; i < pool.Length; i++)
             {
-                int n = SR;
-                float[] d = new float[n];
-                float lp = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float s = Saw(t * 55f) * 0.5f + Saw(t * 110f) * 0.25f + Mathf.Sin(t * 2f * Mathf.PI * 27.5f) * 0.4f;
-                    float nz = (float)r.NextDouble() * 2f - 1f;
-                    lp += (nz - lp) * 0.08f;
-                    s += lp * 0.6f;
-                    s *= 0.8f + 0.2f * Mathf.Sin(t * 2f * Mathf.PI * 13.75f);
-                    d[i] = Mathf.Clamp(s * 0.45f, -1f, 1f);
-                }
-                engine = Make("motor", d);
+                GameObject go = new GameObject("ses_" + i);
+                go.transform.SetParent(host.transform, false);
+                AudioSource a = go.AddComponent<AudioSource>();
+                a.playOnAwake = false; a.spatialBlend = 1f; a.minDistance = 7f; a.maxDistance = 90f; a.rolloffMode = AudioRolloffMode.Linear; a.dopplerLevel = 0f;
+                pool[i] = a;
             }
-            // siren: iki tonlu wail
-            {
-                int n = SR * 2;
-                float[] d = new float[n];
-                float ph = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float f = 700f + 450f * (0.5f - 0.5f * Mathf.Cos(t * Mathf.PI));
-                    ph += f / SR;
-                    d[i] = (Mathf.Sin(ph * 2f * Mathf.PI) * 0.6f + Saw(ph) * 0.2f) * 0.55f;
-                }
-                siren = Make("siren", d);
-            }
-            // korna
-            {
-                int n = (int)(SR * 0.6f);
-                float[] d = new float[n];
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float env = Mathf.Min(1f, t * 40f) * Mathf.Min(1f, (0.6f - t) * 20f);
-                    d[i] = (Mathf.Sign(Mathf.Sin(t * 2f * Mathf.PI * 392f)) * 0.3f + Mathf.Sign(Mathf.Sin(t * 2f * Mathf.PI * 494f)) * 0.3f) * env * 0.5f;
-                }
-                horn = Make("korna", d);
-            }
-            // carpma
-            {
-                int n = (int)(SR * 0.5f);
-                float[] d = new float[n];
-                float lp = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float nz = (float)r.NextDouble() * 2f - 1f;
-                    lp += (nz - lp) * 0.25f;
-                    d[i] = (lp * 0.9f + Mathf.Sin(t * 2f * Mathf.PI * 60f) * 0.5f) * Mathf.Exp(-t * 9f);
-                }
-                crash = Make("carpma", d);
-            }
-            // yumruk
-            {
-                int n = (int)(SR * 0.18f);
-                float[] d = new float[n];
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    d[i] = (((float)r.NextDouble() * 2f - 1f) * 0.6f + Mathf.Sin(t * 2f * Mathf.PI * 110f)) * Mathf.Exp(-t * 30f) * 0.8f;
-                }
-                punch = Make("yumruk", d);
-            }
-            // silah sesi
-            {
-                int n = (int)(SR * 0.35f);
-                float[] d = new float[n];
-                float lp = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float nz = (float)r.NextDouble() * 2f - 1f;
-                    lp += (nz - lp) * 0.5f;
-                    d[i] = (lp * 1.2f + Mathf.Sin(t * 2f * Mathf.PI * 140f * Mathf.Exp(-t * 8f)) * 0.6f) * Mathf.Exp(-t * 18f);
-                    d[i] = Mathf.Clamp(d[i], -1f, 1f);
-                }
-                gun = Make("silah", d);
-            }
-            // patlama
-            {
-                int n = (int)(SR * 1.6f);
-                float[] d = new float[n];
-                float lp = 0f, lp2 = 0f;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float nz = (float)r.NextDouble() * 2f - 1f;
-                    lp += (nz - lp) * 0.12f;
-                    lp2 += (lp - lp2) * 0.2f;
-                    d[i] = Mathf.Clamp((lp2 * 3f + Mathf.Sin(t * 2f * Mathf.PI * 45f) * 0.5f) * Mathf.Exp(-t * 2.5f), -1f, 1f);
-                }
-                boom = Make("patlama", d);
-            }
-            cash = Arp("kasa", new float[] { 1319f, 1760f, 2093f, 2637f }, 0.07f);
-            pickup = Arp("para", new float[] { 880f, 1175f, 1568f }, 0.08f);
-            pass = Arp("gorev", new float[] { 523f, 659f, 784f, 1047f, 1319f }, 0.13f);
-            fail = Arp("basarisiz", new float[] { 440f, 349f, 262f }, 0.22f);
-            wasted = Arp("oldun", new float[] { 220f, 196f, 165f, 131f }, 0.3f);
-            // telefon zili: iki tonlu titresim
-            {
-                int n = (int)(SR * 0.9f);
-                float[] d = new float[n];
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float on = (t < 0.38f || (t > 0.48f && t < 0.86f)) ? 1f : 0f;
-                    float f = Mathf.Repeat(t * 22f, 1f) < 0.5f ? 1320f : 1660f;
-                    d[i] = Mathf.Sin(t * 2f * Mathf.PI * f) * 0.32f * on;
-                }
-                ring = Make("zil", d);
-            }
-            // deklansor: kisa gurultu patlamasi + tik
-            {
-                int n = (int)(SR * 0.18f);
-                float[] d = new float[n];
-                System.Random r2 = new System.Random(9);
-                for (int i = 0; i < n; i++)
-                {
-                    float t = i / (float)SR;
-                    float nz = (float)r2.NextDouble() * 2f - 1f;
-                    float env = t < 0.02f ? 1f : (t > 0.08f && t < 0.1f ? 0.8f : Mathf.Exp(-t * 60f));
-                    d[i] = nz * env * 0.5f;
-                }
-                shutter = Make("deklansor", d);
-            }
+            guns = Dizi("silah_", 4); crashes = Dizi("carpma_", 4); knocks = Dizi("tok_", 5); punches = Dizi("yumruk_", 6); steps = Dizi("adim_", 8); pops = Dizi("egzoz_", 3);
+            gun = guns[0]; crash = crashes[0]; punch = punches[0];
+            horn = Clip("korna_0"); hornAir = Clip("korna_kamyon");
+            siren = Clip("siren"); boom = Clip("patlama");
+            pickup = Clip("para"); cash = Clip("kasa"); pass = Clip("gorev"); fail = Clip("basarisiz"); wasted = Clip("oldun");
+            ring = Clip("zil"); shutter = Clip("deklansor");
+            if (host.GetComponent<CevreSes>() == null) host.AddComponent<CevreSes>();
         }
 
-        static AudioClip Arp(string name, float[] notes, float len)
+        static AudioClip Sec(AudioClip[] a) { return a[Random.Range(0, a.Length)]; }
+        public static AudioClip Egzoz() { return Sec(pops); }
+
+        static void Cal(AudioClip c, Vector3 pos, float vol, float pitch)
         {
-            int per = (int)(SR * len);
-            float[] d = new float[per * notes.Length];
-            for (int k = 0; k < notes.Length; k++)
-                for (int i = 0; i < per; i++)
-                {
-                    float t = i / (float)SR;
-                    d[k * per + i] = (Mathf.Sin(t * 2f * Mathf.PI * notes[k]) * 0.5f + Mathf.Sin(t * 4f * Mathf.PI * notes[k]) * 0.15f) * Mathf.Exp(-t * 6f) * 0.6f;
-                }
-            return Make(name, d);
+            if (c == null || pool == null) return;
+            AudioSource a = null;
+            for (int i = 0; i < pool.Length; i++) { AudioSource x = pool[(sonra + i) % pool.Length]; if (x != null && !x.isPlaying) { a = x; sonra = (sonra + i + 1) % pool.Length; break; } }
+            if (a == null) { a = pool[sonra]; sonra = (sonra + 1) % pool.Length; }
+            if (a == null) return;
+            a.Stop();
+            a.transform.position = pos; a.clip = c; a.volume = vol; a.pitch = pitch;
+            a.Play();
         }
 
-        static AudioClip Make(string name, float[] d)
+        static bool Uzak(Vector3 pos)
         {
-            AudioClip c = AudioClip.Create(name, d.Length, 1, SR, false);
-            c.SetData(d, 0);
-            return c;
+            Camera cam = Game.I != null ? Game.I.cam : null;
+            return cam != null && (cam.transform.position - pos).sqrMagnitude > 90f * 90f;
         }
 
         public static void Play(AudioClip c, Vector3 pos, float vol = 1f)
         {
-            if (c == null) return;
-            Camera cam = Game.I != null ? Game.I.cam : null;
-            if (cam != null && Vector3.Distance(cam.transform.position, pos) > 80f) return;
+            if (c == null || Uzak(pos)) return;
+            if (c == crash)
+            {
+                if (Time.unscaledTime - sonCarpma < 0.12f) return;   // ayni kazada ust uste calmasin
+                sonCarpma = Time.unscaledTime;
+            }
             Erisim.Sound(c, pos);
-            AudioSource.PlayClipAtPoint(c, pos, vol);
+            float p = Random.Range(0.95f, 1.05f);
+            AudioClip k = c;
+            if (c == gun) k = Sec(guns);
+            else if (c == punch) k = Sec(punches);
+            else if (c == crash) k = vol < 0.38f ? Sec(knocks) : vol > 0.75f ? crashes[Random.Range(1, 4)] : crashes[Random.Range(0, 3)];
+            else if (c == horn) p = 1f;
+            Cal(k, pos, vol, p);
         }
+
+        /// <summary>Trafik kornasi: her araba ayni kornayi calmasin.</summary>
+        public static void TrafikKorna(Vector3 pos, float vol, bool agir)
+        {
+            if (Uzak(pos)) return;
+            Erisim.Sound(horn, pos);
+            Cal(agir ? hornAir : Clip("korna_" + Random.Range(0, 3)), pos, vol, Random.Range(0.93f, 1.07f));
+        }
+
+        public static void Adim(Vector3 pos, float vol) { Cal(Sec(steps), pos, vol, Random.Range(0.92f, 1.08f)); }
 
         /// <summary>Perdesi ayarli tek seferlik 3B ses (korna tipleri).</summary>
         public static void PlayPitch(AudioClip c, Vector3 pos, float vol, float pitch)
         {
-            if (c == null) return;
-            Camera cam = Game.I != null ? Game.I.cam : null;
-            if (cam != null && Vector3.Distance(cam.transform.position, pos) > 80f) return;
+            if (c == null || Uzak(pos)) return;
             Erisim.Sound(c, pos);
-            GameObject go = new GameObject("hornP");
-            go.transform.position = pos;
-            AudioSource a = go.AddComponent<AudioSource>();
-            a.clip = c; a.volume = vol; a.pitch = pitch; a.spatialBlend = 1f; a.minDistance = 6f; a.maxDistance = 60f;
-            a.Play();
-            Object.Destroy(go, c.length / Mathf.Max(0.2f, pitch) + 0.2f);
+            Cal(c, pos, vol, pitch);
         }
 
         public static void UI(AudioClip c, float vol = 1f)

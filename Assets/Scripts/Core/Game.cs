@@ -714,7 +714,7 @@ namespace Kirvana
             Vector3 pos = car.transform.position;
             float pt = m > 0 && m < CarMods.HornPitch.Length ? CarMods.HornPitch[m] : 1f;
             if (m == 0) { Sfx.Play(Sfx.horn, pos, 0.9f); return; }
-            Sfx.PlayPitch(Sfx.horn, pos, m == 4 ? 1f : 0.9f, pt);
+            Sfx.PlayPitch(m == 4 ? Sfx.hornAir : Sfx.horn, pos, m == 4 ? 1f : 0.9f, m == 4 ? 0.85f : pt);
             if (m == 3) StartCoroutine(SecondHorn(car));
         }
 
@@ -851,7 +851,11 @@ namespace Kirvana
             car = v;
             inCar = true;
             v.isParked = false;
+            bool kapali = v.def == null || (v.def.model != "p_motor" && v.def.model != "p_scooter" && v.def.model != "p_bisiklet");
+            bool duran = v.Speed < 1f;
             v.SetPlayer(true);
+            if (kapali) Sfx.Play(Sfx.Clip("kapi_kapa"), vp, 0.8f);
+            if (duran && v.engineOn && v.health > 0f && MotorSes.Tip(v.def) != null) Sfx.UI(Sfx.Clip("mars"), 0.45f);
             player.cc.enabled = false;
             player.body.gameObject.SetActive(false);
             rig.SnapBehind();
@@ -923,6 +927,7 @@ namespace Kirvana
             if (Blocked(side)) side = car.transform.position + Vector3.up * (car.roofY + 0.3f);
             Vehicle v = car;
             v.SetPlayer(false);
+            if (v.def == null || !v.def.model.StartsWith("p_") || v.def.mass > 1000f) Sfx.Play(Sfx.Clip("kapi_ac"), v.transform.position, 0.8f);
             lastCar = v;
             if (v.owned && !v.remote && v.def != null && Shops.Owned(v.def.model)) PlayerPrefs.SetString("ana_araba", v.def.model);   // ana araba
             car = null;

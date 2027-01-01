@@ -1144,7 +1144,6 @@ namespace Kirvana
         float prevThrottle, popT, popCd;
         Transform flameL, flameR;
         AudioSource popSrc;
-        static AudioClip popClip;
 
         public void Init(Vehicle veh)
         {
@@ -1766,7 +1765,7 @@ namespace Kirvana
                 flameR = Prims.Part(PrimitiveType.Cube, transform, new Vector3(0.35f, 0.36f, z), new Vector3(0.11f, 0.11f, 0.3f), fm).transform;
             }
             popT = Erisim.AllowFlash() ? 0.07f + UnityEngine.Random.value * 0.05f : 0f;   // epilepsi guvenli: alev yok, sadece ses
-            if (popClip == null) popClip = MakePop();
+            AudioClip popClip = Sfx.Egzoz();
             if (popSrc == null)
             {
                 popSrc = gameObject.AddComponent<AudioSource>();
@@ -1775,25 +1774,6 @@ namespace Kirvana
             }
             popSrc.pitch = UnityEngine.Random.Range(0.85f, 1.2f);
             popSrc.PlayOneShot(popClip, 0.55f * Ayarlar.volume);
-        }
-
-        static AudioClip MakePop()
-        {
-            int sr = 22050, n = (int)(sr * 0.11f);
-            float[] d = new float[n];
-            System.Random rnd = new System.Random(7);
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)sr;
-                float noise = (float)rnd.NextDouble() * 2f - 1f;
-                lp += (noise - lp) * 0.35f;
-                float env = Mathf.Exp(-t * 38f);
-                d[i] = Mathf.Clamp((lp * 0.9f + Mathf.Sin(t * 2f * Mathf.PI * 75f) * 0.6f) * env, -1f, 1f);
-            }
-            AudioClip c = AudioClip.Create("egzoz_patlama", n, 1, sr, false);
-            c.SetData(d, 0);
-            return c;
         }
 
         void OnDestroy()

@@ -390,7 +390,7 @@ namespace Kirvana
                 if (honkT > 2.5f && Game.I.rnd.NextDouble() < 0.01)
                 {
                     honkT = 0f;
-                    Sfx.Play(Sfx.horn, pos, 0.5f);
+                    Sfx.TrafikKorna(pos, 0.6f, false);
                 }
             }
             else honkT = 0f;

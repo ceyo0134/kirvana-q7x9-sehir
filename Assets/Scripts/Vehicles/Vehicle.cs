@@ -79,7 +79,8 @@ namespace Kirvana
         [System.NonSerialized] public CeyoCityCarGame.CeyoVehicleController ceyo;   // Ceyo Fizigi (deneysel, sadece oyuncu)
         [System.NonSerialized] public float ceyoIvme = 1f;
         float k, c, preload;
-        AudioSource engineSrc, sirenSrc;
+        AudioSource sirenSrc;
+        MotorSes motorSes;
         Material lightA, lightB;
         float flipTimer;
         public float lastHitTime = -10f;
@@ -372,16 +373,8 @@ namespace Kirvana
             lodForced = p ? 0 : -1;
             rb.interpolation = p ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             rb.collisionDetectionMode = p ? CollisionDetectionMode.ContinuousDynamic : CollisionDetectionMode.Discrete;
-            if (p && engineSrc == null)
-            {
-                engineSrc = gameObject.AddComponent<AudioSource>();
-                engineSrc.clip = Sfx.engine;
-                engineSrc.loop = true;
-                engineSrc.volume = 0.35f;
-                engineSrc.spatialBlend = 0f;
-                engineSrc.Play();
-            }
-            if (engineSrc != null) engineSrc.enabled = p;
+            if (p && motorSes == null) motorSes = MotorSes.Kur(this);
+            if (motorSes != null) motorSes.gameObject.SetActive(p);
             if (!p) { throttle = 0; steer = 0; brake = 0; handbrake = 1f; }
         }
 
@@ -760,13 +753,7 @@ namespace Kirvana
                 wheels[i].localRotation = Quaternion.Euler(0f, front[i] ? steerAngle : 0f, 0f) * Quaternion.Euler(0f, 0f, cb) * Quaternion.Euler(spin[i], 0f, 0f);
             }
             SkidTick(dt);
-            if (engineSrc != null && isPlayer)
-            {
-                float r = Mathf.Clamp01(Mathf.Abs(fwd) / def.maxSpeed);
-                float gearR = Mathf.Repeat(r * (gearCount > 0 ? gearCount : 5), 1f);
-                engineSrc.pitch = (0.55f + r * 0.9f + gearR * 0.35f + throttle * 0.08f) * enginePitchMul;
-                engineSrc.volume = engineOn && health > 0 ? (0.22f + Mathf.Abs(throttle) * 0.18f) * engineVolMul : 0f;
-            }
+            if (motorSes != null && isPlayer) motorSes.Tick(fwd, dt);
             if (isPlayer)
             {
                 bool fl = nitroIn && nitro > 0f && engineOn;

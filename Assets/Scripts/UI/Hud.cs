@@ -2032,7 +2032,7 @@ namespace Kirvana
             Vehicle cv = Game.I != null ? Game.I.car : null;
             if (cv == null) return;
             float pt = mode > 0 && mode < CarMods.HornPitch.Length ? CarMods.HornPitch[mode] : 1f;
-            Sfx.PlayPitch(Sfx.horn, cv.transform.position, 0.9f, pt);
+            Sfx.PlayPitch(mode == 4 ? Sfx.hornAir : Sfx.horn, cv.transform.position, 0.9f, mode == 4 ? 0.85f : pt);
             if (mode == 3) Sfx.PlayPitch(Sfx.horn, cv.transform.position, 0.8f, 1.26f);
         }
 

@@ -1,0 +1,15 @@
+CEYO CITY - SES KAYNAKLARI
+
+motor_r4_*, motor_dizel, mars, kapi_*, adim_*, tok_*, yumruk_*, carpma_0/1, korna_1/2, siren, ruzgar, uzun_sehir, uzun_yagmur
+  Freesound / OpenGameArt kayitlari, CC0 1.0 (derleyen: github.com/CodyBrat/gta-india)
+korna_0, korna_kamyon, lastik, carpma_2/3, uzun_gece
+  Freesound kayitlari, CC0 1.0: 885371, 637923 (kyles), 71736 (audible-edge), 237375 (squareal), 592388 (magnuswaker), 522299
+  (derleyen: github.com/SaadAhmed1122/sakrandgame)
+silah_*, egzoz_*, patlama, deklansor
+  BigSoundBank ve Freesound kayitlari, CC0 1.0 (derleyen: github.com/fishcrew-86/harbor-heat-86); patlama: "100 CC0 SFX", CC0 1.0
+turbo
+  Freesound kaydi, CC0 1.0 (github.com/theworker02/car-engine-sound-library)
+para, kasa, gorev, basarisiz, oldun, zil
+  Kenney (kenney.nl), CC0 1.0
+motor_v8/v12/lfa/gt3/f136/i6/boxer/i4_*
+  engine-sim motor fizik simulasyonu (AngeTheGreat, MIT lisansi, github.com/ange-yaghi/engine-sim); render: github.com/elwinchia/tesla-pi (BSD-3-Clause)
