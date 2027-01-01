@@ -3079,7 +3079,6 @@ namespace Kirvana
             float y = a.y;
             Shadow(new Rect(a.x, y, a.width, 50 * S), "Bu özellikler deneme aşamasında: bozuk olabilir! Online odada da çalışır; bazıları (römork, ragdoll) sadece senin ekranında görünür.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.75f, 0.35f));
             y += 56 * S;
-            ToggleRow(a, ref y, "Kokpit kamerası", PlayerPrefs.GetInt("beta_kokpit", 0) == 1, () => Beta.Toggle("beta_kokpit"));
             ToggleRow(a, ref y, "Ragdoll (sert kazada fırlama)", PlayerPrefs.GetInt("beta_ragdoll", 0) == 1, () => Beta.Toggle("beta_ragdoll"));
             ToggleRow(a, ref y, "Su fiziği (denize girebilme)", PlayerPrefs.GetInt("beta_su", 0) == 1, () => Beta.Toggle("beta_su"));
             ToggleRow(a, ref y, "Römork", PlayerPrefs.GetInt("beta_romork", 0) == 1, () => Beta.Toggle("beta_romork"));

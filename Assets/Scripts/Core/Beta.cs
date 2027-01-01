@@ -11,7 +11,6 @@ namespace Kirvana
     public class Beta : MonoBehaviour
     {
         public static Beta I;
-        public static bool Cockpit { get { return PlayerPrefs.GetInt("beta_kokpit", 0) == 1; } }
         public static bool Ragdoll { get { return PlayerPrefs.GetInt("beta_ragdoll", 0) == 1; } }
         public static bool Water { get { return PlayerPrefs.GetInt("beta_su", 0) == 1; } }
         public static bool Trailer { get { return PlayerPrefs.GetInt("beta_romork", 0) == 1; } }
@@ -25,23 +24,17 @@ namespace Kirvana
         GameObject trailer; Vehicle trailerCar;
         public static Rect trailerBtn = new Rect(-1, -1, 0, 0);
 
-        void Awake() { I = this; }
+        void Awake()
+        {
+            I = this;
+            // eski beta kokpiti kalkti: acik birakmis olanlar yeni ic kameraya gecer
+            if (PlayerPrefs.GetInt("beta_kokpit", 0) == 1) { PlayerPrefs.DeleteKey("beta_kokpit"); if (!CameraRig.inside) CameraRig.ToggleInside(); PlayerPrefs.Save(); }
+        }
 
         void LateUpdate()
         {
             Game g = Game.I;
             if (g == null || g.city == null || g.cam == null) return;
-            // kokpit kamerasi
-            if (Cockpit && g.inCar && g.car != null && g.state == GameState.Playing && rag == null)
-            {
-                Vehicle v = g.car;
-                Vector3 eye = v.transform.TransformPoint(new Vector3(-v.width * 0.18f, v.roofY * 0.78f, v.length * 0.04f));
-                g.cam.transform.position = eye;
-                g.cam.transform.rotation = Quaternion.LookRotation(v.transform.forward, v.transform.up);
-                g.cam.nearClipPlane = 0.05f;
-                g.cam.fieldOfView = 72f;
-            }
-            else if (g.cam.nearClipPlane < 0.1f) g.cam.nearClipPlane = 0.3f;
             // ragdoll kamera takibi
             if (rag != null)
             {
