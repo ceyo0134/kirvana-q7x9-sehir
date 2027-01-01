@@ -1098,6 +1098,7 @@ public static class KirvanaBuild
         {
             if (alphaMode[i] != 0 || area[i] <= 0f || wheelA[i] > area[i] * 0.15f) continue;
             string l = mats[i].name.ToLowerInvariant();
+            if (l.Contains("_ic_") || l.EndsWith("_opak")) continue;      // ic mekan malzemesi boya olamaz
             float s = area[i];
             bool good = Has(l, PaintGood);
             if (good && !Has(l, GoodVeto)) s *= 3f;
@@ -1561,7 +1562,7 @@ public static class KirvanaBuild
         };
         GameObject m = ImportPeople("Assets/People/erkek.fbx");
         GameObject w = ImportPeople("Assets/People/kadin.fbx");
-        palColors.Clear();
+        palColors.Clear(); palBolge.Clear(); insanParca.Clear();
         palTex = new Texture2D(16, 16, TextureFormat.RGBA32, false, PalLinear);
         palTex.filterMode = FilterMode.Point;
         palTex.wrapMode = TextureWrapMode.Clamp;
@@ -1590,6 +1591,8 @@ public static class KirvanaBuild
         palTex.SetPixels(pc);
         palTex.Apply(false, false);
         EditorUtility.SetDirty(palTex);
+        File.WriteAllText("Assets/Resources/insan_parca.txt", string.Join("\n", insanParca.ToArray()));
+        AssetDatabase.ImportAsset("Assets/Resources/insan_parca.txt");
         Log(n + " yaya modeli olusturuldu, palet renk: " + palColors.Count);
     }
 
@@ -1597,7 +1600,22 @@ public static class KirvanaBuild
     static Texture2D palTex;
     static Material palMat;
 
-    static int PalIndex(Material m)
+    static readonly List<string> palBolge = new List<string>();
+    static readonly List<string> insanParca = new List<string>();
+    /// <summary>Karakter ozellestirme icin: bu malzeme hangi bolge? ten / sac / ust / alt / ayak ("" = degismez)</summary>
+    static string InsanBolge(string parca, string mat)
+    {
+        string m = mat.ToLowerInvariant(), p = parca.ToLowerInvariant();
+        if (m.Contains("skin")) return "ten";
+        if (m.Contains("hair") || m.Contains("moustache")) return "sac";
+        if (m.Contains("metal") || m.Contains("gold") || m.Contains("earring") || m.Contains("eye") || m.Contains("visor") || m.Contains("light_") || m.Contains("tie")) return "";
+        if (p.Contains("_body")) return "ust";
+        if (p.Contains("_legs")) return "alt";
+        if (p.Contains("_feet")) return "ayak";
+        return "";
+    }
+
+    static int PalIndex(Material m, string bolge = "")
     {
         Color c = m != null ? m.color : Color.gray;
         if (m != null && m.mainTexture != null)
@@ -1620,10 +1638,11 @@ public static class KirvanaBuild
         for (int i = 0; i < palColors.Count; i++)
         {
             Color o = palColors[i];
+            if (palBolge[i] != bolge) continue;
             if (Mathf.Abs(o.r - c.r) + Mathf.Abs(o.g - c.g) + Mathf.Abs(o.b - c.b) < 0.01f) return i;
         }
         if (palColors.Count >= 256) return 0;
-        palColors.Add(c);
+        palColors.Add(c); palBolge.Add(bolge);
         return palColors.Count - 1;
     }
 
@@ -1645,6 +1664,7 @@ public static class KirvanaBuild
         List<Vector2> U = new List<Vector2>();
         List<BoneWeight> W = new List<BoneWeight>();
         List<int> T = new List<int>();
+        Dictionary<string, Dictionary<int, int>> bolgeler = new Dictionary<string, Dictionary<int, int>>();
         foreach (SkinnedMeshRenderer r in rs)
         {
             Mesh m = r.sharedMesh;
@@ -1672,7 +1692,14 @@ public static class KirvanaBuild
             Material[] mm = r.sharedMaterials;
             for (int sub = 0; sub < m.subMeshCount; sub++)
             {
-                int pi = PalIndex(sub < mm.Length ? mm[sub] : null);
+                string bl = sub < mm.Length && mm[sub] != null ? InsanBolge(r.name, mm[sub].name) : "";
+                int pi = PalIndex(sub < mm.Length ? mm[sub] : null, bl);
+                if (bl != "")
+                {
+                    Dictionary<int, int> bd;
+                    if (!bolgeler.TryGetValue(bl, out bd)) { bd = new Dictionary<int, int>(); bolgeler[bl] = bd; }
+                    int eski; bd.TryGetValue(pi, out eski); bd[pi] = eski + m.GetTriangles(sub).Length;
+                }
                 Vector2 uv = new Vector2((pi % 16 + 0.5f) / 16f, (pi / 16 + 0.5f) / 16f);
                 Dictionary<int, int> vmap = new Dictionary<int, int>();
                 int[] tri = m.GetTriangles(sub);
@@ -1697,6 +1724,15 @@ public static class KirvanaBuild
                 }
             }
         }
+        // en buyuk parca once: renk ona gore secilir
+        string satir = name;
+        foreach (KeyValuePair<string, Dictionary<int, int>> kv in bolgeler)
+        {
+            List<KeyValuePair<int, int>> sirali = new List<KeyValuePair<int, int>>(kv.Value);
+            sirali.Sort((p1, p2) => p2.Value.CompareTo(p1.Value));
+            satir += " " + kv.Key + "=" + string.Join(",", sirali.ConvertAll(z => z.Key.ToString()).ToArray());
+        }
+        insanParca.Add(satir);
         Mesh merged = new Mesh();
         merged.name = name + "_govde";
         merged.indexFormat = V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;

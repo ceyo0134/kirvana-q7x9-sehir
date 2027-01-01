@@ -21,7 +21,7 @@ public class LauncherDoku : AssetPostprocessor
 
 public static class LauncherBuild
 {
-    public const string Surum = "1.0";
+    public const string Surum = "1.1";
     public const string SurumAndroid = "1.0";
 
     public static void Windows() { Yap(BuildTarget.StandaloneWindows64, "build/StandaloneWindows64/CeyoLauncher.exe"); }

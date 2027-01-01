@@ -1,6 +1,6 @@
-FPS arttı: şehirde çizilen yük 7 kat azaldı
-Ultra kalitesi orta seviye telefonlar için hafifletildi
-Binalara, ağaçlara ve arabalara uzak model eklendi
-Telefona da Ceyo Launcher geldi: bilgisayardakiyle aynı
-Launcher ile eski sürüme dön, istediğinde yenisine geç
-Hesap ve online güvenliği düzeltmesi
+Her arabanın kendi iç mekânı ve doğru yerde iç kamera
+Direksiyon kendi modelinden döner, eller direksiyonu tutar
+Telefona Karakter uygulaması geldi: kişi, ten, saç ve kıyafet rengi
+Tüm sesler yenilendi, her arabanın motor sesi ayrı
+Geri geri giden 8 araç düzeltildi
+Araba rengi ve kayıt hataları giderildi

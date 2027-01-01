@@ -24,16 +24,17 @@ namespace Kirvana
             body = Person.Create(transform, new System.Random(42), "player");
         }
 
-        bool ozelBody;
-        /// <summary>Kurucu (ceyo0134) girince oyuncu karakteri ozel karaktere doner; cikinca geri.</summary>
+        string bodyKod = "~";
+        /// <summary>Oyuncunun gorunusu: herkeste kendi ozellestirmesi, kurucuda karakter dolabindan sectigi karakter.</summary>
         void CheckBody()
         {
-            bool want = Account.I != null && Account.I.IsFounder && Person.HasOzel;
-            if (want == ozelBody && body != null) return;
-            ozelBody = want;
+            bool fnd = Account.I != null && Account.I.IsFounder;
+            string want = (fnd ? "K" : "O") + Karakter.Ben;
+            if (want == bodyKod && body != null) return;
+            bodyKod = want;
             bool vis = body == null || body.gameObject.activeSelf;
             if (body != null) Destroy(body.gameObject);
-            body = Person.Create(transform, new System.Random(42), want ? "ozel" : "player");
+            body = Karakter.Yap(transform, Karakter.Ben, fnd, 42);
             body.gameObject.SetActive(vis);
         }
 

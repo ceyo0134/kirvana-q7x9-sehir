@@ -12,7 +12,7 @@ await S.ready;
 S.useExperimentalFeatures = true;
 
 const DIR = process.argv[2] || 'Assets/CarData', OUT = process.argv[3] || DIR;
-const GOVDE = 85000, TEKER = 7000, HATA_G = 0.003, HATA_T = 0.006;
+const GOVDE = 95000, TEKER = 7000, DIREK = 9000, HATA_G = 0.003, HATA_T = 0.006;
 
 function read(b) {
   let o = 4;
@@ -119,7 +119,7 @@ for (const f of files.filter(f => f.endsWith('.bytes') && !f.endsWith('.lod.byte
   for (const p of d.parts) {
     const teker = p.name.startsWith('wheel');
     p.subs.forEach(q => { const m = d.mats[q.mi]; q.dis = m && (DIS.test(m.name) || m.alpha === 2); q.doku = !!(m && m.tex); });
-    p.subs = azalt(p.subs, teker ? TEKER : GOVDE, teker ? HATA_T : HATA_G);
+    p.subs = azalt(p.subs, teker ? TEKER : p.name === 'direksiyon' ? DIREK : GOVDE, teker ? HATA_T : HATA_G);
   }
   const t1 = d.parts.reduce((a, p) => a + ucgen(p.subs), 0), o = write(d);
   fs.writeFileSync(path.join(OUT, f), o);

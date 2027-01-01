@@ -28,6 +28,7 @@ namespace Kirvana
         public int banka, gunlukSon = -10, gunlukSeri, sigortaBitis, faizGun;
         public float zipSn; public int zipSms; public string zipSinirsiz = "0", uygulamalar = "";
         public string basarim = "", bolumler = "", avlar = "";
+        public string karakter = "";     // karakter ozellestirmesi
     }
 
     /// <summary>
@@ -478,6 +479,7 @@ namespace Kirvana
             foreach (ZipMarket.App ap in ZipMarket.Apps) { if (ZipMarket.Installed(ap.id)) ub.Append(ap.id).Append(','); if (PlayerPrefs.GetInt("app_" + ap.id + "_olu", 0) == 1) ub.Append('!').Append(ap.id).Append(','); }
             d.uygulamalar = ub.ToString();
             d.basarim = Basarim.Export();
+            d.karakter = Karakter.Kod;
             System.Text.StringBuilder bb = new System.Text.StringBuilder();
             for (int c = 0; c < Bolumler.Cats.Length; c++) for (int l = 0; l < Bolumler.Counts[c]; l++) { int st = Bolumler.Stars(c, l); if (st > 0) bb.Append(c).Append('_').Append(l).Append('=').Append(st).Append(';'); }
             d.bolumler = bb.ToString();
@@ -509,6 +511,7 @@ namespace Kirvana
             PlayerPrefs.SetInt("zip_sms", d.zipSms);
             if (!string.IsNullOrEmpty(d.zipSinirsiz)) PlayerPrefs.SetString("zip_sinirsiz", d.zipSinirsiz);
             Basarim.Import(d.basarim);
+            if (!string.IsNullOrEmpty(d.karakter)) Karakter.Kod = d.karakter;
             SuperAv.Import(d.avlar);
             if (!string.IsNullOrEmpty(d.bolumler))
                 foreach (string bp in d.bolumler.Split(';'))

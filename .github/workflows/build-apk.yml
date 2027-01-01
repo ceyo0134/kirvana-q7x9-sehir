@@ -111,14 +111,10 @@ jobs:
       no: ${{ format('{0}', github.run_number) }}
     secrets: inherit
 
-  mobil:
-    uses: ./.github/workflows/mobil-launcher.yml
-    secrets: inherit
-
   # Derlenen surum "bekliyor" (on surum) olarak konur: oyun da launcher da gormez. Denenip onaylaninca
   # ceyo-city-indir deposundaki "Yayinla" islemi elle calistirilir, surum o zaman oyunculara acilir.
   yayin:
-    needs: [android, pc, mobil]
+    needs: [android, pc]
     if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -140,6 +136,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la d
-          for f in CeyoCity.apk CeyoCity-PC.zip CeyoLauncher.zip CeyoLauncher.apk pc.json apk.json; do test -s "d/$f"; done
+          for f in CeyoCity.apk CeyoCity-PC.zip CeyoLauncher.zip pc.json apk.json; do test -s "d/$f"; done
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" d/CeyoCity.apk d/CeyoCity-PC.zip d/CeyoLauncher.zip d/CeyoLauncher.apk d/pc.json d/apk.json --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ceyo City 3.${{ github.run_number }}" --notes "BEKLIYOR: denenmedi, oyunculara acilmadi. Oyuncular icin indirme sayfasi: https://github.com/ceyo0134/ceyo-city-indir/releases/latest" --prerelease --latest=false
+          gh release create "$TAG" d/CeyoCity.apk d/CeyoCity-PC.zip d/CeyoLauncher.zip d/pc.json d/apk.json --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Ceyo City 3.${{ github.run_number }}" --notes "BEKLIYOR: denenmedi, oyunculara acilmadi. Oyuncular icin indirme sayfasi: https://github.com/ceyo0134/ceyo-city-indir/releases/latest" --prerelease --latest=false

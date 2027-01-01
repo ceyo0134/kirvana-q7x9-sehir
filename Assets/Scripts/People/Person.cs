@@ -19,6 +19,7 @@ namespace Kirvana
         static bool loaded;
         static readonly List<GameObject> peds = new List<GameObject>();
         static GameObject playerPrefab, copPrefab, ozelPrefab;
+        static readonly List<GameObject> ozeller = new List<GameObject>();   // kurucunun karakterleri (Resources/People/ozel_*)
         public static bool HasOzel { get { Load(); return ozelPrefab != null; } }
 
         static void Load()
@@ -28,10 +29,43 @@ namespace Kirvana
             foreach (GameObject g in Resources.LoadAll<GameObject>("People"))
             {
                 if (g.name == "oyuncu") playerPrefab = g;
-                else if (g.name == "ozel_kiz") ozelPrefab = g;   // sadece kurucu (ceyo0134)
+                else if (g.name.StartsWith("ozel_")) { ozeller.Add(g); if (ozelPrefab == null || g.name == "ozel_kiz") ozelPrefab = g; }   // sadece kurucu (ceyo0134)
                 else if (g.name == "polis") copPrefab = g;
                 else peds.Add(g);
             }
+        }
+
+        static GameObject Bul(string ad)
+        {
+            Load();
+            if (string.IsNullOrEmpty(ad)) return null;
+            if (ad == "oyuncu") return playerPrefab;
+            if (ad == "polis") return copPrefab;
+            foreach (GameObject g in ozeller) if (g.name == ad) return g;
+            foreach (GameObject g in peds) if (g.name == ad) return g;
+            return null;
+        }
+        public static bool Var(string ad) { return Bul(ad) != null; }
+        /// <summary>Kurucuya ozel karakterler (ozel_*): yenisi eklenince listeye kendiliginden girer.</summary>
+        public static List<string> OzelAdlar() { Load(); List<string> l = new List<string>(); foreach (GameObject g in ozeller) l.Add(g.name); l.Sort(); return l; }
+        /// <summary>Herkesin secebildigi modeller.</summary>
+        public static List<string> Adlar()
+        {
+            Load();
+            List<string> l = new List<string>(); foreach (GameObject g in peds) l.Add(g.name);
+            l.Sort((a, b) => a.Length != b.Length && a.Split('_')[0] == b.Split('_')[0] ? a.Length - b.Length : string.CompareOrdinal(a, b));
+            if (playerPrefab != null) l.Insert(0, "oyuncu");
+            return l;
+        }
+        /// <summary>Oyuncu karakteri: verilen modelle (yoksa klasik oyuncu).</summary>
+        public static Person CreateModel(Transform parent, string ad, System.Random r)
+        {
+            GameObject pf = Bul(ad) ?? playerPrefab;
+            if (pf == null && peds.Count > 0) pf = peds[0];
+            Person made = Make(pf, parent, r, "player");
+            if (pf != null && pf.name.StartsWith("ozel_") && made != null)
+                foreach (SkinnedMeshRenderer smr in made.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { smr.quality = SkinQuality.Bone4; smr.updateWhenOffscreen = false; }
+            return made;
         }
 
         public static Person Create(Transform parent, System.Random r, string kind)
@@ -57,7 +91,7 @@ namespace Kirvana
             GameObject prefab = null;
             if (prefabName == "polis") prefab = copPrefab;
             else if (prefabName == "oyuncu") prefab = playerPrefab;
-            else if (prefabName == "ozel_kiz" && ozelPrefab != null) prefab = ozelPrefab;
+            else if (prefabName != null && prefabName.StartsWith("ozel_")) prefab = Bul(prefabName);
             else foreach (GameObject g in peds) if (g.name == prefabName) { prefab = g; break; }
             if (prefab == null && peds.Count > 0) prefab = peds[r.Next(peds.Count)];
             Person p = Make(prefab, parent, r, "npc");

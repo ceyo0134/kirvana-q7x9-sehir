@@ -44,11 +44,28 @@ namespace Kirvana
             car.gameObject.AddComponent<Direksiyon>().Build(car);
         }
 
+        // modelin kendi direksiyonu (varsa)
+        Transform own; Eller eller; IcGoz.Kayit kay; string kayModel; float ownCur;
+
+        /// <summary>Modelin kendi direksiyonu varsa onu dondur; yoksa kodla uretilen yedegi yalniz ic kamerada goster.</summary>
+        void Baglan()
+        {
+            kayModel = v.VisualModel;
+            kay = IcGoz.Bul(kayModel);
+            own = kay != null ? v.transform.Find("direksiyon") : null;
+            if (own == null && rs == null) Yedek();
+        }
+
         void Build(Vehicle car)
         {
             v = car;
+            Baglan();
+        }
+
+        void Yedek()
+        {
             if (ringMesh == null) ringMesh = Ring(0.17f, 0.016f, 32, 8);
-            GameObject root = new GameObject("direksiyon");
+            GameObject root = new GameObject("direksiyon_yedek");
             root.layer = City.LayerCar;
             Transform rt = root.transform;
             rt.SetParent(transform, false);
@@ -88,10 +105,68 @@ namespace Kirvana
 
         void LateUpdate()
         {
-            if (wheel == null || v == null) return;
+            if (v == null) return;
+            if (kayModel != v.VisualModel) Baglan();        // kit takildi / cikarildi
+            bool ic = CameraRig.Icerde;
+            if (rs != null)
+            {
+                bool g = own == null && ic;
+                for (int i = 0; i < rs.Length; i++) if (rs[i] != null && rs[i].enabled != g) rs[i].enabled = g;
+            }
             float want = Mathf.Clamp(-v.SteerAngle * 7f, -540f, 540f);   // araba tekeri ~35 derece -> direksiyon ~245
+            if (own != null)
+            {
+                // kendi direksiyonu govdeyle birlikte sallanir, kendi ekseninde doner
+                want = Mathf.Clamp(v.SteerAngle * 4f, -200f, 200f);
+                ownCur = Mathf.Lerp(ownCur, want, 1f - Mathf.Exp(-Time.deltaTime * 14f));
+                Transform b = v.Govde;
+                Quaternion q = b != null ? b.localRotation : Quaternion.identity;
+                own.localRotation = q * Quaternion.AngleAxis(ownCur, kay.eksen);
+                own.localPosition = b != null ? b.localPosition + q * kay.direksiyon : kay.direksiyon;
+                // direksiyonu tutan eller (motosiklet yok; yalniz kendi surdugumuz arabada, ic kamerada)
+                bool tut = ic && Game.I != null && Game.I.inCar && Game.I.car == v;
+                if (tut && eller == null) eller = Eller.Kur(transform);
+                if (eller != null)
+                {
+                    if (eller.gameObject.activeSelf != tut) eller.gameObject.SetActive(tut);
+                    if (tut)
+                    {
+                        Vector3 gb = b != null ? b.localPosition : Vector3.zero;
+                        eller.Yerles(own.localPosition, q * kay.eksen, kay.r, ownCur, gb + q * kay.goz);
+                    }
+                }
+                return;
+            }
+            if (wheel == null) return;
             cur = Mathf.Lerp(cur, want, 1f - Mathf.Exp(-Time.deltaTime * 14f));
             wheel.localRotation = Quaternion.Euler(0f, 0f, cur);
+        }
+    }
+
+    /// <summary>Her modelin surucu goz noktasi ve direksiyon ekseni (Resources/ic_goz.txt; arac modelinden olculur).</summary>
+    public static class IcGoz
+    {
+        public class Kayit { public Vector3 goz, direksiyon, eksen; public float r; }
+        static Dictionary<string, Kayit> t;
+        public static Kayit Bul(string model)
+        {
+            if (t == null)
+            {
+                t = new Dictionary<string, Kayit>();
+                TextAsset a = Resources.Load<TextAsset>("ic_goz");
+                if (a != null)
+                    foreach (string satir in a.text.Split('\n'))
+                    {
+                        string[] p = satir.Trim().Split(' ');
+                        if (p.Length < 11) continue;
+                        float[] f = new float[10]; bool ok = true;
+                        for (int i = 0; i < 10; i++) ok &= float.TryParse(p[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f[i]);
+                        if (!ok) continue;
+                        t[p[0]] = new Kayit { goz = new Vector3(f[0], f[1], f[2]), direksiyon = new Vector3(f[3], f[4], f[5]), eksen = new Vector3(f[6], f[7], f[8]).normalized, r = f[9] };
+                    }
+            }
+            Kayit k;
+            return model != null && t.TryGetValue(model, out k) ? k : null;
         }
     }
 }

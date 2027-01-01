@@ -1,0 +1,3 @@
+Ic mekan araci. yap.py: ters modelleri cevirir, yanlis "saydam" ic mekanlari opak yapar, ici olmayan arabaya verici modelden ic mekan takar,
+direksiyonu ayri parcaya ayirir, gobek logosunu kapatir, tavan icini kapatir, goz noktasini olcer (Assets/Resources/ic_goz.txt).
+Verici modeller (Sketchfab, CC lisansli): don.json icinde ad / yapan / lisans / adres.

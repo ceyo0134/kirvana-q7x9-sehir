@@ -223,6 +223,8 @@ namespace Kirvana
 
         /// <summary>Gorunen model (ozel body kit takiliyken kitli model, yoksa kendi modeli). Olcum onbellekleri bununla tutulur.</summary>
         [System.NonSerialized] public string visualModel;
+        /// <summary>Yaylanan govde parcasi (ic kamera ve direksiyon buna uyar).</summary>
+        public Transform Govde { get { return bodyParts != null && bodyParts.Length > 0 ? bodyParts[0] : null; } }
         public string VisualModel { get { return string.IsNullOrEmpty(visualModel) ? def.model : visualModel; } }
 
         /// <summary>
@@ -244,7 +246,7 @@ namespace Kirvana
                 if (src.transform.Find(c.name) == null)
                 {
                     MeshRenderer r = c.GetComponent<MeshRenderer>();
-                    if (r != null && (c.name == "body" || c.name == "lod1" || c.name == "lod2")) r.enabled = false;
+                    if (r != null && (c.name == "body" || c.name == "lod1" || c.name == "lod2" || c.name == "direksiyon")) r.enabled = false;
                 }
             string[] names = { "wheel-front-left", "wheel-front-right", "wheel-back-left", "wheel-back-right" };
             for (int i = 0; i < 4; i++)

@@ -17,7 +17,7 @@ namespace Kirvana
         bool second;     // "-tour2": ayni makinedeki ikinci oyuncu (online testi)
         bool bot;        // "-bot": oyuncunun odasina giren uzaktan yonetilen oyuncu (ceyobot)
         string botCode = "", botPass = "";
-        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly, pcOnly, perfOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
+        bool spoilerOnly, kitOnly, worldOnly, logoOnly, newOnly, modOnly, ceyoOnly, gorOnly, mapOnly, hyOnly, arbOnly, kayitOnly, kalOnly, pcOnly, perfOnly, icOnly;                   // "-spoyler": sadece tum araba x tum spoyler fotograf testi
         bool botHost;                       // "-host": bot kendi (sifreli) odasini kurar — test sunucusu
         string botRoom = "Test Sunucusu", botOnly = "";
         float botTime = 1800f;
@@ -67,6 +67,7 @@ namespace Kirvana
             if (System.Array.IndexOf(a, "-harita") >= 0) t.mapOnly = true;
             if (System.Array.IndexOf(a, "-haritayap") >= 0) t.hyOnly = true;
             if (System.Array.IndexOf(a, "-arabalar") >= 0) t.arbOnly = true;
+            if (System.Array.IndexOf(a, "-ic") >= 0) t.icOnly = true;
             if (System.Array.IndexOf(a, "-kayit") >= 0) t.kayitOnly = true;
             if (System.Array.IndexOf(a, "-dunya") >= 0) t.worldOnly = true;
             if (System.Array.IndexOf(a, "-perf") >= 0) t.perfOnly = true;
@@ -1487,6 +1488,7 @@ namespace Kirvana
             if (gorOnly) { yield return GorunumTest(); Application.Quit(); yield break; }
             if (mapOnly) { yield return HaritaTest(); Application.Quit(); yield break; }
             if (hyOnly) { yield return HaritaYapTest(); Application.Quit(); yield break; }
+            if (icOnly) { yield return IcTest(); Application.Quit(); yield break; }
             if (arbOnly) { yield return ArabalarTest(); Application.Quit(); yield break; }
             if (kayitOnly) { yield return KayitDuzenTest(); Application.Quit(); yield break; }
             if (worldOnly) { yield return WorldTest(); Application.Quit(); yield break; }
@@ -2465,6 +2467,54 @@ namespace Kirvana
             Replay.I.StopPlay();
             Account.testFounder = false;
             L("kayit duzen testi bitti");
+        }
+
+        /// <summary>Ic kamera + direksiyon + eller, cevrilen modeller, karakter ekranlari.</summary>
+        IEnumerator IcTest()
+        {
+            Game g = Game.I;
+            Ayarlar.epiAsked = true;
+            g.ApplyQuality(2);
+            yield return W(3f);
+            g.StartPlay();
+            if (Story.I != null) Story.I.FinishAll();
+            yield return W(2f);
+            if (Economy.I != null) Economy.I.ClaimDaily();
+            yield return W(1f);
+            Gece.forceMin = 13 * 60; Hava.forceState = 0;
+            // karakter: oyuncu ekrani
+            Karakter.Kod = "erkek_3;2;4;3;2;0"; yield return W(0.5f);
+            L("karakter: kod=" + Karakter.Kod + " govde=" + g.player.body.prefabName + " modeller=" + string.Join(",", Person.Adlar().ToArray()));
+            L("karakter yetki: " + Karakter.Temiz("ozel_kiz;0;0;0;0;0", false) + " / " + Karakter.Temiz("ozel_kiz", true));
+            yield return Shot("ic_00_karakter_dis");
+            g.SetState(GameState.Phone); Hud.phonePage = 25; yield return W(1.2f); yield return Shot("ic_01_karakter_ekrani");
+            Hud.phonePage = 0; yield return W(0.4f); yield return Shot("ic_02_ana_ekran_oyuncu");
+            Account.testFounder = true; Hud.phonePage = 25; yield return W(1.5f); yield return Shot("ic_03_kurucu_karakterlerim");
+            L("kurucu govde=" + g.player.body.prefabName + " ozel=" + string.Join(",", Person.OzelAdlar().ToArray()));
+            g.SetState(GameState.Playing); yield return W(0.5f); yield return Shot("ic_04_kurucu_dis");
+            Account.testFounder = false; yield return W(0.4f);
+            string[] ms = { "bavaro_m", "g_dominator", "k_s_countach", "k_s_malibu", "k_s_rx7", "k_s_s13", "k_w_030d2d75", "k_w_192011ef", "k_w_4016c97b", "k_w_675e7831", "k_w_b9b69099", "t_suv", "g_alpha", "k_w_b4e5a4c5", "t_sedan",
+                "k_w_83bcb308", "k_w_505241c8", "k_s_e92", "k_s_r32", "corvallo_rosso", "k_w_7a246b18", "g_interceptor", "k_s_fiesta", "k_w_091551ed", "t_coupe", "k_w_2236d2d7", "k_s_vgt", "k_w_8ebbd203", "k_w_0ede9426", "sehir_otobus" };
+            Vector3 b0 = g.PlayerPos;
+            for (int i = 0; i < ms.Length; i++)
+            {
+                CarDef d = CarLib.Find(ms[i]);
+                if (d == null && ms[i] == "sehir_otobus") d = CarLib.Bus;
+                if (d == null) { L("yok: " + ms[i]); continue; }
+                Vehicle v = CarLib.Spawn(d, b0 + new Vector3(0f, 0.4f, 10f), 0f);
+                yield return W(0.6f);
+                if (i % 3 == 0 || ms[i] == "sehir_otobus") { Cam(v.transform.TransformPoint(new Vector3(-4.2f, 2f, v.length * 0.5f + 3.2f)), v.transform.position + Vector3.up * 0.7f); yield return W(0.4f); yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_dis"); }
+                g.rig.manual = false;
+                if (g.inCar) g.ExitCar(true);
+                g.EnterCar(v); CameraRig.inside = true;
+                yield return W(1f); yield return Shot("ic_" + (i + 10) + "_" + ms[i]);
+                if (i % 4 == 0) { for (float t = 0f; t < 0.7f; t += Time.deltaTime) { v.steer = 1f; yield return null; } v.steer = 1f; yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_sag"); }
+                L("ic: " + ms[i] + " kayit=" + (IcGoz.Bul(v.VisualModel) != null) + " direksiyon=" + (v.transform.Find("direksiyon") != null) + " el=" + (v.transform.Find("eller") != null) + " yedek=" + (v.transform.Find("direksiyon_yedek") != null));
+                CameraRig.inside = false; yield return W(0.2f);
+                g.ExitCar(true); Destroy(v.gameObject); yield return null;
+                g.player.Teleport(b0, 0f);
+            }
+            L("ic testi bitti");
         }
 
         IEnumerator ArabalarTest()

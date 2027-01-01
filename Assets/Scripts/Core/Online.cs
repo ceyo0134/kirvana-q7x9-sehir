@@ -23,7 +23,7 @@ namespace Kirvana
         public string name = "", pid = "";
         public bool founder;
         public bool inCar, riding;
-        public string model = "", mods = "";
+        public string model = "", mods = "", karakter = "";
         public Vector3 pos, vel;
         public Quaternion rot = Quaternion.identity;
         public float lastT, speed, steer, fwd, slip;
@@ -77,7 +77,7 @@ namespace Kirvana
         public bool Connected { get { return IsHost || helloDone; } }
         float connectT;
 
-        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16, M_EVT = 17, M_DENT = 18;
+        const byte M_HELLO = 1, M_WELCOME = 2, M_STATE = 3, M_MODS = 4, M_CHAT = 5, M_KICK = 6, M_LEAVE = 7, M_INFO = 8, M_GIVE = 9, M_KICKREQ = 10, M_CLOSE = 11, M_RACE = 12, M_RFIN = 13, M_TRAF = 14, M_PCAR = 15, M_MKT = 16, M_EVT = 17, M_DENT = 18, M_KAR = 20;
 
         void Awake() { I = this; }
 
@@ -642,7 +642,7 @@ namespace Kirvana
             sendT -= dt;
             if (sendT <= 0f) { sendT = 1f / 12f; SendState(); }
             modsT -= dt;
-            if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); SendParkIfChanged(); }
+            if (modsT <= 0f) { modsT = 1f; SendModsIfChanged(); SendParkIfChanged(); SendKarakterIfChanged(); }
             TrafficTick(dt);
             PartyTick(dt);
             Market.Tick(dt);
@@ -734,6 +734,18 @@ namespace Kirvana
             ToHostOrAll(M_MODS, (ref DataStreamWriter w) => { w.WriteInt(id); WStr(ref w, model); WStr(ref w, mods); }, true);
         }
 
+        // ---------------------------------------------------------------- karakter gorunusu
+        string karSent = "~"; float karResendT;
+        void SendKarakterIfChanged()
+        {
+            string k = Karakter.Ben;
+            karResendT -= 1f;
+            if (k == karSent && karResendT > 0f) return;
+            karSent = k; karResendT = 20f;
+            int id = myId;
+            ToHostOrAll(M_KAR, (ref DataStreamWriter w) => { w.WriteInt(id); WStr(ref w, k); }, true);
+        }
+
         // ---------------------------------------------------------------- park halindeki kendi arabamiz
         string parkModelSent = "~", parkModsSent = "";
         Vector3 parkPosSent;
@@ -813,9 +825,11 @@ namespace Kirvana
                 int rid = r.id; string rn = r.name, rmo = r.model, rmd = r.mods; bool rf = r.founder;
                 Send(c, M_INFO, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, rn); w.WriteByte((byte)(rf ? 1 : 0)); }, true);
                 Send(c, M_MODS, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, rmo); WStr(ref w, rmd); }, true);
+                string rk = r.karakter; if (rk != "") Send(c, M_KAR, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, rk); }, true);
                 string pm = r.parkModel, pmo = r.parkMods; Vector3 pp = r.parkPos; Quaternion pq = r.parkRot;
                 Send(c, M_PCAR, (ref DataStreamWriter w) => WritePark(ref w, rid, pm, pmo, pp, pq), true);
             }
+            karResendT = 0f;
             parkResendT = 0f;   // ev sahibinin park arabasi da gitsin
             foreach (Listing ml in Market.list)
             {
@@ -906,6 +920,19 @@ namespace Kirvana
                         RemotePlayer r = Get(id);
                         r.model = model; r.mods = mods;
                         if (IsHost) { int rid = id; Broadcast(M_MODS, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, model); WStr(ref w, mods); }, true, id); }
+                        break;
+                    }
+                case M_KAR:
+                    {
+                        int id = rd.ReadInt(); string k = RStr(ref rd);
+                        if (IsHost) { id = IdOf(con); if (id < 0) return; }
+                        if (id == myId && !IsHost) return;
+                        if (k.Length > 64) return;
+                        RemotePlayer r = Get(id);
+                        bool ayni = r.karakter == k;
+                        r.karakter = k;
+                        if (!ayni && r.avatar != null) { Destroy(r.avatar); r.avatar = null; r.body = null; }   // yeni gorunusle yeniden kurulur
+                        if (IsHost) { int rid = id; Broadcast(M_KAR, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, k); }, true, id); }
                         break;
                     }
                 case M_TRAF:
@@ -1426,7 +1453,8 @@ namespace Kirvana
             CapsuleCollider cc = go.AddComponent<CapsuleCollider>();
             cc.center = new Vector3(0f, 0.9f, 0f); cc.height = 1.8f; cc.radius = 0.3f;
             bool kurucu = string.Equals(r.name, Account.FounderName, StringComparison.OrdinalIgnoreCase);
-            r.body = Person.Create(go.transform, new System.Random(r.id * 31 + 7), kurucu ? "ozel" : "player");
+            r.body = kurucu && r.karakter == "" ? Person.Create(go.transform, new System.Random(r.id * 31 + 7), "ozel")
+                : Karakter.Yap(go.transform, r.karakter, kurucu, r.id * 31 + 7);
             r.avatar = go;
         }
 

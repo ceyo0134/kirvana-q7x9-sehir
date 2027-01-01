@@ -209,9 +209,9 @@ namespace CeyoLauncher
                 else Debug.LogWarning("liste alinamadi: " + r.error + " " + r.responseCode);
             }
             Yenile();
-            // daha once kurmus oyuncuda yeni surum kendiliginden iner (ayardan kapatilabilir); ilk kurulum dugmeyle
+            // PC: yeni surum cikar cikmaz kendiliginden iner ve kurulur, ilk kurulum dahil (ayardan kapatilabilir)
             bool wifi = !Mobil || Application.internetReachability == NetworkReachability.ReachableViaLocalAreaNetwork;
-            if (internet && Oto && wifi && !otoDenendi && isler == Is.Bos && liste.Count > 0 && !Kurulu(liste[0]) && !ApkHazir(liste[0]) && BiriKurulu) { otoDenendi = true; Sec(liste[0]); StartCoroutine(Indir(liste[0])); }
+            if (internet && Oto && wifi && !otoDenendi && isler == Is.Bos && liste.Count > 0 && !Kurulu(liste[0]) && !ApkHazir(liste[0]) && (!Mobil || BiriKurulu)) { otoDenendi = true; Sec(liste[0]); StartCoroutine(Indir(liste[0])); }
         }
 
         // ================================================================ indirme
