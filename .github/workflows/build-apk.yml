@@ -32,6 +32,11 @@ jobs:
           large-packages: false
           tool-cache: false
 
+      - name: Daha fazla disk (gizli depoda makinenin diski kucuk)
+        run: |
+          sudo rm -rf /opt/hostedtoolcache /usr/share/swift /usr/local/julia* /usr/local/share/powershell /usr/local/share/chromium /usr/local/aws-cli /usr/local/aws-sam-cli /opt/az /opt/google /opt/microsoft /opt/pipx /usr/lib/google-cloud-sdk /usr/lib/jvm /usr/lib/llvm-* /usr/lib/mono /usr/share/az_* /usr/share/gradle* /usr/share/miniconda /usr/share/kotlinc /usr/lib/firefox /home/linuxbrew || true
+          df -h /; which node npm
+
       - uses: actions/checkout@v4
 
       - name: Unity 6.3 LTS surumu
@@ -89,6 +94,8 @@ jobs:
           path: Library
           key: Library63-Android-${{ hashFiles('Assets/CarData/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: Library63-Android-
+
+      - run: df -h / && du -sh . Library .git || true
 
       - name: Unity ile APK derle
         uses: game-ci/unity-builder@v4
