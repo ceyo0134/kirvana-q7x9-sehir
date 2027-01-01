@@ -855,7 +855,7 @@ namespace Kirvana
             bool duran = v.Speed < 1f;
             v.SetPlayer(true);
             if (kapali) Sfx.Play(Sfx.Clip("kapi_kapa"), vp, 0.8f);
-            if (duran && v.engineOn && v.health > 0f && MotorSes.Tip(v.def) != null) Sfx.UI(Sfx.Clip("mars"), 0.45f);
+            if (duran && v.engineOn && v.health > 0f && MotorKimlik.Al(v.def) != null) Sfx.UI(Sfx.Clip("mars"), 0.45f);
             player.cc.enabled = false;
             player.body.gameObject.SetActive(false);
             rig.SnapBehind();

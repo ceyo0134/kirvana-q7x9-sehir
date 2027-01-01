@@ -29,6 +29,7 @@ namespace Kirvana
                 case "i6": s.idle = 1023f; s.red = 6800f; s.on = new[] { 1300f, 1700f, 1950f, 2500f, 3150f, 4200f, 5000f, 6400f }; s.off = new[] { 1300f, 1950f, 2800f, 4200f, 6400f }; break;
                 case "boxer": s.idle = 750f; s.red = 6700f; s.on = new[] { 1000f, 1300f, 1700f, 2200f, 2800f, 3900f, 4750f, 6400f }; s.off = new[] { 1000f, 1500f, 2500f, 3900f, 6400f }; break;
                 case "i4": s.idle = 748f; s.red = 8300f; s.on = new[] { 1000f, 1300f, 1950f, 2550f, 3300f, 4300f, 6300f, 8200f }; s.off = new[] { 1000f, 1700f, 2900f, 4900f, 8200f }; break;
+                case "duster": s.idle = 755f; s.red = 6000f; s.on = new[] { 1880f, 2120f, 2620f, 3120f, 3680f }; s.off = new[] { 2120f, 2400f, 3120f, 3680f }; break;   // gercek kayit
                 case "dizel": s.idle = 620f; s.red = 2500f; s.on = new[] { 830f }; break;
                 default: m = "r4"; s.idle = 780f; s.red = 6300f; s.on = new[] { 761f, 2489f, 3474f, 4380f, 5841f }; break;
             }
@@ -64,38 +65,17 @@ namespace Kirvana
             return c;
         }
 
-        static bool Var(string n, params string[] k) { for (int i = 0; i < k.Length; i++) if (n.IndexOf(k[i], System.StringComparison.OrdinalIgnoreCase) >= 0) return true; return false; }
-
-        /// <summary>Arabaya uygun motor. null = motoru yok (bisiklet, elektrikli).</summary>
-        public static string Tip(CarDef d)
-        {
-            if (d == null) return "r4";
-            string m = d.model ?? "", n = d.name ?? "";
-            if (m == "p_bisiklet" || Var(n, "Ionik")) return null;
-            if (m == "p_motor") return "i4";
-            if (m == "p_scooter") return "r4";
-            if (m == "p_tir" || m == "p_cekici" || m == "sehir_otobus" || m == "merk_kurier") return "dizel";
-            if (Var(n, "Mugatti", "Kountach", "FXX", "Taurino", "Stella Vortex")) return "v12";
-            if (Var(n, "Estoke", "Arrow Strale")) return "lfa";
-            if (Var(n, "Borsche")) return "gt3";
-            if (Var(n, "Zubaru")) return "boxer";
-            if (Var(n, "Gerrari", "Corvallo", "McLarren", "Koenigzegg", "Gumbert", "Korvette C8", "M3 E92")) return "f136";
-            if (Var(n, "M3 GTR", "Mustank", "Kamaro", "Malibo", "Bontiac", "Badillac", "Khrysler", "GT40", "Vyper", "DTM", "C63", "SLS", "Roadster 00", "Kervan", "Kas\u0131rga", "Bozkurt", "Bizon", "Saray", "Kumkral")) return "v8";
-            if (Var(n, "370Z", "Skylane", "BNW", "Bavaro", "Nisora", "XJ", "DB5", "300 SL", "Golv R32", "NXS", "Poyraz", "Polastar")) return "i6";
-            if (Var(n, "Silvea", "RX-7", "Lanser", "190E", "Fiesto", "Starian", "Avdi", "Vizyon", "R\u00fczgar", "Lodos")) return "i4";
-            if (m.StartsWith("g_") && d.maxSpeed > 50f) return "v8";
-            return d.maxSpeed > 72f ? "i6" : "r4";
-        }
-
         Vehicle v;
         Set s;
+        MotorKimlik k;
+        MotorTini tini;
         bool turbolu;
         AudioSource[] a = new AudioSource[4];   // 0-1 gazda, 2-3 gaz kesik
         AudioSource lastik, yol, tek;
         AudioLowPassFilter suz;
         float rpm, yuk, vitesT, gazT, turboCd, sonVol;
         int vites = 1;
-        public float Rpm01 { get { return s != null ? Mathf.Clamp01(rpm / s.red) : 0f; } }
+        public float Rpm01 { get { return s != null ? Mathf.Clamp01(rpm / k.red) : 0f; } }
 
         public static MotorSes Kur(Vehicle v)
         {
@@ -103,10 +83,10 @@ namespace Kirvana
             go.transform.SetParent(v.transform, false);
             MotorSes m = go.AddComponent<MotorSes>();
             m.v = v;
-            string tip = Tip(v.def);
-            if (tip != null) { m.s = Yukle(tip); m.rpm = m.s.idle; }
-            m.turbolu = tip == "i4" || tip == "boxer" || (tip == "i6" && v.def != null && v.def.maxSpeed > 75f);
+            m.k = MotorKimlik.Al(v.def);
+            if (m.k != null) { m.s = Yukle(m.k.set); m.rpm = m.k.idle; m.turbolu = m.k.turbo > 0.3f; }
             for (int i = 0; i < 4; i++) m.a[i] = m.Kaynak(true);
+            if (m.k != null) { m.tini = go.AddComponent<MotorTini>(); m.tini.Ayarla(m.k); }
             m.suz = go.AddComponent<AudioLowPassFilter>();
             GameObject dis = new GameObject("yol_ses");
             dis.transform.SetParent(go.transform, false);
@@ -131,15 +111,16 @@ namespace Kirvana
         }
 
         // komsu iki devir dongusunu karistir; cift/tek katman ayri kaynakta durur, boylece gecis duyulmaz
-        void Katman(float[] r, AudioClip[] c, int k, float vol, float mul)
+        void Katman(float[] r, AudioClip[] c, int n, float vol, float mul)
         {
+            float q = rpm / k.olcek;   // kaydin kendi devri
             int i = 0;
-            while (i < r.Length - 2 && rpm > r[i + 1]) i++;
-            if (r.Length == 1) { Ver(a[k], c[0], rpm / r[0] * mul, vol); Cal(a[k + 1], 0f); return; }
-            float t = Mathf.Clamp01(Mathf.Log(rpm / r[i]) / Mathf.Log(r[i + 1] / r[i]));
+            while (i < r.Length - 2 && q > r[i + 1]) i++;
+            if (r.Length == 1) { Ver(a[n], c[0], q / r[0] * mul, vol); Cal(a[n + 1], 0f); return; }
+            float t = Mathf.Clamp01(Mathf.Log(q / r[i]) / Mathf.Log(r[i + 1] / r[i]));
             float va = Mathf.Cos(t * Mathf.PI * 0.5f) * vol, vb = Mathf.Sin(t * Mathf.PI * 0.5f) * vol;
-            Ver(a[k + (i & 1)], c[i], rpm / r[i] * mul, va);
-            Ver(a[k + ((i + 1) & 1)], c[i + 1], rpm / r[i + 1] * mul, vb);
+            Ver(a[n + (i & 1)], c[i], q / r[i] * mul, va);
+            Ver(a[n + ((i + 1) & 1)], c[i + 1], q / r[i + 1] * mul, vb);
         }
         static void Ver(AudioSource x, AudioClip c, float pitch, float vol)
         {
@@ -157,36 +138,36 @@ namespace Kirvana
             bool ic = CameraRig.Icerde;
             if (s != null)
             {
-                int n = Mathf.Clamp(v.gearCount > 0 ? v.gearCount : 5, 4, 8);
+                int n = Mathf.Clamp(k.vites + Mathf.Max(0, v.gearCount - 5), 3, 9);
                 float vmax = Mathf.Max(8f, v.def.maxSpeed);
                 float ust = vmax * Mathf.Pow((float)vites / n, 0.8f);
-                float teker = s.red * 0.96f * hiz / ust;
+                float teker = k.red * 0.96f * hiz / ust;
                 if (vitesT > 0f) vitesT -= dt;
                 else if (fwd < -0.5f) vites = 1;
-                else if (teker > s.red * 0.93f && vites < n) { vites++; vitesT = 0.22f; if (gaz > 0.6f && rpm > s.red * 0.75f) Tek(Sfx.Egzoz(), 0.16f); }
-                else if (vites > 1 && s.red * 0.96f * hiz / (vmax * Mathf.Pow((vites - 1f) / n, 0.8f)) < s.red * (gaz > 0.7f ? 0.72f : 0.5f)) { vites--; vitesT = 0.16f; }
+                else if (teker > k.red * 0.93f && vites < n) { vites++; vitesT = 0.22f; if (gaz > 0.6f && rpm > k.red * 0.75f) Tek(Sfx.Egzoz(), 0.1f + 0.2f * k.sert); }
+                else if (vites > 1 && k.red * 0.96f * hiz / (vmax * Mathf.Pow((vites - 1f) / n, 0.8f)) < k.red * (gaz > 0.7f ? 0.72f : 0.5f)) { vites--; vitesT = 0.16f; }
                 // debriyaj: dusuk hizda motor tekerden bagimsiz doner
-                float bosta = Mathf.Lerp(s.idle, s.red * (v.handbrake > 0.5f ? 0.9f : 0.5f), gaz);
+                float bosta = Mathf.Lerp(k.idle, k.red * (v.handbrake > 0.5f ? 0.9f : 0.5f), gaz);
                 float hedef = hiz < 7f ? Mathf.Max(teker, bosta * (v.handbrake > 0.5f ? 1f : 1f - hiz / 14f)) : teker;
-                hedef += kayma * gaz * s.red * 0.18f;                                   // patinaj
-                if (hedef > s.red) hedef = s.red * (0.965f + 0.035f * Mathf.Sin(Time.time * 70f));   // devir kesici
-                hedef = Mathf.Max(s.idle * (1f + 0.012f * Mathf.Sin(Time.time * 5.3f)), hedef);
+                hedef += kayma * gaz * k.red * 0.18f;                                   // patinaj
+                if (hedef > k.red) hedef = k.red * (0.965f + 0.035f * Mathf.Sin(Time.time * 70f));   // devir kesici
+                hedef = Mathf.Max(k.idle * (1f + 0.012f * Mathf.Sin(Time.time * 5.3f)), hedef);
                 rpm = Mathf.Lerp(rpm, hedef, 1f - Mathf.Exp(-dt * (hedef > rpm ? 9f : 7f)));
                 yuk = Mathf.MoveTowards(yuk, vitesT > 0.05f ? 0f : gaz, dt * 7f);
 
                 // turbo: gaz birakinca flutter
-                gazT = gaz > 0.7f && rpm > s.red * 0.45f ? gazT + dt : gazT;
+                gazT = gaz > 0.7f && rpm > k.red * 0.45f ? gazT + dt : gazT;
                 turboCd -= dt;
                 if (gaz < 0.2f || vitesT > 0.15f)
                 {
-                    if (turbolu && gazT > 0.8f && turboCd <= 0f) { Tek(Sfx.Clip("turbo"), 0.3f); turboCd = 1f; }
+                    if (turbolu && gazT > 0.8f && turboCd <= 0f) { Tek(Sfx.Clip("turbo"), 0.34f * k.turbo, Mathf.Lerp(1.15f, 0.85f, k.turbo) * Random.Range(0.96f, 1.04f)); turboCd = 1f; }
                     gazT = 0f;
                 }
 
                 bool acik = v.engineOn && v.health > 0f;
-                float dev = Mathf.Clamp01((rpm - s.idle) / (s.red - s.idle));
+                float dev = Mathf.Clamp01((rpm - k.idle) / (k.red - k.idle));
                 sonVol = Mathf.MoveTowards(sonVol, acik ? 1f : 0f, dt * 4f);
-                float vol = sonVol * (0.58f + 0.34f * dev) * v.engineVolMul * (ic ? 0.8f : 1f);
+                float vol = sonVol * (0.58f + 0.34f * dev) * v.engineVolMul * k.ses * (ic ? 0.8f : 1f);
                 float mul = v.enginePitchMul > 1.2f ? v.enginePitchMul : Mathf.Lerp(1f, v.enginePitchMul, 0.5f);   // egzoz: biraz daha tok
                 if (s.tekYuk) { Katman(s.on, s.onC, 0, Mathf.Min(1f, vol * (0.55f + 0.45f * yuk)), mul); Cal(a[2], 0f); Cal(a[3], 0f); }
                 else
@@ -194,6 +175,7 @@ namespace Kirvana
                     Katman(s.on, s.onC, 0, Mathf.Min(1f, vol * Mathf.Sin(yuk * Mathf.PI * 0.5f)), mul);
                     Katman(s.off, s.offC, 2, Mathf.Min(1f, vol * 0.8f * Mathf.Cos(yuk * Mathf.PI * 0.5f)), mul);
                 }
+                tini.amHiz = rpm / 60f * k.amSira;
                 suz.cutoffFrequency = (ic ? 1500f : 5500f) + (ic ? 2500f : 14000f) * Mathf.Clamp01(yuk * 0.6f + dev * 0.5f);
             }
             lastik.pitch = Mathf.Lerp(0.82f, 1.08f, Mathf.Clamp01(hiz / 35f));
@@ -203,7 +185,7 @@ namespace Kirvana
             Cal(yol, h * (0.55f - 0.2f * (1f - h)) * (ic ? 1f : 0.75f));
         }
 
-        void Tek(AudioClip c, float vol) { if (c != null && tek != null) tek.PlayOneShot(c, vol); }
+        void Tek(AudioClip c, float vol, float perde = 1f) { if (c != null && tek != null) { tek.pitch = perde; tek.PlayOneShot(c, vol); } }
     }
 
     /// <summary>Yakin trafik arabalarinin motoru, sehir ugultusu, gece bocekleri ve ayak sesleri.</summary>
@@ -297,7 +279,7 @@ namespace Kirvana
             }
         }
 
-        static bool Uygun(Vehicle v) { return v != null && !v.isPlayer && !v.isParked && v.engineOn && v.health > 0f && v.gameObject.activeInHierarchy && MotorSes.Tip(v.def) != null; }
+        static bool Uygun(Vehicle v) { return v != null && !v.isPlayer && !v.isParked && v.engineOn && v.health > 0f && v.gameObject.activeInHierarchy && MotorKimlik.Al(v.def) != null; }
 
         void Adim(Game g)
         {

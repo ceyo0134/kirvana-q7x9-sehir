@@ -7,7 +7,7 @@ korna_0, korna_kamyon, lastik, carpma_2/3, uzun_gece
   (derleyen: github.com/SaadAhmed1122/sakrandgame)
 silah_*, egzoz_*, patlama, deklansor
   BigSoundBank ve Freesound kayitlari, CC0 1.0 (derleyen: github.com/fishcrew-86/harbor-heat-86); patlama: "100 CC0 SFX", CC0 1.0
-turbo
+turbo, motor_duster_* (380719 semenov_nick)
   Freesound kaydi, CC0 1.0 (github.com/theworker02/car-engine-sound-library)
 para, kasa, gorev, basarisiz, oldun, zil
   Kenney (kenney.nl), CC0 1.0
