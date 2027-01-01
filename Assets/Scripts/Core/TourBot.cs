@@ -2508,8 +2508,17 @@ namespace Kirvana
                 if (g.inCar) g.ExitCar(true);
                 g.EnterCar(v); CameraRig.inside = true;
                 yield return W(1f); yield return Shot("ic_" + (i + 10) + "_" + ms[i]);
+                if (i % 3 == 1)
+                {
+                    // yukari bakis ve tavandan / onden agir kaza: kamera tavanin icine girmemeli
+                    for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Hud.look = new Vector2(0f, 25f); yield return null; }
+                    Hud.look = new Vector2(0f, 0.1f); yield return null; yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_yukari");
+                    Hud.look = Vector2.zero;
+                    for (int z = 0; z < 4; z++) { CarDents.Hit(v, v.transform.TransformPoint(new Vector3(0f, v.roofY, 0.2f)), -v.transform.up, 40f, false); CarDents.Hit(v, v.transform.TransformPoint(new Vector3(0f, 0.8f, v.length * 0.5f)), -v.transform.forward, 40f, false); yield return W(0.2f); }
+                    yield return W(2f); yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_kaza");
+                }
                 if (i % 4 == 0) { for (float t = 0f; t < 0.7f; t += Time.deltaTime) { v.steer = 1f; yield return null; } v.steer = 1f; yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_sag"); }
-                L("ic: " + ms[i] + " kayit=" + (IcGoz.Bul(v.VisualModel) != null) + " direksiyon=" + (v.transform.Find("direksiyon") != null) + " el=" + (v.transform.Find("eller") != null) + " yedek=" + (v.transform.Find("direksiyon_yedek") != null));
+                L("ic: " + ms[i] + " yakin=" + g.cam.nearClipPlane + " kayit=" + (IcGoz.Bul(v.VisualModel) != null) + " direksiyon=" + (v.transform.Find("direksiyon") != null) + " el=" + (v.transform.Find("eller") != null) + " yedek=" + (v.transform.Find("direksiyon_yedek") != null));
                 CameraRig.inside = false; yield return W(0.2f);
                 g.ExitCar(true); Destroy(v.gameObject); yield return null;
                 g.player.Teleport(b0, 0f);

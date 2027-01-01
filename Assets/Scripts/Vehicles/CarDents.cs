@@ -83,6 +83,9 @@ namespace Kirvana
                 Vector3 mp = t.InverseTransformPoint(transform.TransformPoint(lp));
                 Vector3 md = t.InverseTransformDirection(transform.TransformDirection(ln)).normalized;
                 float r2 = radius * radius;
+                // surucunun cevresi ezilmez: tavan / gogus ic kameranin icine girmesin
+                IcGoz.Kayit kg = IcGoz.Bul(v != null && v.def != null ? v.VisualModel : null);
+                Vector3 goz = kg != null ? kg.goz : Vector3.zero;
                 bool any = false;
                 Vector3[] cur = p.cur, org = p.orig;
                 for (int i = 0; i < cur.Length; i++)
@@ -92,6 +95,12 @@ namespace Kirvana
                     if (d2 > r2) continue;
                     float k = 1f - Mathf.Sqrt(d2) / radius;
                     k *= k;
+                    if (kg != null)
+                    {
+                        float gu = (org[i] - goz).magnitude;
+                        if (gu < 1.3f) k *= Mathf.SmoothStep(0f, 1f, (gu - 0.75f) / 0.55f);
+                        if (k <= 0f) continue;
+                    }
                     // kucuk, her cihazda ayni "kirisiklik": nokta numarasina gore
                     float wob = 0.8f + 0.4f * Hash(i);
                     Vector3 nv = cur[i] + md * (depth * k * wob);

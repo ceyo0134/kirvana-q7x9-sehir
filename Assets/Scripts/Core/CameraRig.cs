@@ -46,7 +46,8 @@ namespace Kirvana
             if (glassCar != null && (glassCar != cv || !wantIn)) { glassCar.InteriorView(false); glassCar = null; cam.nearClipPlane = 0.3f; }
             if (wantIn)
             {
-                if (glassCar != cv) { cv.InteriorView(true); glassCar = cv; cam.nearClipPlane = 0.06f; }
+                if (glassCar != cv) { cv.InteriorView(true); glassCar = cv; }
+                cam.nearClipPlane = 0.03f;      // her karede: tavan goze 8 cm, daha buyuk deger tavani keser
                 Vector2 lk = Hud.look;
                 if (lk.sqrMagnitude > 0.0001f) { inYaw = Mathf.Clamp(inYaw + lk.x * 0.22f * Ayarlar.sens, -120f, 120f); inPitch = Mathf.Clamp(inPitch - lk.y * 0.18f * Ayarlar.sens, -45f, 40f); lookIdle = 0f; }
                 else { lookIdle += dt; if (lookIdle > 1.2f) { inYaw = Mathf.MoveTowards(inYaw, 0f, dt * 160f); inPitch = Mathf.MoveTowards(inPitch, 0f, dt * 80f); } }
