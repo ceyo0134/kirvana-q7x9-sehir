@@ -2,6 +2,11 @@ name: APK Derle
 
 on:
   workflow_dispatch:
+    inputs:
+      deneme_surum:
+        description: 'Deneme APK: bu numarayla derlenir (ornek 192), yayinlanmaz, PC derlenmez. Bos = normal'
+        required: false
+        default: ''
   push:
     branches: [main]
 
@@ -98,7 +103,7 @@ jobs:
           buildName: CeyoCity
           buildMethod: KirvanaBuild.Android
           versioning: None
-          customParameters: -ceyoSurum 3.${{ github.run_number }}
+          customParameters: -ceyoSurum 3.${{ inputs.deneme_surum || github.run_number }}
 
       - name: APK'yı yükle
         uses: actions/upload-artifact@v4
@@ -106,6 +111,7 @@ jobs:
 
   # Bilgisayar surumu + Ceyo Launcher: APK ile ayni numara (online'da ayni odaya girebilsinler)
   pc:
+    if: ${{ !inputs.deneme_surum }}
     uses: ./.github/workflows/pc.yml
     with:
       no: ${{ format('{0}', github.run_number) }}
@@ -115,7 +121,7 @@ jobs:
   # ceyo-city-indir deposundaki "Yayinla" islemi elle calistirilir, surum o zaman oyunculara acilir.
   yayin:
     needs: [android, pc]
-    if: github.ref_name == 'main'
+    if: ${{ github.ref_name == 'main' && !inputs.deneme_surum }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
