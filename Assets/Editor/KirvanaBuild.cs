@@ -731,6 +731,18 @@ public static class KirvanaBuild
     const bool PalLinear = false;
 #endif
 
+    /// <summary>
+    /// Palet dokusu dogrusal okundugu icin koyu renkler grilesiyordu (siyah plastik / ic mekan soluk gri). Ic mekan renkleri ve
+    /// koyu tonlar gercek degerine cevrilir; orta ve acik renkler eski gorunumunde kalir.
+    /// </summary>
+    static Color PalRenk(Color c, string ad)
+    {
+        if (!PalLinear) return c;
+        Color d = c.linear; d.a = c.a;
+        if (ad.Contains("_ic_")) return d;
+        return Color.Lerp(d, c, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 0.55f, Lum(c))));
+    }
+
     /// <summary>Renk + (metal, puruzsuzluk) paleti dokulu tek malzeme.</summary>
     static Material PaletteMat(string name, List<int> ids, Material[] mats, bool transparent, int mode)
     {
@@ -746,7 +758,7 @@ public static class KirvanaBuild
             Material m = mats[ids[k]];
             Color c = m.color;
             if (!transparent) c.a = 1f;
-            pa[k] = c;
+            pa[k] = transparent ? c : PalRenk(c, m.name);
             pm[k] = new Color(m.GetFloat("_Metallic"), 0f, 0f, m.GetFloat("_Glossiness"));
         }
         alb.SetPixels(pa); alb.Apply(false, false);
@@ -980,7 +992,7 @@ public static class KirvanaBuild
             if (m.IsKeywordEnabled("_EMISSION")) c = Color.Lerp(c, m.GetColor("_EmissionColor"), 0.6f);
             if (c.a < 0.95f) c = new Color(c.r * 0.35f, c.g * 0.38f, c.b * 0.42f, 1f);
             c.a = 1f;
-            pa[i] = c;
+            pa[i] = PalRenk(c, m.name);
             pm[i] = new Color(m.GetFloat("_Metallic"), 0f, 0f, m.GetFloat("_Glossiness"));
         }
         alb.SetPixels(pa); alb.Apply(false, false);

@@ -122,7 +122,7 @@ namespace Kirvana
             if (renkT <= 0f) { renkT = 1f; ten.color = Karakter.TenRengi; kumas.color = Karakter.KolRengi; }
             Vector3 sag = (Vector3.right - eksen * Vector3.Dot(Vector3.right, eksen)).normalized;
             Vector3 yuk = Vector3.Cross(sag, eksen).normalized; if (yuk.y < 0f) yuk = -yuk;
-            float a = Mathf.Clamp(aci, -78f, 78f);           // eller bir yere kadar doner, sonra simit elin icinden kayar
+            float a = Mathf.Clamp(aci, -52f, 52f);           // eller bir yere kadar doner, sonra simit elin icinden kayar
             float R = Mathf.Max(0.1f, r - 0.019f);
             for (int i = 0; i < 2; i++)
             {
@@ -136,7 +136,7 @@ namespace Kirvana
                 Vector3 x = el[i].localRotation * Vector3.right;
                 el[i].localScale = new Vector3(Vector3.Dot(x, dis) >= 0f ? 1f : -1f, 1f, 1f);
                 Vector3 b = el[i].localPosition + el[i].localRotation * Vector3.Scale(new Vector3(0.048f, -0.016f, -0.084f), el[i].localScale);
-                Vector3 dirsek = goz + new Vector3(yon * 0.27f, -0.50f, 0.02f);
+                Vector3 dirsek = goz + new Vector3(yon * 0.31f, -0.58f, 0.04f);
                 Vector3 d = dirsek - b; float L = d.magnitude; if (L < 0.01f) continue;
                 Quaternion q = Quaternion.LookRotation(d / L, Vector3.up);
                 bilek[i].localPosition = b - d / L * 0.01f; bilek[i].localRotation = q; bilek[i].localScale = new Vector3(0.74f, 0.74f, L * 0.4f);

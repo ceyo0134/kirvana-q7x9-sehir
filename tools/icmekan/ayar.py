@@ -9,7 +9,7 @@ RENKIC=dict(k_w_192011ef=((.06,.045,.032),(.36,.27,.17),(.045,.035,.028)),k_w_40
 GOST=dict(k_s_malibu='klasik',k_s_rx7='spor',k_w_505241c8='klasik',k_w_ec0f00b7='beyaz',k_w_e06683c2='siyah',k_w_4223fcc8='klasik',k_w_d0c64b49='spor',k_w_b4e5a4c5='spor',k_w_4016c97b='siyah',t_sedan='klasik',g_dominator_kit='spor',k_w_c9b36bc8='siyah',k_w_192011ef='siyah',t_spor='beyaz',k_w_3fa89e6b='klasik',k_w_2935f8fa='klasik',g_stanier='siyah',g_stanier_taksi='siyah',t_steyson='siyah',g_granger_polis='spor',k_s_gt500='beyaz',t_hatch='spor')
 DIREK.update(k_s_c8=([-.361,.72,.42],[0,.19,-.98],.18),k_s_e34=([-.37,.89,.30],[0,.35,-.94],.19),k_s_roma=([-.37,.79,.06],[0,.25,-.97],.18),k_s_vgt=([-.3,.55,.43],[0,.2,-.98],.16),k_w_2236d2d7=([-.37,.87,.36],[0,.4,-.92],.18),k_w_40216c29=([-.387,.722,.572],[0,.29,-.957],.193),k_w_504ce391=([-.37,.85,.32],[0,.36,-.93],.19),k_w_5708f2ac=([-.34,.72,.03],[0,.2,-.98],.16),k_w_8bae74bd=([-.37,.53,.56],[0,.3,-.95],.16),k_w_d805bec0=([-.36,.63,.64],[0,.25,-.97],.16),t_coupe=([-.315,.842,.227],[0,.36,-.93],.19),t_minivan=([-.45,1.24,1.06],[0,.5,-.87],.2))
 def kirmizi_simit(M,s,c,n,r):
-    d=s['W'].mean(1)-c;ro=np.linalg.norm(d-(d@n)[:,None]*n,axis=1);q=(s['pt']==9)&(ro>r*.72);s['mi'][q]=malz(M,'ic_simit',(.28,.01,.02),0,.25)
+    d=s['W'].mean(1)-c;ro=np.linalg.norm(d-(d@n)[:,None]*n,axis=1);h=d@n;q=((s['pt']==9)&(ro>r*.64))|((s['pt']==0)&(ro>r*.64)&(ro<r*1.3)&(np.abs(h)<.06)&np.array(['vertex1' in m['ad'] for m in M])[s['mi']]);s['pt'][q]=9;s['mi'][q]=malz(M,'ic_simit',(.28,.01,.02),0,.25)
 YAZI=dict(k_s_s13=kirmizi_simit)
 def duzlem(i,y0,y1):
     def f(M,s):
@@ -52,3 +52,5 @@ GOBEK.update(t_minivan=[(.05,-.012,0,(.022,.014,.013))])
 DIREK['k_s_vgt']=([-.3,.50,.43],[0,.2,-.98],.17);GOZ['k_s_vgt']=(0,.27,-.46);GOBEK['k_s_vgt']=[(.036,-.055,.022,(.015,.015,.016))]
 DIREK['k_s_vgt']=([-.335,.50,.43],[0,.2,-.98],.165);GOBEK['k_s_vgt']=[(.036,-.02,.022,(.015,.015,.016))];GOZ['k_s_vgt']=(.03,.27,-.46)
 DIREK['k_w_d805bec0']=([-.36,.63,.64],[0,.25,-.97],.13)
+
+YARI['k_s_s13']=.185
