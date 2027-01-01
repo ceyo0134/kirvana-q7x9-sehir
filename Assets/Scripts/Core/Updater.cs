@@ -32,6 +32,18 @@ namespace Kirvana
             I = go.AddComponent<Updater>();
         }
 
+#if CEYO_PLAY
+        // Play Store surumu: APK indirip kurmak yasak. Guncelleme sadece magazadan.
+        void Update()
+        {
+            available = Account.I != null && Account.I.outdated;
+            if (available) latest = Account.I.latestVersion;
+        }
+        public void Recheck() { }
+        public void StartUpdate() { Application.OpenURL("https://play.google.com/store/apps/details?id=" + Application.identifier); }
+    }
+}
+#else
         void Start() { if (!TourBot.Active) StartCoroutine(Check()); }
 
         static int BuildNo(string v)
@@ -167,3 +179,4 @@ namespace Kirvana
 #endif
     }
 }
+#endif

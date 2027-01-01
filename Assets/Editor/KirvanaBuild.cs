@@ -117,6 +117,42 @@ public static class KirvanaBuild
         }
     }
 
+    /// <summary>Play Store paketi (AAB): kendi kendini guncelleme yok, hedef Android 16 (API 36), buyuk dosyalar ayri varlik paketinde.</summary>
+    public static void AndroidPlay()
+    {
+        try
+        {
+            Prepare();
+            string path = Arg("-customBuildPath");
+            if (string.IsNullOrEmpty(path)) path = "build/Android/CeyoCity.aab";
+            if (!path.EndsWith(".aab")) path += ".aab";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            CeyoAndroidPost.play = true;
+            EditorUserBuildSettings.buildAppBundle = true;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.Android.splitApplicationBinary = true;
+            string[] sp = PlayerSettings.bundleVersion.Split('.');
+            int no; if (!int.TryParse(sp[sp.Length - 1], out no)) no = 0;
+            PlayerSettings.Android.bundleVersionCode = 70000 + no;   // Play her yuklemede daha buyuk numara ister
+            BuildReport r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                extraScriptingDefines = new[] { "CEYO_PLAY" },
+                options = BuildOptions.None
+            });
+            Log("Play derleme: " + r.summary.result + "  " + (r.summary.totalSize / (1024 * 1024)) + " MB  hata: " + r.summary.totalErrors);
+            if (r.summary.result != BuildResult.Succeeded) throw new Exception("Play derleme basarisiz");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("KIRVANA BUILD HATASI: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
     /// <summary>Bilgisayar surumu (Windows 64 bit). Ceyo Launcher bu klasoru ZIP olarak indirir.</summary>
     public static void Windows()
     {

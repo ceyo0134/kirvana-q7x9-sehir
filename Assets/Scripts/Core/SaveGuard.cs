@@ -101,10 +101,9 @@ namespace Kirvana
         /// <summary>Disaridan gelen kaydi sil (ayarlar kalir), bu telefonun koduyla yeni kayit baslat.</summary>
         public static void Wipe()
         {
-            string[] keys = { "para2", "silah", "mermi", "zirh", "hikaye", "kayit_ts", "kayit_surum", "cevrimdisi", "kayit_hesap", "pist_rekor", "son_araba" };
+            string[] keys = { "para2", "silah", "mermi", "zirh", "hikaye", "kayit_ts", "kayit_surum", "cevrimdisi", "kayit_hesap", "pist_rekor", "son_araba", "ana_araba", "banka", "banka_faiz_gun", "sigorta_bitis", "zip_sn", "zip_sms", "zip_sinirsiz" };
             foreach (string k in keys) PlayerPrefs.DeleteKey(k);
-            foreach (CarDef c in CarLib.Heroes) { PlayerPrefs.DeleteKey("own_" + c.model); PlayerPrefs.DeleteKey("mod_" + c.model); }
-            foreach (CarDef c in CarLib.Civil) { PlayerPrefs.DeleteKey("own_" + c.model); PlayerPrefs.DeleteKey("mod_" + c.model); }
+            foreach (CarDef c in CarLib.ForSale()) { PlayerPrefs.DeleteKey("own_" + c.model); PlayerPrefs.DeleteKey("mod_" + c.model); }
             for (int i = 0; i < Garages.Names.Length; i++) { PlayerPrefs.DeleteKey("garaj_al_" + i); PlayerPrefs.DeleteKey("garaj_" + i); }
             Stamp();
         }

@@ -13,7 +13,7 @@ namespace Kirvana
             "fuck", "shit", "bitch", "dick", "pussy", "asshole", "bastard", "cunt", "nigger", "nigga", "whore", "slut",
         };
         // kok gibi gorunen masum kelimeler
-        static readonly string[] Masum = { "sıkı", "sikke", "siklet", "sıkıntı", "sıkış", "gotik", "dickens", "amiral", "amin ", "piçt" };
+        static readonly string[] Masum = { "sıkı", "sikke", "siklet", "sıkıntı", "sıkış", "gotik", "dickens", "amiral", "amin ", "piçt", "götür", "sık ", "sıkç", "sıkl", "sıkm", "sıkt", "aqua" };
 
         static string Norm(string s)
         {

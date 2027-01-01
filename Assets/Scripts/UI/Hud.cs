@@ -2430,6 +2430,13 @@ namespace Kirvana
                 else { if (Btn(new Rect(x, y, w, 62 * S), "E-POSTA BAĞLA", sBtn) && !ac.busy) ac.EmailStart(true); y += 72 * S; }
                 if (Btn(new Rect(x, y, w, 62 * S), "ÇIKIŞ YAP", sBtn)) { ac.SignOut(); if (Game.I != null && Game.I.state != GameState.Title && !TourBot.Active) { if (Online.InRoom) Online.I.Leave(); Game.I.ToTitle(); } }
                 y += 72 * S;
+                bool silEmin = Time.unscaledTime < silT;
+                if (silEmin) { Shadow(new Rect(x, y, w, 44 * S), "Paran, arabaların ve tüm kaydın KALICI silinir, geri gelmez!", St(sLeft, 16, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.5f, 0.4f)); y += 46 * S; }
+                if (!ac.IsFounder && Btn(new Rect(x, y, w, 46 * S), silEmin ? "EVET, HESABIMI SİL" : "HESABIMI SİL", St(sBtn, 16)) && !ac.busy)
+                {
+                    if (silEmin) { silT = 0f; ac.DeleteAccount(); } else silT = Time.unscaledTime + 6f;
+                }
+                y += 52 * S;
             }
             else
             {
@@ -2449,13 +2456,14 @@ namespace Kirvana
                 if (Btn(new Rect(x, y, w, 62 * S), "✉  E-POSTA İLE GİR / KAYIT OL", sBtn)) ac.EmailStart(false);
                 GUI.enabled = true;
                 y += 70 * S;
-                Shadow(new Rect(x, y, w, 50 * S), "Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.6f));
+                Shadow(new Rect(x, y, w, 50 * S), "Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: Araba.2027)", St(sLeft, 15, -1, (int)FontStyle.Normal, 1), new Color(1, 1, 1, 0.6f));
                 y += 54 * S;
             }
             if (!string.IsNullOrEmpty(ac.status))
                 Shadow(new Rect(x, y, w, 60 * S), ac.status, St(sLeft, 18, -1, (int)FontStyle.Bold, 1), new Color(1f, 0.85f, 0.3f));
         }
 
+        string bildirPid = ""; float bildirT, silT;
         string onCode = "", onPass = "", newName = "", newPass = "";
         int newMax = 8, newMode;
         static readonly string[] QuickChat = { "Selam!", "Yarışalım mı?", "Beni takip et", "Buluşalım", "GG", "Haha" };
@@ -2543,6 +2551,16 @@ namespace Kirvana
                     if (Account.I.IsFounder) { bx -= 104 * S; if (Btn(new Rect(bx, row.y + 4 * S, 100 * S, row.height - 8 * S), "+10 BİN", St(sBtn, 16))) o.Give(r.id, 10000); }
                     if (r.lastT > 0f) { bx -= 134 * S; if (Btn(new Rect(bx, row.y + 4 * S, 130 * S, row.height - 8 * S), "YANINA GİT", St(sBtn, 15))) { o.GoTo(r); if (Game.I != null && Game.I.state == GameState.Phone) Game.I.SetState(GameState.Playing); } }
                     else { bx -= 134 * S; Shadow(new Rect(bx, row.y, 130 * S, row.height), "bağlanıyor...", St(sCenter, 14), new Color(1f, 0.85f, 0.3f)); }
+                    if (!r.founder && !string.IsNullOrEmpty(r.pid) && Kurucu.I != null)
+                    {
+                        bx -= 94 * S;
+                        bool sus = Kurucu.Susturuldu(r.pid), emin = bildirPid == r.pid && Time.unscaledTime < bildirT;
+                        if (Btn(new Rect(bx, row.y + 4 * S, 90 * S, row.height - 8 * S), sus ? "BİLDİRİLDİ" : emin ? "EMİN MİSİN?" : "BİLDİR", St(sBtn, sus || emin ? 12 : 15)) && !sus)
+                        {
+                            if (emin) { Kurucu.I.Bildir(r); bildirPid = ""; }
+                            else { bildirPid = r.pid; bildirT = Time.unscaledTime + 4f; }
+                        }
+                    }
                     ri++;
                 }
                 GUI.EndScrollView();

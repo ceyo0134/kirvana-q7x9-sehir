@@ -231,7 +231,7 @@ namespace Kirvana
                 else if (char.IsDigit(c)) di = true;
                 else sy = true;
             }
-            if (!up || !lo || !di || !sy) return "Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: 1210Enver.)";
+            if (!up || !lo || !di || !sy) return "Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: Araba.2027)";
             return null;
         }
 
@@ -364,12 +364,48 @@ namespace Kirvana
             finally { busy = false; }
         }
 
-        public void SignOut()
+        public async void SignOut()
         {
             if (busy) return;
+            busy = true;
+            try { if (Ready) await CloudSave(false); }   // son dakika ilerlemesi kaybolmasin
+            finally { busy = false; }
             try { if (ready && AuthenticationService.Instance.IsSignedIn) AuthenticationService.Instance.SignOut(true); } catch { }
             signedIn = false; synced = false; cloudLock = null; username = ""; playerId = ""; needName = false; emailLinked = false;
             status = "Çıkış yapıldı. İlerlemen bu telefonda duruyor.";
+        }
+
+        /// <summary>Hesabi kalici siler: bulut kaydi + Unity hesabi + telefondaki ilerleme (Play Store sarti).</summary>
+        public async void DeleteAccount()
+        {
+            if (busy || !signedIn) return;
+            if (IsFounder) { status = "Kurucu hesabı oyundan silinemez."; return; }
+            busy = true; status = "Hesap siliniyor...";
+            for (int i = 0; i < 50 && saving; i++) await Task.Delay(100);
+            saving = true;   // silerken arka plandaki kayit veriyi geri yazmasin
+            try
+            {
+                await CloudSaveService.Instance.Data.Player.DeleteAllAsync(new Unity.Services.CloudSave.Models.Data.Player.DeleteAllOptions());
+                await AuthenticationService.Instance.DeleteAccountAsync();
+                try { AuthenticationService.Instance.ClearSessionToken(); } catch { }
+                signedIn = false; synced = false; cloudLock = null; username = ""; playerId = ""; needName = false; emailLinked = false; lastJson = "";
+                PlayerPrefs.DeleteKey("hesap_adi");
+                YeniKayit();
+                if (Online.InRoom) Online.I.Leave();
+                if (Game.I != null && Game.I.state != GameState.Title) Game.I.ToTitle();
+                status = "Hesabın ve tüm kayıtların silindi.";
+            }
+            catch (Exception e) { status = "Hesap silinemedi: " + Short(e); Debug.LogWarning("hesap silme: " + e); }
+            finally { saving = false; busy = false; }
+        }
+
+        /// <summary>Telefondaki ilerlemeyi sifirlar (ayarlar kalir).</summary>
+        static void YeniKayit()
+        {
+            SaveGuard.Wipe();
+            Game g = Game.I;
+            if (g != null) { g.money = 500; g.hasGun = false; g.ammo = 0; g.armor = 0f; g.missionsDone = 0; }
+            if (Story.I != null) Story.I.progress = 0;
         }
 
         async Task AfterSignIn()
@@ -420,9 +456,8 @@ namespace Kirvana
             d.armor = g != null ? g.armor : PlayerPrefs.GetFloat("zirh", 0f);
             d.story = Story.I != null ? Story.I.progress : PlayerPrefs.GetInt("hikaye", 0);
             d.missions = g != null ? g.missionsDone : 0;
-            foreach (CarDef c in CarLib.Heroes) Collect(d, c.model);
-            foreach (CarDef c in CarLib.Civil) Collect(d, c.model);
-            foreach (CarDef c in OzelArac.All) Collect(d, c.model);
+            d.ver = 2;   // 2: galerideki tum arabalar kayitta (1'de yeni modeller yoktu)
+            foreach (CarDef c in CarLib.ForSale()) Collect(d, c.model);
             for (int i = 0; i < Garages.Names.Length; i++)
             {
                 d.garajAl.Add(PlayerPrefs.GetInt("garaj_al_" + i, 0));
@@ -489,9 +524,14 @@ namespace Kirvana
                     if (u.Length == 0) continue;
                     if (u[0] == '!') PlayerPrefs.SetInt("app_" + u.Substring(1) + "_olu", 1); else PlayerPrefs.SetInt("app_" + u, 1);
                 }
-            foreach (CarDef c in CarLib.Heroes) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
-            foreach (CarDef c in CarLib.Civil) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
-            foreach (CarDef c in OzelArac.All) PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
+            // eski bulut kaydinda (ver 1) yeni modeller hic yazilmamis: ayni hesapsa telefondaki sahiplik korunur, silinmez
+            bool ayniHesap = PlayerPrefs.GetString("kayit_hesap", "") == playerId;
+            foreach (CarDef c in CarLib.ForSale())
+            {
+                if (d.ver < 2 && ayniHesap && c.model.StartsWith("k_")) continue;
+                PlayerPrefs.SetInt("own_" + c.model, d.owned.Contains(c.model) ? 1 : 0);
+                if (!ayniHesap) PlayerPrefs.DeleteKey("mod_" + c.model);   // baska hesabin modifiyesi kalmasin
+            }
             for (int i = 0; i < d.modKeys.Count && i < d.modVals.Count; i++) PlayerPrefs.SetString("mod_" + d.modKeys[i], d.modVals[i]);
             for (int i = 0; i < Garages.Names.Length; i++)
             {
@@ -540,7 +580,7 @@ namespace Kirvana
                     PlayerPrefs.SetInt("cevrimdisi", 0);
                     PlayerPrefs.SetString("kayit_surum", cloudLock ?? "");
                 }
-                else { cloudLock = null; CleanForeign(); await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
+                else { cloudLock = null; CleanForeign(acc.Length > 0 && acc != playerId); await CloudSave(true); PlayerPrefs.SetInt("cevrimdisi", 0); }
                 synced = true;
                 cloudDown = false;
                 SaveGuard.Stamp();   // hesap yuklendi: kayit artik bu telefonun
@@ -553,13 +593,12 @@ namespace Kirvana
         }
 
         /// <summary>Hesaba ilk kez yuklenecek telefon kaydi baska telefondan atilmissa yuklenmez, once silinir.</summary>
-        void CleanForeign()
+        void CleanForeign(bool baskaHesap = false)
         {
-            if (!SaveGuard.Foreign) return;
-            SaveGuard.Wipe();
+            if (!SaveGuard.Foreign && !baskaHesap) return;
+            YeniKayit();
             Game g = Game.I;
-            if (g != null) { g.money = 500; g.hasGun = false; g.ammo = 0; g.armor = 0f; g.missionsDone = 0; g.Message("Telefondaki kayıt bu telefona ait değildi, hesaba yüklenmedi. Hazır save olmaz!", 4f); }
-            if (Story.I != null) Story.I.progress = 0;
+            if (g != null) { g.Message(baskaHesap ? "Yeni hesap sıfırdan başladı. Eski ilerlemen diğer hesabında duruyor." : "Telefondaki kayıt bu telefona ait değildi, hesaba yüklenmedi. Hazır save olmaz!", 4f); }
         }
 
         public async Task CloudSave(bool force)

@@ -970,7 +970,7 @@ namespace Kirvana
                         if (IsHost) { id = IdOf(con); if (id < 0) return; }
                         RemotePlayer r;
                         string who = remotes.TryGetValue(id, out r) ? r.name : "?";
-                        AddChat(who + ": " + text);
+                        if (r == null || !Kurucu.Susturuldu(r.pid)) AddChat(who + ": " + text);   // bildirilen oyuncunun mesaji gosterilmez
                         if (OnChatMsg != null) OnChatMsg(who, text);
                         if (IsHost) { int rid = id; Broadcast(M_CHAT, (ref DataStreamWriter w) => { w.WriteInt(rid); WStr(ref w, text); }, true, id); }
                         break;

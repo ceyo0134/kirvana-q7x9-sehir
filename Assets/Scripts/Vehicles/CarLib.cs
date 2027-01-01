@@ -96,14 +96,17 @@ namespace Kirvana
         }
 
         /// <summary>Galeride satilanlar: siradan + super + motosiklet/scooter/bisiklet/tir/cekici.</summary>
+        static CarDef[] forSale;
         public static CarDef[] ForSale()
         {
+            if (forSale != null) return (CarDef[])forSale.Clone();
             CarDef[] all = new CarDef[Civil.Length + Heroes.Length + OzelArac.All.Length + KCars.All.Length];
             Civil.CopyTo(all, 0);
             Heroes.CopyTo(all, Civil.Length);
             OzelArac.All.CopyTo(all, Civil.Length + Heroes.Length);
             KCars.All.CopyTo(all, Civil.Length + Heroes.Length + OzelArac.All.Length);
-            return all;
+            forSale = all;
+            return (CarDef[])all.Clone();
         }
 
         public static CarDef RandomParked(System.Random r)

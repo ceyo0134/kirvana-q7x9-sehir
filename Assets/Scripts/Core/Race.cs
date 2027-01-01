@@ -62,7 +62,7 @@ namespace Kirvana
                 // yaya isen garajdaki arabanla basla
                 if (g.inCar) g.ExitCar(true);
                 CarDef d = null;
-                foreach (CarDef c in CarLib.Heroes) if (d == null && Shops.Owned(c.model)) d = c;
+                foreach (CarDef c in Shops.OwnedCars()) if (d == null && !OzelArac.Is(c.model)) d = c;   // en pahali kendi araban
                 if (d == null) d = CarLib.Starter;
                 Vehicle v = CarLib.Spawn(d, gridPos, Mathf.Atan2(gridDir.x, gridDir.z) * Mathf.Rad2Deg);
                 v.owned = Shops.Owned(d.model);

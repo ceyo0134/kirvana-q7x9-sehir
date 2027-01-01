@@ -117,13 +117,21 @@ namespace Kirvana
             if (v == null) return;
             if (Mathf.Abs(v.dirt - v.dirtShown) < 0.02f) return;
             v.dirtShown = v.dirt;
-            Color c = Color.Lerp(Color.white, new Color(0.62f, 0.55f, 0.45f), v.dirt * 0.65f);
-            foreach (Renderer r in v.GetComponentsInChildren<Renderer>())
+            // Kir rengi, malzemenin KENDI rengiyle carpilir. (Eskiden duz renk yaziliyordu: boyali arabalar surerken beyaza donuyordu.)
+            bool kirli = v.dirt > 0.02f;
+            Color kir = Color.Lerp(Color.white, new Color(0.62f, 0.55f, 0.45f), v.dirt * 0.65f);
+            foreach (MeshRenderer r in v.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (r is ParticleSystemRenderer) continue;
-                r.GetPropertyBlock(mpb);
-                mpb.SetColor("_Color", c);
-                r.SetPropertyBlock(mpb);
+                Material[] ms = r.sharedMaterials;
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    Material m = ms[i];
+                    if (!kirli || m == null || !m.HasProperty("_Color") || m.color.a < 0.99f) { r.SetPropertyBlock(null, i); continue; }   // temiz ya da cam: dokunma
+                    Color c = m.color * kir; c.a = m.color.a;
+                    mpb.Clear();
+                    mpb.SetColor("_Color", c);
+                    r.SetPropertyBlock(mpb, i);
+                }
             }
             if (v.owned && v.def != null) PlayerPrefs.SetFloat("kir_" + v.def.model, v.dirt);
         }

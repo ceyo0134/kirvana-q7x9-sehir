@@ -200,6 +200,22 @@ namespace Kirvana
             });
         }
 
+        // ---------------------------------------------------------------- oyuncu bildirme / susturma
+        static readonly HashSet<string> sustur = new HashSet<string>();
+        public static bool Susturuldu(string pid) { return !string.IsNullOrEmpty(pid) && sustur.Contains(pid); }
+
+        /// <summary>Oyuncuyu kurucuya bildirir; mesajlari bu oturumda bu telefonda gizlenir.</summary>
+        public void Bildir(RemotePlayer r)
+        {
+            if (r == null || string.IsNullOrEmpty(r.pid)) return;
+            sustur.Add(r.pid);
+            string son = "";
+            if (Online.I != null)
+                for (int i = Online.I.chat.Count - 1; i >= 0 && son.Length < 200; i--)
+                    if (Online.I.chat[i].Value.StartsWith(r.name + ": ")) son = Online.I.chat[i].Value.Substring(r.name.Length + 2) + " | " + son;
+            Write("ŞİKAYET: " + r.name + " (" + r.pid + ") Son mesajları: " + (son.Length > 0 ? son : "yok"));
+        }
+
         // ---------------------------------------------------------------- kurucu islemleri
         bool Founder { get { return Account.I != null && Account.I.IsFounder && !Account.testFounder; } }
 

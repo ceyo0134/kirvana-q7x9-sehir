@@ -476,7 +476,7 @@ Kullanıcı adı|Username
 Şifre|Password
 GİRİŞ YAP|SIGN IN
 KAYIT OL|SIGN UP
-Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)|Password: 8+ characters, upper + lower case, a digit and a symbol (e.g. 1210Enver.)
+Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: Araba.2027)|Password: 8+ characters, upper + lower case, a digit and a symbol (e.g. Araba.2027)
 +$100.000 PARA|+$100,000 MONEY
 +$1.000.000 PARA|+$1,000,000 MONEY
 TÜM GÖREVLERİ BİTİR|FINISH ALL MISSIONS
@@ -526,7 +526,7 @@ Kullanıcı adı ve şifre yaz.|Enter a username and password.
 Kullanıcı adı 3-20 karakter olmalı.|Username must be 3-20 characters.
 Kullanıcı adında sadece küçük harf, rakam ve . - @ _ olabilir.|Usernames can only use lowercase letters, digits and . - @ _
 Şifre 8-30 karakter olmalı.|Password must be 8-30 characters.
-Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: 1210Enver.)|The password needs an uppercase letter, a lowercase letter, a digit and a symbol (e.g. 1210Enver.)
+Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: Araba.2027)|The password needs an uppercase letter, a lowercase letter, a digit and a symbol (e.g. Araba.2027)
 Kaydediliyor...|Saving...
 Buluta kaydedildi.|Saved to the cloud.
 Önce giriş yap.|Sign in first.

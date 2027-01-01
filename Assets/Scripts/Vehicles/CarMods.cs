@@ -1300,6 +1300,7 @@ namespace Kirvana
             v.gearCount = CarMods.GearCount[Mathf.Clamp(m.gear, 0, CarMods.GearCount.Length - 1)];
             DecalsApply(m);
             cur = m.Clone();
+            v.dirtShown = -1f; Mekanlar.ApplyDirt(v);   // yeni boyanin ustune kiri yeniden hesapla
         }
 
         string decalKey;

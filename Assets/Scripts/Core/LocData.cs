@@ -467,6 +467,16 @@ namespace Kirvana
             t["Silah ve mermi al"] = "Buy guns and ammo";
             t["Arabanı sat / hurdaya ver"] = "Sell / scrap your car";
             t["Arabanı çektir"] = "Tow your car";
+            t["HESABIMI SİL"] = "DELETE MY ACCOUNT";
+            t["EVET, HESABIMI SİL"] = "YES, DELETE MY ACCOUNT";
+            t["Paran, arabaların ve tüm kaydın KALICI silinir, geri gelmez!"] = "Your money, cars and all progress will be deleted PERMANENTLY!";
+            t["Hesap siliniyor..."] = "Deleting account...";
+            t["Hesabın ve tüm kayıtların silindi."] = "Your account and all your data were deleted.";
+            t["Hesap silinemedi: "] = "Account could not be deleted: ";
+            t["BİLDİR"] = "REPORT";
+            t["BİLDİRİLDİ"] = "REPORTED";
+            t["EMİN MİSİN?"] = "ARE YOU SURE?";
+            t["Yeni hesap sıfırdan başladı. Eski ilerlemen diğer hesabında duruyor."] = "The new account starts fresh. Your old progress is still on your other account.";
             t["Spoiler, kit, boya, jant"] = "Spoilers, kits, paint, rims";
             t["Arabalarını sakla"] = "Store your cars";
             t["Oyuncuların arabaları"] = "Players' cars";
@@ -605,7 +615,7 @@ namespace Kirvana
             t["Şifre"] = "Password";
             t["GİRİŞ YAP"] = "SIGN IN";
             t["KAYIT OL"] = "SIGN UP";
-            t["Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: 1210Enver.)"] = "Password: 8+ characters, upper + lower case, a digit and a symbol (e.g. 1210Enver.)";
+            t["Şifre: en az 8 karakter, büyük + küçük harf, rakam ve sembol (ör: Araba.2027)"] = "Password: 8+ characters, upper + lower case, a digit and a symbol (e.g. Araba.2027)";
             t["+$100.000 PARA"] = "+$100,000 MONEY";
             t["+$1.000.000 PARA"] = "+$1,000,000 MONEY";
             t["TÜM GÖREVLERİ BİTİR"] = "FINISH ALL MISSIONS";
@@ -655,7 +665,7 @@ namespace Kirvana
             t["Kullanıcı adı 3-20 karakter olmalı."] = "Username must be 3-20 characters.";
             t["Kullanıcı adında sadece küçük harf, rakam ve . - @ _ olabilir."] = "Usernames can only use lowercase letters, digits and . - @ _";
             t["Şifre 8-30 karakter olmalı."] = "Password must be 8-30 characters.";
-            t["Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: 1210Enver.)"] = "The password needs an uppercase letter, a lowercase letter, a digit and a symbol (e.g. 1210Enver.)";
+            t["Şifrede büyük harf, küçük harf, rakam ve sembol olmalı (ör: Araba.2027)"] = "The password needs an uppercase letter, a lowercase letter, a digit and a symbol (e.g. Araba.2027)";
             t["Kaydediliyor..."] = "Saving...";
             t["Buluta kaydedildi."] = "Saved to the cloud.";
             t["Önce giriş yap."] = "Sign in first.";
