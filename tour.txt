@@ -1,0 +1,15 @@
+[117.2] cekim c_gaz 72 kare 1080x1920
+[288.7] cekim h_polis 72 kare 1080x1920
+[288.7] polis y=(-109.41, 0.08, -42.50) (-116.89, 0.01, -44.40)
+[374.8] cekim g_dag 72 kare 1080x1920
+[449.2] cekim d_drift 78 kare 1080x1920
+[456.4] yer farki k_s_r34 0.01 uyku=False kin=False
+[456.4] yer farki k_s_roma 0.01 uyku=False kin=False
+[456.4] yer farki k_s_gt500 0.02 uyku=False kin=False
+[456.4] yer farki k_s_countach 0.01 uyku=False kin=False
+[456.4] yer farki k_s_e92 0.01 uyku=False kin=False
+[456.4] yer farki k_s_vgt 0.01 uyku=False kin=False
+[456.4] yer farki k_s_m1 0.01 uyku=False kin=False
+[538.3] cekim i_bulusma 90 kare 1080x1920
+[818.4] cekim j_final 183 kare 1080x1920
+[818.4] reklam cekimi bitti
