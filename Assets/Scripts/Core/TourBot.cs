@@ -2567,101 +2567,79 @@ namespace Kirvana
             List<Vehicle> biz = new List<Vehicle>();
             Vector3 X = Vector3.right, Z = Vector3.forward, U = Vector3.up;
 
-            // 1-2: sehir manzarasi (gun batimi / gunduz)
-            Vector3 mid = City.Node(3, 3);
-            yield return W(4f);
-            yield return Cek("a_sehir", 3f, 62f, (t, dt) => { Vector3 c = mid + new Vector3(-150f + t * 22f, 62f + t * 3f, -190f + t * 26f); Cam(c, mid + new Vector3(10f, 32f, 20f)); });
             Gece.forceMin = 13 * 60; yield return W(3f);
-            yield return Cek("b_cadde", 3.6f, 66f, (t, dt) => { Vector3 c = City.Node(3, 0) + new Vector3(0f, 34f - t * 7.5f, 10f + t * 42f); Cam(c, c + new Vector3(0f, -9f + t * 1.6f, 40f)); });
-
             // 3: caddede hizli araba
             List<Vector3> duz = new List<Vector3> { City.Node(3, 1) + new Vector3(3.5f, 0f, -20f), City.Node(3, 6) + new Vector3(3.5f, 0f, 40f) };
-            Vehicle v1 = Araba("k_s_countach", new ModData { paint = 2, finish = 1 }, duz[0], Z);
-            biz.Add(v1); Bin(v1); yield return W(2f);
+            ModData m1 = new ModData { paint = 2, finish = 1 };
+            Vehicle v1 = Araba("k_s_countach", null, duz[0], Z);
+            biz.Add(v1); Bin(v1); yield return W(2f); CarMods.Apply(v1, m1); yield return W(0.5f);
             Oyuncu o1 = new Oyuncu { v = v1, yol = duz, s = 0f, hiz = 30f };
             yield return Cek("c_gaz", 2.4f, 58f, (t, dt) => { YolAc(biz, v1.transform.position + Z * 14f, 16f); Sur(o1, dt); Vector3 p = v1.transform.position; float k = Mathf.Clamp01(t / 2.4f); Cam(p + new Vector3(-2.6f + k * 4.6f, 0.75f + k * 0.5f, 6.6f - k * 0.6f), p + new Vector3(0f, 0.65f, 0f)); });
 
-            // 4: drift
-            Vehicle v2 = Araba("k_s_r34", new ModData { paint = 8, finish = 1, spoiler = 3, kit = 1, smoke = 0, tire = 2 }, City.MeetC + new Vector3(-10f, 0f, -25f), X);
-            biz.Add(v2); Bin(v2); yield return W(2.5f);
-            float a = 0f; Vector3 dc = v2.transform.position;
-            yield return Cek("d_drift", 2.6f, 56f, (t, dt) =>
-            {
-                YolAc(biz, dc, 45f);
-                a += dt * 1.9f; Vector3 yc = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                Vector3 vel = yc * 15f; vel.y = Mathf.Clamp(v2.rb.velocity.y, -6f, 2f); v2.rb.velocity = vel;
-                v2.transform.rotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg + 38f, 0f); v2.rb.angularVelocity = Vector3.zero;
-                v2.throttle = 1f; v2.handbrake = 1f; v2.steer = -1f; v2.health = 1000f;
-                Vector3 p = v2.transform.position, dis = Vector3.Cross(U, yc);
-                Cam(p - dis * 5.4f + yc * 3.4f + U * 0.8f, p + U * 0.55f);
-            }, 45);
-            v2.handbrake = 0f; v2.throttle = 0f;
-
-            // 5: modifiye (ayni araba, parca parca)
-            Gece.forceMin = 13 * 60;
-            Vector3 mp0 = City.MeetC + new Vector3(18f, 0f, 14f);
-            Vehicle v3 = Araba("k_s_gt500", null, mp0, Z);
-            biz.Add(v3); yield return W(2f);
-            v3.rb.isKinematic = true;
-            ModData[] md = {
-                new ModData(), new ModData { paint = 0, finish = 1 }, new ModData { paint = 3, finish = 1 }, new ModData { paint = 7, finish = 3 },
-                new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4 }, new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 1 },
-                new ModData { paint = 7, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 3, spoiler = 3, spoilerMat = 1 }, new ModData { paint = 10, finish = 3, rim = 2, rimColor = 4, height = -2, kit = 3, spoiler = 4, spoilerMat = 1, tint = 3 } };
-            int son = -1;
-            yield return Cek("e_modifiye", 4.6f, 50f, (t, dt) =>
-            {
-                YolAc(biz, mp0, 22f);
-                int k = Mathf.Clamp((int)(t / 0.56f), 0, md.Length - 1);
-                if (k != son) { son = k; CarMods.Apply(v3, md[k]); if (v3.lodGroup != null) v3.lodGroup.ForceLOD(0); }
-                float an = (200f + t * 38f) * Mathf.Deg2Rad; Vector3 p = v3.transform.position;
-                Cam(p + new Vector3(Mathf.Sin(an) * 6.2f, 1.5f, Mathf.Cos(an) * 6.2f), p + U * 0.55f);
-            });
-
-            // 6: gece + yagmur + neon
-            Gece.forceMin = 23 * 60; Hava.forceState = 2; yield return W(7f);
-            List<Vector3> gy = new List<Vector3> { City.Node(1, 3) + new Vector3(-10f, 0f, -3.5f), City.Node(6, 3) + new Vector3(30f, 0f, -3.5f) };
-            Vehicle v4 = Araba("k_s_vgt", new ModData { paint = 15, finish = 1, neon = 8, head = 0 }, gy[0], X);
-            biz.Add(v4); Bin(v4); yield return W(2f);
-            Oyuncu o4 = new Oyuncu { v = v4, yol = gy, hiz = 24f };
-            yield return Cek("f_gece", 4.4f, 60f, (t, dt) => { YolAc(biz, v4.transform.position + X * 14f, 16f); Sur(o4, dt); Vector3 p = v4.transform.position; float k = Mathf.Clamp01(t / 4.4f); float an = (150f - 125f * Mathf.SmoothStep(0f, 1f, k)) * Mathf.Deg2Rad; Cam(p + new Vector3(-Mathf.Cos(an) * -6f, 1.3f, -Mathf.Sin(an) * 6f), p + U * 0.6f); });
+            // 8: polis takibi
+            List<Vector3> py = new List<Vector3> { City.Node(1, 3) + new Vector3(-10f, 0f, -3.5f), City.Node(6, 3) + new Vector3(30f, 0f, -3.5f) };
+            Vehicle v6 = Araba("k_s_roma", null, py[0] + X * 16f, X);
+            Vehicle p1 = Araba(CarLib.PoliceCars[0].model, null, py[0] + X * 7f - Z * 1.9f, X), p2 = Araba(CarLib.PoliceCars[1].model, null, py[0] + Z * 2.1f, X);
+            biz.Add(v6); biz.Add(p1); biz.Add(p2); Bin(v6); yield return W(3f); CarMods.Apply(v6, new ModData { paint = 0, finish = 1 }); yield return W(0.5f);
+            Oyuncu o6 = new Oyuncu { v = v6, yol = py, s = 16f, hiz = 25f }, q1 = new Oyuncu { v = p1, yol = py, s = 7f, hiz = 25.4f, yan = 1.9f }, q2 = new Oyuncu { v = p2, yol = py, s = 0f, hiz = 26f, yan = -2.1f };
+            yield return Cek("h_polis", 2.4f, 62f, (t, dt) => { YolAc(biz, v6.transform.position + X * 14f, 18f); YolAc(biz, p1.transform.position, 9f); Sur(o6, dt); Sur(q1, dt); Sur(q2, dt); p1.sirenOn = 1f; p2.sirenOn = 1f; Vector3 p = v6.transform.position; Cam(p + new Vector3(7f, 1.5f, 2.3f - t * 1.2f), p + new Vector3(-3f, 0.75f, 0f)); });
+            L("polis y=" + v6.transform.position + " " + p1.transform.position);
+            p1.gameObject.SetActive(false); p2.gameObject.SetActive(false);
 
             // 7: dag yolu
-            Hava.forceState = 0; Gece.forceMin = 14 * 60; yield return W(4f);
             List<Vector3> mp = City.mountain.pts; int bas = mp.Count / 2;
             List<Vector3> dag = mp.GetRange(bas, Mathf.Min(40, mp.Count - bas));
-            Vehicle v5 = Araba("k_s_c8", new ModData { paint = 3, finish = 0 }, dag[0], dag[1] - dag[0]);
-            biz.Add(v5); Bin(v5); yield return W(4f);
-            Oyuncu o5 = new Oyuncu { v = v5, yol = dag, hiz = 21f, yan = 1.5f };
+            ModData m5 = new ModData { paint = 8, finish = 1, spoiler = 3, kit = 1 };
+            Vehicle v5 = Araba("k_s_r34", null, dag[0], dag[1] - dag[0]);
+            biz.Add(v5); Bin(v5); yield return W(4f); CarMods.Apply(v5, m5); yield return W(0.5f);
+            Oyuncu o5 = new Oyuncu { v = v5, yol = dag, hiz = 24f, yan = 1.5f };
             Vector3 kp = Vector3.zero;
-            yield return Cek("g_dag", 2.4f, 64f, (t, dt) => { YolAc(biz, v5.transform.position, 25f); Sur(o5, dt); Vector3 p = v5.transform.position, f = v5.transform.forward; Vector3 h = p - f * 7f + v5.transform.right * 1.6f + U * 2.6f; kp = kp == Vector3.zero ? h : Vector3.Lerp(kp, h, 0.35f); Cam(kp, p + f * 4f + U * 1.1f); });
+            yield return Cek("g_dag", 2.4f, 64f, (t, dt) => { YolAc(biz, v5.transform.position, 30f); Sur(o5, dt); Vector3 p = v5.transform.position, f = v5.transform.forward; Vector3 h = p - f * 6.4f + v5.transform.right * 1.8f + U * 2.1f; kp = kp == Vector3.zero ? h : Vector3.Lerp(kp, h, 0.35f); Cam(kp, p + f * 5f + U * 0.9f); });
 
-            // 8: polis takibi
-            Population.I.pedTarget = 24;
-            List<Vector3> py = new List<Vector3> { City.Node(2, 5) + new Vector3(-3.5f, 0f, 30f), City.Node(2, 0) + new Vector3(-3.5f, 0f, 10f) };
-            Vehicle v6 = Araba("k_s_roma", new ModData { paint = 0, finish = 1 }, py[0], -Z);
-            Vehicle p1 = Araba(CarLib.PoliceCars[0].model, null, py[0] + Z * 11f + X * 2.4f, -Z), p2 = Araba(CarLib.PoliceCars[1].model, null, py[0] + Z * 15f - X * 1.6f, -Z);
-            biz.Add(v6); biz.Add(p1); biz.Add(p2); Bin(v6); yield return W(3f);
-            p1.sirenOn = 1f; p2.sirenOn = 1f;
-            Oyuncu o6 = new Oyuncu { v = v6, yol = py, s = 20f, hiz = 25f }, q1 = new Oyuncu { v = p1, yol = py, s = 9f, hiz = 25.6f, yan = -2.2f }, q2 = new Oyuncu { v = p2, yol = py, s = 4f, hiz = 26f, yan = 1.8f };
-            yield return Cek("h_polis", 2.4f, 62f, (t, dt) => { YolAc(biz, v6.transform.position - Z * 14f, 18f); YolAc(biz, p1.transform.position, 9f); Sur(o6, dt); Sur(q1, dt); Sur(q2, dt); p1.sirenOn = 1f; p2.sirenOn = 1f; Vector3 p = v6.transform.position; Cam(p + new Vector3(1.9f - t * 0.8f, 1.15f, -6.4f), p + new Vector3(-0.2f, 0.75f, 3f)); });
+            // 4: drift (kamera yerde sabit, araba cevresinde doner)
+            Vector3 dc = City.MeetC + new Vector3(-10f, 0f, 20f);
+            Vehicle v2 = Araba("k_s_s15", null, dc + X * 8f, Z);
+            biz.Add(v2); Bin(v2); yield return W(2.5f); CarMods.Apply(v2, new ModData { paint = 10, finish = 1, spoiler = 3, tire = 2 }); yield return W(0.5f);
+            float a = 2.4f; float yer = v2.transform.position.y;
+            yield return Cek("d_drift", 2.6f, 52f, (t, dt) =>
+            {
+                YolAc(biz, dc, 45f);
+                a += dt * 1.75f; Vector3 kol = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a)), yc = Vector3.Cross(U, kol);
+                Vector3 h = dc + kol * 8f; Vector3 vel = (h - v2.transform.position) / dt; vel = Vector3.ClampMagnitude(new Vector3(vel.x, 0f, vel.z), 22f); vel.y = Mathf.Clamp(v2.rb.velocity.y, -6f, 1f); v2.rb.velocity = vel;
+                v2.transform.rotation = Quaternion.Euler(0f, Quaternion.LookRotation(yc).eulerAngles.y + 36f, 0f); v2.rb.angularVelocity = Vector3.zero;
+                v2.throttle = 1f; v2.handbrake = 1f; v2.steer = -0.8f; v2.health = 1000f;
+                Cam(dc + new Vector3(2f, 1.0f, -14.5f), Vector3.Lerp(dc, v2.transform.position, 0.8f) + U * 0.9f);
+            }, 50);
+            v2.handbrake = 0f; v2.throttle = 0f; v2.steer = 0f;
 
-            // 9: araba bulusmasi
-            Gece.forceMin = 17 * 60 + 5; yield return W(3f);
-            string[] sira = { "k_s_countach", "k_s_r34", "k_s_roma", "k_s_gt500", "k_s_vgt", "k_s_c8", "k_s_e92", "k_s_m1" };
-            int[] renk = { 2, 8, 0, 10, 13, 3, 12, 5 };
+            // 9: araba bulusmasi (oyuncu yakinda: uzaktaki arabalarin fizigi uyuyor ve havada kaliyordu)
+            string[] sira = { "k_s_r34", "k_s_roma", "k_s_gt500", "k_s_countach", "k_s_e92", "k_s_vgt", "k_s_m1" };
+            int[] renk = { 8, 0, 10, 2, 12, 13, 5 };
             Vector3 b0 = City.MeetC + new Vector3(-38f, 0f, 14f);
-            YolAc(new List<Vehicle>(), City.MeetC, 90f);
+            PutCar(v2, b0 + new Vector3(15f, 0f, -26f), X);
+            yield return W(1f);
+            YolAc(new List<Vehicle> { v2 }, City.MeetC, 90f);
             List<Vehicle> dizi = new List<Vehicle>();
-            for (int i = 0; i < sira.Length; i++) dizi.Add(Araba(sira[i], new ModData { paint = renk[i], finish = 1 }, b0 + X * (i * 4.2f), Quaternion.Euler(0f, 205f, 0f) * Z));
-            yield return W(3f);
-            yield return Cek("i_bulusma", 3.8f, 60f, (t, dt) => { YolAc(dizi, b0 + X * 15f, 40f); Vector3 c = b0 + new Vector3(-5f + t * 7f, 1.7f, -8.2f); Cam(c, c + new Vector3(5.5f, -0.75f, 8.4f)); });
+            for (int i = 0; i < sira.Length; i++) dizi.Add(Araba(sira[i], null, b0 + X * (i * 4.2f), Quaternion.Euler(0f, 205f, 0f) * Z));
+            yield return W(4f);
+            for (int i = 0; i < sira.Length; i++) CarMods.Apply(dizi[i], new ModData { paint = renk[i], finish = 1 });
+            yield return W(1f);
+            foreach (Vehicle z in dizi)
+            {
+                float alt = float.MaxValue; foreach (Renderer r in z.GetComponentsInChildren<MeshRenderer>()) if (r.enabled && r.bounds.size.y < 1.0f && r.bounds.size.y > 0.4f) alt = Mathf.Min(alt, r.bounds.min.y);
+                RaycastHit rh; float zy = 0f; foreach (RaycastHit q in Physics.RaycastAll(z.transform.position + U * 3f, Vector3.down, 12f)) if (q.collider.GetComponentInParent<Vehicle>() == null) zy = Mathf.Max(zy, q.point.y);
+                L("yer farki " + z.def.model + " " + (alt - zy).ToString("0.00") + " uyku=" + z.rb.IsSleeping() + " kin=" + z.rb.isKinematic);
+                z.rb.isKinematic = true;
+                if (alt < 1000f && Mathf.Abs(alt - zy) < 2f) z.transform.position -= U * (alt - zy);
+            }
+            List<Vehicle> dz2 = new List<Vehicle>(dizi) { v2 };
+            yield return Cek("i_bulusma", 3f, 60f, (t, dt) => { YolAc(dz2, b0 + X * 15f, 50f); Vector3 c = b0 + new Vector3(-4.5f + t * 7f, 1.5f, -7.4f); Cam(c, c + new Vector3(5f, -0.75f, 7.6f)); });
 
-            // 10: kapanis, kahraman araba
-            Vehicle v7 = dizi[0];
-            foreach (Vehicle z in dizi) if (z != v7) z.gameObject.SetActive(false);
-            v7.transform.position += new Vector3(24f, 0f, 0f);
-            yield return W(2f);
-            yield return Cek("j_final", 6.8f, 46f, (t, dt) => { YolAc(dizi, v7.transform.position, 30f); float an = (165f + t * 11f) * Mathf.Deg2Rad; Vector3 p = v7.transform.position; Cam(p + new Vector3(Mathf.Sin(an) * 7.6f, 1.05f, Mathf.Cos(an) * 7.6f), p + U * 1.15f); });
+            // 10: kapanis: gece caddede kahraman araba
+            Gece.forceMin = 23 * 60; yield return W(1f);
+            Vehicle v7 = Araba("k_s_countach", null, City.Node(3, 2) + new Vector3(3.5f, 0f, 30f), Z);
+            biz.Add(v7); Bin(v7); yield return W(4f); CarMods.Apply(v7, m1); yield return W(1.5f);
+            yield return Cek("j_final", 6.1f, 46f, (t, dt) => { YolAc(biz, v7.transform.position, 40f); v7.throttle = 0f; v7.rb.velocity = new Vector3(0f, Mathf.Min(0f, v7.rb.velocity.y), 0f); float an = (-30f + t * 9f) * Mathf.Deg2Rad; Vector3 p = v7.transform.position; Cam(p + new Vector3(Mathf.Sin(an) * 7.6f, 1.05f, Mathf.Cos(an) * 7.6f), p + U * 1.15f); });
             L("reklam cekimi bitti");
         }
 
