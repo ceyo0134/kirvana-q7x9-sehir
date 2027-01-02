@@ -49,6 +49,7 @@ def hesap(k):
     else:P0=e+F*D
     if gt:
         gs=np.isin(s['mi'],gt);q=W[gs];O['sil']=gs;p=np.unique(q.reshape(-1,3).round(5),axis=0);P0=p.mean(0);nn=nz(np.cross(q[0,1]-q[0,0],q[0,2]-q[0,0]));nn*=np.sign(nn@(e-P0));X2=nz(np.cross([0,1,0],-nn));w=float(np.ptp(p@X2));F=-nn;P0=P0+nn*.006
+        if k=='k_w_4016c97b':P0=P0+nn*.05
         if k=='sehir_otobus':P0=P0+np.array([0,.14,.0])+nn*.07;w=.27
     O['gos']=[*P0,*(-F),w,0 if k in KLASIK else 2 if k in DIJITAL else 1];O['acik']=float(acik.mean());O['cw']=cw;O['D']=D
     # ---- vites

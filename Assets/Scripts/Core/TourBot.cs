@@ -2499,6 +2499,7 @@ namespace Kirvana
             Application.logMessageReceived += (c, st, tp) => { if (tp == LogType.Exception || tp == LogType.Error) { hata++; if (hata < 20) L("HATA: " + c + " | " + (st.Length > 300 ? st.Substring(0, 300) : st)); } };
             Vector3 b0 = g.PlayerPos;
             float roadX = 0f; { float sx = 0f; int cnt = 0; for (float x = -700f; x <= 700f; x += 1f) { bool ok = true; for (float z = -700f; z <= 700f; z += 25f) if (!City.OnRoad(new Vector3(x, 0f, z))) { ok = false; break; } if (ok) { sx += x; cnt++; } else if (cnt > 0) break; } roadX = cnt > 0 ? sx / cnt : 0f; }
+            Ayarlar.godHealth = Ayarlar.godCar = true; Ayarlar.firlama = false; if (Story.I != null) Story.I.FinishAll();
             List<string> hepsi = new List<string>(ms);
             foreach (CarDef[] l in new[] { CarLib.Heroes, CarLib.Civil, KCars.All }) foreach (CarDef c in l) if (!hepsi.Contains(c.model)) hepsi.Add(c.model);
             for (int i = 0; i < hepsi.Count; i++)
@@ -2506,7 +2507,7 @@ namespace Kirvana
                 CarDef d = CarLib.Find(hepsi[i]);
                 if (d == null && hepsi[i] == "sehir_otobus") d = CarLib.Bus;
                 if (d == null) { L("yok: " + hepsi[i]); continue; }
-                bool sur = i < ms.Length && i % 2 == 0;
+                bool sur = i < ms.Length && i % 3 == 2;
                 Vehicle v = CarLib.Spawn(d, sur ? new Vector3(roadX, 0.5f, -600f) : b0 + new Vector3(0f, 0.4f, 10f), 0f);
                 yield return W(sur ? 0.5f : 0.15f);
                 g.rig.manual = false;
@@ -2520,7 +2521,7 @@ namespace Kirvana
                 {
                     tOn = true; tThr = 1f; tBrk = 0f; tStr = 0f;
                     float t0 = Time.time; int cekim = 0;
-                    while (Time.time - t0 < 14f && cekim < 2)
+                    while (Time.time - t0 < 11f && cekim < 2 && g.inCar && v != null && v.transform.position.z < 350f)
                     {
                         kp = dr.Kokpiti;
                         if (Time.time - t0 > 2.5f && kp != null && (kp.ElAgirlik > 0.93f || (kp.DebriyajVar == false && v.Speed > 20f))) { cekim++; L("  surus " + kp.Durum + " hiz=" + (v.Speed * 3.6f).ToString("0") + " devir=" + v.DevirDk.ToString("0") + " ceyo=" + (v.ceyo != null)); yield return Shot(on + "_vites" + cekim); yield return W(0.7f); }
@@ -2533,6 +2534,7 @@ namespace Kirvana
                     L("  fren " + kp.Durum + " hiz=" + (v.Speed * 3.6f).ToString("0") + " kayma=" + v.DriftAngle.ToString("0") + " dik=" + v.transform.up.y.ToString("0.00"));
                     tHb = 0f; tStr = 0f; tBrk = 1f; yield return W(1.2f); tBrk = 0f; tOn = false;
                 }
+                if (!g.inCar || v == null) { L("arabadan cikti: " + hepsi[i]); tOn = false; if (v != null) Destroy(v.gameObject); g.player.Teleport(b0, 0f); yield return W(0.3f); continue; }
                 L("ic: " + hepsi[i] + " kokpit=" + (kp != null ? kp.Durum : "YOK") + " el=" + (v.transform.Find("eller") != null));
                 CameraRig.inside = false; yield return W(0.1f);
                 g.ExitCar(true); Destroy(v.gameObject); yield return null;
@@ -2541,7 +2543,7 @@ namespace Kirvana
             // sert kaza: surucu camdan firlar
             foreach (string m in new[] { "k_s_e92", "t_hatch" })
             {
-                Ayarlar.firlama = true;
+                Ayarlar.firlama = true; Ayarlar.godHealth = Ayarlar.godCar = false;
                 GameObject dv = GameObject.CreatePrimitive(PrimitiveType.Cube); dv.transform.position = new Vector3(roadX, 2f, -380f); dv.transform.localScale = new Vector3(14f, 4f, 2f);
                 Vehicle v = CarLib.Spawn(CarLib.Find(m), new Vector3(roadX, 0.5f, -600f), 0f);
                 yield return W(0.4f); g.EnterCar(v); g.health = 100f; tOn = true; tThr = 1f;
