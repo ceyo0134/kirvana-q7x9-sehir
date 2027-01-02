@@ -36,6 +36,13 @@ jobs:
         run: |
           sudo rm -rf /opt/hostedtoolcache /usr/share/swift /usr/local/julia* /usr/local/share/powershell /usr/local/share/chromium /usr/local/aws-cli /usr/local/aws-sam-cli /opt/az /opt/google /opt/microsoft /opt/pipx /usr/lib/google-cloud-sdk /usr/lib/jvm /usr/lib/llvm-* /usr/lib/mono /usr/share/az_* /usr/share/gradle* /usr/share/miniconda /usr/share/kotlinc /usr/lib/firefox /home/linuxbrew || true
           df -h /; which node npm
+          # bellek de kucuk (8 GB): yedek bellek ac, yoksa Unity yarida oldurulur
+          if [ "$(free -g | awk '/Mem:/{print $2}')" -lt 12 ]; then
+            sudo swapoff -a || true
+            sudo fallocate -l 18G /takas && sudo chmod 600 /takas && sudo mkswap /takas && sudo swapon /takas
+            sudo sysctl vm.swappiness=40
+          fi
+          free -h
 
       - uses: actions/checkout@v4
 
@@ -109,6 +116,7 @@ jobs:
           androidExportType: androidPackage
           buildName: CeyoCity
           buildMethod: KirvanaBuild.Android
+          dockerMemoryLimit: 20g
           versioning: None
           customParameters: -ceyoSurum 3.${{ inputs.deneme_surum || github.run_number }}
 
