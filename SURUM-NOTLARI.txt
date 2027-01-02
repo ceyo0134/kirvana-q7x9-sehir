@@ -1,6 +1,4 @@
-Her arabanın kendi iç mekânı ve doğru yerde iç kamera
-Direksiyon kendi modelinden döner, eller direksiyonu tutar
-Telefona Karakter uygulaması geldi: kişi, ten, saç ve kıyafet rengi
-Tüm sesler yenilendi, her arabanın motor sesi ayrı
-Geri geri giden 8 araç düzeltildi
-Araba rengi ve kayıt hataları giderildi
+İç kamera artık tavana girmiyor
+Kazadan sonra tavan ve ön panel kameranın içine girmiyor
+Alçak arabalarda sürücü kamerası daha rahat bir yükseklikte
+Eski kokpit kamerası kalktı, yerine yeni iç kamera geldi
