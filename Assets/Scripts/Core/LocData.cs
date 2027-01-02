@@ -791,7 +791,9 @@ namespace Kirvana
             t["Retro"] = "Retro";
             t["Sade"] = "Minimal";
             t["Kokpit kamerası"] = "Cockpit camera";
-            t["Ragdoll (sert kazada fırlama)"] = "Ragdoll (thrown out in hard crashes)";
+            t["Sert kazada camdan fırla"] = "Thrown out in hard crashes";
+            t["Gerçekçi sürüş (Ceyo Fiziği)"] = "Realistic driving (Ceyo Physics)";
+            t["Camdan fırladın!"] = "You flew through the windshield!";
             t["Su fiziği (denize girebilme)"] = "Water physics (drive into the sea)";
             t["Römork"] = "Trailer";
             t["HATA BİLDİR"] = "REPORT BUG";

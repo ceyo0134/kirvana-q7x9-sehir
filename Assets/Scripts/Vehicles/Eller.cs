@@ -3,12 +3,13 @@ using UnityEngine;
 
 namespace Kirvana
 {
-    /// <summary>Ic kamerada direksiyonu tutan iki el + kollar. Direksiyonla doner, kol dirsekten gelir. Renkler karakterden.</summary>
+    /// <summary>Ic kamerada surucunun elleri, kollari ve bacaklari. Eller direksiyonla doner, vitese / el frenine gider; ayaklar pedallara basar. Renkler karakterden.</summary>
     public class Eller : MonoBehaviour
     {
-        static Mesh elMesh, kolMesh;
+        static Mesh elMesh, kolMesh, ayakMesh, bacakMesh;
         readonly Transform[] el = new Transform[2], kol = new Transform[2], bilek = new Transform[2];
-        Material ten, kumas;
+        readonly Transform[] ust = new Transform[2], alt = new Transform[2], ayak = new Transform[2];
+        Material ten, kumas, pantolon, ayakkabi;
         float renkT;
 
         // ---------------------------------------------------------------- ag uretimi
@@ -88,6 +89,22 @@ namespace Kirvana
             return g.Yap("kol");
         }
 
+        static Mesh BacakYap()
+        {
+            Ag g = new Ag();      // birim uzunluk, +z: kalin uc -> ince uc
+            g.Boru(new[] { new Vector3(0, 0, 0f), new Vector3(0, 0, 0.25f), new Vector3(0, 0, 0.6f), new Vector3(0, 0, 1f) }, new[] { 0.082f, 0.080f, 0.068f, 0.056f });
+            return g.Yap("bacak");
+        }
+
+        /// <summary>Ayakkabi: topuk (0,0,0), burun +z, taban -y.</summary>
+        static Mesh AyakYap()
+        {
+            Ag g = new Ag();
+            g.Boru(new[] { new Vector3(0, 0.012f, 0f), new Vector3(0, 0.014f, 0.06f), new Vector3(0, 0.006f, 0.14f), new Vector3(0, -0.002f, 0.205f) }, new[] { 0.037f, 0.041f, 0.044f, 0.034f }, 0.78f, Vector3.up);
+            g.Boru(new[] { new Vector3(0, 0.02f, 0.012f), new Vector3(0, 0.085f, -0.004f) }, new[] { 0.040f, 0.041f });
+            return g.Yap("ayak");
+        }
+
         Transform Parca(string ad, Mesh m, Material mt)
         {
             GameObject o = new GameObject(ad) { layer = City.LayerCar };
@@ -103,11 +120,14 @@ namespace Kirvana
             GameObject o = new GameObject("eller") { layer = City.LayerCar };
             o.transform.SetParent(araba, false);
             Eller e = o.AddComponent<Eller>();
-            if (elMesh == null) { elMesh = ElYap(); kolMesh = KolYap(); }
+            if (elMesh == null) { elMesh = ElYap(); kolMesh = KolYap(); ayakMesh = AyakYap(); bacakMesh = BacakYap(); }
             e.ten = new Material(Mats.Color(Karakter.TenRengi, 0f, 0.3f));
             e.kumas = new Material(Mats.Color(Karakter.KolRengi, 0f, 0.12f));
+            e.pantolon = new Material(Mats.Color(Karakter.BacakRengi, 0f, 0.1f));
+            e.ayakkabi = new Material(Mats.Color(Karakter.AyakRengi, 0f, 0.3f));
             for (int i = 0; i < 2; i++)
             {
+                e.ust[i] = e.Parca("ust_bacak", bacakMesh, e.pantolon); e.alt[i] = e.Parca("alt_bacak", bacakMesh, e.pantolon); e.ayak[i] = e.Parca("ayak", ayakMesh, e.ayakkabi);
                 e.el[i] = e.Parca(i == 0 ? "sol_el" : "sag_el", elMesh, e.ten);
                 e.bilek[i] = e.Parca("bilek", kolMesh, e.ten);
                 e.kol[i] = e.Parca("kol", kolMesh, e.kumas);
@@ -116,10 +136,10 @@ namespace Kirvana
         }
 
         /// <summary>Her karede: direksiyon merkezi / ekseni / yaricapi ve donus acisi (derece); goz = surucu gozu. Hepsi araba uzayinda.</summary>
-        public void Yerles(Vector3 c, Vector3 eksen, float r, float aci, Vector3 goz)
+        public void Yerles(Vector3 c, Vector3 eksen, float r, float aci, Vector3 goz, Kokpit kp = null)
         {
             renkT -= Time.deltaTime;
-            if (renkT <= 0f) { renkT = 1f; ten.color = Karakter.TenRengi; kumas.color = Karakter.KolRengi; }
+            if (renkT <= 0f) { renkT = 1f; ten.color = Karakter.TenRengi; kumas.color = Karakter.KolRengi; pantolon.color = Karakter.BacakRengi; ayakkabi.color = Karakter.AyakRengi; }
             Vector3 sag = (Vector3.right - eksen * Vector3.Dot(Vector3.right, eksen)).normalized;
             Vector3 yuk = Vector3.Cross(sag, eksen).normalized; if (yuk.y < 0f) yuk = -yuk;
             float a = Mathf.Clamp(aci, -52f, 52f);           // eller bir yere kadar doner, sonra simit elin icinden kayar
@@ -135,6 +155,13 @@ namespace Kirvana
                 // LookRotation'in x ekseni iceri bakiyorsa aynala
                 Vector3 x = el[i].localRotation * Vector3.right;
                 el[i].localScale = new Vector3(Vector3.Dot(x, dis) >= 0f ? 1f : -1f, 1f, 1f);
+                if (kp != null && kp.ElAgirlik > 0f && kp.KonsolEl == i)
+                {
+                    // simitten kola: hafif kavisli yol, bilek yolda doner
+                    float w = kp.ElAgirlik;
+                    Vector3 yol = Vector3.Lerp(el[i].localPosition, kp.ElYer, w) + new Vector3(0f, 0.05f, -0.03f) * Mathf.Sin(w * Mathf.PI);
+                    el[i].localPosition = yol; el[i].localRotation = Quaternion.Slerp(el[i].localRotation, kp.ElDonus, w);
+                }
                 Vector3 b = el[i].localPosition + el[i].localRotation * Vector3.Scale(new Vector3(0.048f, -0.016f, -0.084f), el[i].localScale);
                 Vector3 dirsek = goz + new Vector3(yon * 0.31f, -0.58f, 0.04f);
                 Vector3 d = dirsek - b; float L = d.magnitude; if (L < 0.01f) continue;
@@ -144,6 +171,38 @@ namespace Kirvana
             }
         }
 
-        void OnDestroy() { if (ten != null) Destroy(ten); if (kumas != null) Destroy(kumas); }
+        /// <summary>Bacaklar: kalca koltukta, ayaklar pedallarda. Sag ayak gaz ile fren arasinda gider, sol ayak debriyajda.</summary>
+        public void Bacaklar(Vector3 goz, Kokpit kp, Vector3 govdeYer, Quaternion govdeDonus, float dt)
+        {
+            bool var = kp != null;
+            for (int i = 0; i < 2; i++) if (ust[i].gameObject.activeSelf != var) { ust[i].gameObject.SetActive(var); alt[i].gameObject.SetActive(var); ayak[i].gameObject.SetActive(var); }
+            if (!var) return;
+            fren01 = Mathf.MoveTowards(fren01, kp.Fren > 0.05f && kp.Gaz < 0.3f ? 1f : 0f, dt * 6f);
+            for (int i = 0; i < 2; i++)
+            {
+                float y = i == 0 ? -1f : 1f;
+                Vector3 hedef = i == 1 ? Vector3.Lerp(kp.PedalYer(2), kp.PedalYer(1), fren01 * fren01 * (3f - 2f * fren01)) : (kp.DebriyajVar ? kp.PedalYer(0) : kp.PedalYer(0));
+                // taban pedala dayanir: burun pedalda, topuk yerde
+                Vector3 burun = govdeYer + govdeDonus * hedef;
+                Vector3 topuk = burun + new Vector3(0f, -0.125f, -0.135f);
+                Quaternion aq = Quaternion.LookRotation(burun - topuk, Vector3.up);
+                ayak[i].localPosition = topuk + aq * new Vector3(0f, 0.045f, 0f); ayak[i].localRotation = aq;
+                Vector3 bilekY = ayak[i].localPosition + aq * new Vector3(0f, 0.085f, 0f), kalca = goz + new Vector3(y * 0.10f, -0.63f, -0.04f);
+                const float A = 0.45f, B = 0.43f;
+                Vector3 d = bilekY - kalca; float L = Mathf.Clamp(d.magnitude, 0.2f, A + B - 0.01f); d = d.normalized;
+                float a = (A * A - B * B + L * L) / (2f * L), hh = Mathf.Sqrt(Mathf.Max(0f, A * A - a * a));
+                Vector3 yuk = (Vector3.up + new Vector3(y * 0.12f, 0f, 0f)); yuk = (yuk - d * Vector3.Dot(yuk, d)).normalized;
+                Vector3 diz = kalca + d * a + yuk * hh;
+                Uzat(ust[i], kalca, diz, 1f); Uzat(alt[i], diz, bilekY, 0.72f);
+            }
+        }
+        float fren01;
+        static void Uzat(Transform t, Vector3 a, Vector3 b, float kalin)
+        {
+            Vector3 d = b - a; float L = Mathf.Max(0.01f, d.magnitude);
+            t.localPosition = a; t.localRotation = Quaternion.LookRotation(d / L, Vector3.up); t.localScale = new Vector3(kalin, kalin, L);
+        }
+
+        void OnDestroy() { if (pantolon != null) Destroy(pantolon); if (ayakkabi != null) Destroy(ayakkabi); if (ten != null) Destroy(ten); if (kumas != null) Destroy(kumas); }
     }
 }

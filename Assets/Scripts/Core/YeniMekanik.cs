@@ -288,6 +288,8 @@ namespace Kirvana
                 fuel = Mathf.Max(0f, fuel - gdt * (0.0006f + Mathf.Max(0f, v.throttle) * 0.0022f));
                 if (fuel <= 0f) v.throttle = Mathf.Min(v.throttle, 0f);
             }
+            // yakit bitme ozelligi kapaliyken: ibre yine gercek tuketimi gosterir (yavas), araba yolda kalmaz
+            else fuel = Mathf.Max(0.07f, fuel - gdt * (0.00005f + Mathf.Abs(v.throttle) * 0.00022f));
             // motor isinmasi
             if (Yeni.Flag("isinma", false))
             {

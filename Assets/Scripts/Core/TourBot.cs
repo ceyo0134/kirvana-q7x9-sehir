@@ -24,7 +24,7 @@ namespace Kirvana
         string dir;
         readonly StringBuilder log = new StringBuilder();
         public bool drive, braking;
-        bool tOn; float tThr, tBrk, tStr;   // fizik testi girdileri
+        bool tOn; float tThr, tBrk, tStr, tHb;   // fizik testi girdileri
 
         public static bool TryStart(GameObject host)
         {
@@ -1903,7 +1903,7 @@ namespace Kirvana
             Vector3 origin = new Vector3(roadX, 0.6f, -700f);
             for (int mode = 0; mode < 2; mode++)
             {
-                CeyoKopru.forceOn = mode == 1;
+                CeyoKopru.forceOn = mode == 1; CeyoKopru.forceOff = mode == 0;
                 string label = mode == 1 ? "CEYO" : "ESKI";
                 List<CarDef> list = new List<CarDef> { CarLib.Find("t_hatch"), CarLib.Starter };
                 list.AddRange(CarLib.Heroes);
@@ -1914,7 +1914,7 @@ namespace Kirvana
                     if (g.inCar) g.ExitCar(true);
                     Vehicle v = CarLib.Spawn(d, origin, 0f);
                     Population.I.Release(v);
-                    v.transform.position = origin; v.transform.rotation = Quaternion.identity; v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero; v.ceyoIvme = CeyoKopru.ivmeAyar;
+                    v.transform.position = origin; v.transform.rotation = Quaternion.identity; v.rb.velocity = Vector3.zero; v.rb.angularVelocity = Vector3.zero;
                     g.EnterCar(v);
                     yield return W(1.2f);
                     tOn = true; tThr = 0f; tBrk = 0f; tStr = 0f;
@@ -1959,7 +1959,7 @@ namespace Kirvana
                     yield return W(0.3f);
                 }
             }
-            CeyoKopru.forceOn = false;
+            CeyoKopru.forceOn = CeyoKopru.forceOff = false;
             tOn = false;
             L("fizik testi bitti, hata sayisi=" + errs);
         }
@@ -2495,34 +2495,63 @@ namespace Kirvana
             Account.testFounder = false; yield return W(0.4f);
             string[] ms = { "bavaro_m", "g_dominator", "k_s_countach", "k_s_malibu", "k_s_rx7", "k_s_s13", "k_w_030d2d75", "k_w_192011ef", "k_w_4016c97b", "k_w_675e7831", "k_w_b9b69099", "t_suv", "g_alpha", "k_w_b4e5a4c5", "t_sedan",
                 "k_w_83bcb308", "k_w_505241c8", "k_s_e92", "k_s_r32", "corvallo_rosso", "k_w_7a246b18", "g_interceptor", "k_s_fiesta", "k_w_091551ed", "t_coupe", "k_w_2236d2d7", "k_s_vgt", "k_w_8ebbd203", "k_w_0ede9426", "sehir_otobus" };
+            int hata = 0;
+            Application.logMessageReceived += (c, st, tp) => { if (tp == LogType.Exception || tp == LogType.Error) { hata++; if (hata < 20) L("HATA: " + c + " | " + (st.Length > 300 ? st.Substring(0, 300) : st)); } };
             Vector3 b0 = g.PlayerPos;
-            for (int i = 0; i < ms.Length; i++)
+            float roadX = 0f; { float sx = 0f; int cnt = 0; for (float x = -700f; x <= 700f; x += 1f) { bool ok = true; for (float z = -700f; z <= 700f; z += 25f) if (!City.OnRoad(new Vector3(x, 0f, z))) { ok = false; break; } if (ok) { sx += x; cnt++; } else if (cnt > 0) break; } roadX = cnt > 0 ? sx / cnt : 0f; }
+            List<string> hepsi = new List<string>(ms);
+            foreach (CarDef[] l in new[] { CarLib.Heroes, CarLib.Civil, KCars.All }) foreach (CarDef c in l) if (!hepsi.Contains(c.model)) hepsi.Add(c.model);
+            for (int i = 0; i < hepsi.Count; i++)
             {
-                CarDef d = CarLib.Find(ms[i]);
-                if (d == null && ms[i] == "sehir_otobus") d = CarLib.Bus;
-                if (d == null) { L("yok: " + ms[i]); continue; }
-                Vehicle v = CarLib.Spawn(d, b0 + new Vector3(0f, 0.4f, 10f), 0f);
-                yield return W(0.6f);
-                if (i % 3 == 0 || ms[i] == "sehir_otobus") { Cam(v.transform.TransformPoint(new Vector3(-4.2f, 2f, v.length * 0.5f + 3.2f)), v.transform.position + Vector3.up * 0.7f); yield return W(0.4f); yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_dis"); }
+                CarDef d = CarLib.Find(hepsi[i]);
+                if (d == null && hepsi[i] == "sehir_otobus") d = CarLib.Bus;
+                if (d == null) { L("yok: " + hepsi[i]); continue; }
+                bool sur = i < ms.Length && i % 2 == 0;
+                Vehicle v = CarLib.Spawn(d, sur ? new Vector3(roadX, 0.5f, -600f) : b0 + new Vector3(0f, 0.4f, 10f), 0f);
+                yield return W(sur ? 0.5f : 0.15f);
                 g.rig.manual = false;
                 if (g.inCar) g.ExitCar(true);
                 g.EnterCar(v); CameraRig.inside = true;
-                yield return W(1f); yield return Shot("ic_" + (i + 10) + "_" + ms[i]);
-                if (i % 3 == 1)
+                yield return W(sur ? 0.6f : 0.35f);
+                string on = "ic_" + (i + 10).ToString("000") + "_" + hepsi[i];
+                Direksiyon dr = v.GetComponent<Direksiyon>(); Kokpit kp = dr != null ? dr.Kokpiti : null;
+                yield return Shot(on);
+                if (sur)
                 {
-                    // yukari bakis ve tavandan / onden agir kaza: kamera tavanin icine girmemeli
-                    for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Hud.look = new Vector2(0f, 25f); yield return null; }
-                    Hud.look = new Vector2(0f, 0.1f); yield return null; yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_yukari");
-                    Hud.look = Vector2.zero;
-                    for (int z = 0; z < 4; z++) { CarDents.Hit(v, v.transform.TransformPoint(new Vector3(0f, v.roofY, 0.2f)), -v.transform.up, 40f, false); CarDents.Hit(v, v.transform.TransformPoint(new Vector3(0f, 0.8f, v.length * 0.5f)), -v.transform.forward, 40f, false); yield return W(0.2f); }
-                    yield return W(2f); yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_kaza");
+                    tOn = true; tThr = 1f; tBrk = 0f; tStr = 0f;
+                    float t0 = Time.time; int cekim = 0;
+                    while (Time.time - t0 < 14f && cekim < 2)
+                    {
+                        kp = dr.Kokpiti;
+                        if (Time.time - t0 > 2.5f && kp != null && (kp.ElAgirlik > 0.93f || (kp.DebriyajVar == false && v.Speed > 20f))) { cekim++; L("  surus " + kp.Durum + " hiz=" + (v.Speed * 3.6f).ToString("0") + " devir=" + v.DevirDk.ToString("0") + " ceyo=" + (v.ceyo != null)); yield return Shot(on + "_vites" + cekim); yield return W(0.7f); }
+                        yield return null;
+                    }
+                    // asagi bakis: pedallar + bacaklar
+                    for (float t = 0f; t < 0.5f; t += Time.deltaTime) { Hud.look = new Vector2(3f, -22f); yield return null; }
+                    Hud.look = new Vector2(0f, -0.1f); yield return null; yield return Shot(on + "_pedal"); Hud.look = Vector2.zero;
+                    tThr = 0f; tHb = 1f; tStr = 0.5f; yield return W(0.8f); yield return Shot(on + "_elfreni");
+                    L("  fren " + kp.Durum + " hiz=" + (v.Speed * 3.6f).ToString("0") + " kayma=" + v.DriftAngle.ToString("0") + " dik=" + v.transform.up.y.ToString("0.00"));
+                    tHb = 0f; tStr = 0f; tBrk = 1f; yield return W(1.2f); tBrk = 0f; tOn = false;
                 }
-                if (i % 4 == 0) { for (float t = 0f; t < 0.7f; t += Time.deltaTime) { v.steer = 1f; yield return null; } v.steer = 1f; yield return Shot("ic_" + (i + 10) + "_" + ms[i] + "_sag"); }
-                L("ic: " + ms[i] + " yakin=" + g.cam.nearClipPlane + " kayit=" + (IcGoz.Bul(v.VisualModel) != null) + " direksiyon=" + (v.transform.Find("direksiyon") != null) + " el=" + (v.transform.Find("eller") != null) + " yedek=" + (v.transform.Find("direksiyon_yedek") != null));
-                CameraRig.inside = false; yield return W(0.2f);
+                L("ic: " + hepsi[i] + " kokpit=" + (kp != null ? kp.Durum : "YOK") + " el=" + (v.transform.Find("eller") != null));
+                CameraRig.inside = false; yield return W(0.1f);
                 g.ExitCar(true); Destroy(v.gameObject); yield return null;
                 g.player.Teleport(b0, 0f);
             }
+            // sert kaza: surucu camdan firlar
+            foreach (string m in new[] { "k_s_e92", "t_hatch" })
+            {
+                Ayarlar.firlama = true;
+                GameObject dv = GameObject.CreatePrimitive(PrimitiveType.Cube); dv.transform.position = new Vector3(roadX, 2f, -380f); dv.transform.localScale = new Vector3(14f, 4f, 2f);
+                Vehicle v = CarLib.Spawn(CarLib.Find(m), new Vector3(roadX, 0.5f, -600f), 0f);
+                yield return W(0.4f); g.EnterCar(v); g.health = 100f; tOn = true; tThr = 1f;
+                float t0 = Time.time; while (Time.time - t0 < 20f && g.inCar && v.Speed > -1f && v.transform.position.z < -387f) yield return null;
+                yield return W(0.25f); yield return Shot("kaza_" + m + "_1"); yield return W(0.7f); yield return Shot("kaza_" + m + "_2"); yield return W(1.6f); yield return Shot("kaza_" + m + "_3");
+                L("kaza " + m + ": arabada=" + g.inCar + " can=" + g.health.ToString("0") + " motor=" + v.health.ToString("0")); tOn = false;
+                yield return W(3.5f); L("kaza sonrasi oyuncu=" + g.player.gameObject.activeSelf + " yer=" + g.PlayerPos); yield return Shot("kaza_" + m + "_4");
+                if (g.inCar) g.ExitCar(true); Destroy(v.gameObject); Destroy(dv); g.player.Teleport(b0, 0f); yield return W(0.5f);
+            }
+            L("hata sayisi=" + hata);
             L("ic testi bitti");
         }
 
@@ -2913,7 +2942,7 @@ namespace Kirvana
             }
             if (tOn && g != null && g.inCar && g.car != null)
             {
-                g.car.throttle = tThr; g.car.brake = tBrk; g.car.steer = tStr; g.car.handbrake = 0f;
+                g.car.throttle = tThr; g.car.brake = tBrk; g.car.steer = tStr; g.car.handbrake = tHb;
             }
             if (braking && g != null && g.inCar && g.car != null)
             {

@@ -167,6 +167,14 @@ namespace Kirvana
         {
             get { if (KurucuMu) return C(26, 26, 30); int v = Renk(Kod, 2); return v >= 0 ? Renkler[2][v] : C(52, 62, 84); }
         }
+        public static Color BacakRengi
+        {
+            get { if (KurucuMu) return C(30, 30, 36); int v = Renk(Kod, 3); return v >= 0 ? Renkler[3][v] : C(40, 52, 82); }
+        }
+        public static Color AyakRengi
+        {
+            get { if (KurucuMu) return C(18, 18, 20); int v = Renk(Kod, 4); return v >= 0 ? Renkler[Renkler.Length > 4 ? 4 : 3][v] : C(42, 40, 42); }
+        }
     }
 
     /// <summary>Telefondaki karakter ekrani icin canli 3B onizleme (haritanin cok altinda, ayri kamera).</summary>

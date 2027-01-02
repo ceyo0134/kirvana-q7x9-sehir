@@ -45,7 +45,7 @@ namespace Kirvana
         }
 
         // modelin kendi direksiyonu (varsa)
-        Transform own; Eller eller; IcGoz.Kayit kay; string kayModel; float ownCur;
+        Transform own; Eller eller; Kokpit kokpit; public Kokpit Kokpiti { get { return kokpit; } } IcGoz.Kayit kay; string kayModel; float ownCur;
 
         /// <summary>Modelin kendi direksiyonu varsa onu dondur; yoksa kodla uretilen yedegi yalniz ic kamerada goster.</summary>
         void Baglan()
@@ -53,6 +53,7 @@ namespace Kirvana
             kayModel = v.VisualModel;
             kay = IcGoz.Bul(kayModel);
             own = kay != null ? v.transform.Find("direksiyon") : null;
+            if (kokpit != null) { Destroy(kokpit.gameObject); kokpit = null; }
             if (own == null && rs == null) Yedek();
         }
 
@@ -126,13 +127,21 @@ namespace Kirvana
                 // direksiyonu tutan eller (motosiklet yok; yalniz kendi surdugumuz arabada, ic kamerada)
                 bool tut = ic && Game.I != null && Game.I.inCar && Game.I.car == v;
                 if (tut && eller == null) eller = Eller.Kur(transform);
+                if (tut && kokpit == null && kay != null) kokpit = Kokpit.Kur(v, kay, own);
+                if (kokpit != null)
+                {
+                    if (tut && !kokpit.gameObject.activeSelf) kokpit.gameObject.SetActive(true);
+                    if (tut) kokpit.Tik(Time.deltaTime, b);
+                    else if (kokpit.gameObject.activeSelf) { kokpit.Birak(b); kokpit.gameObject.SetActive(false); }
+                }
                 if (eller != null)
                 {
                     if (eller.gameObject.activeSelf != tut) eller.gameObject.SetActive(tut);
                     if (tut)
                     {
                         Vector3 gb = b != null ? b.localPosition : Vector3.zero;
-                        eller.Yerles(own.localPosition, q * kay.eksen, kay.r, ownCur, gb + q * kay.goz);
+                        eller.Yerles(own.localPosition, q * kay.eksen, kay.r, ownCur, gb + q * kay.goz, kokpit);
+                        eller.Bacaklar(gb + q * kay.goz, kokpit, gb, q, Time.deltaTime);
                     }
                 }
                 return;

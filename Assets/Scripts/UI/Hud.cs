@@ -3043,7 +3043,7 @@ namespace Kirvana
         void AccessPage(Rect a)
         {
             float colW = (a.width - 20 * S) / 2f;
-            float rows = 9;
+            float rows = 10;
             Rect view = new Rect(0, 0, a.width - 24 * S, rows * 58 * S + 80 * S);
             accScroll = GUI.BeginScrollView(a, accScroll, view);
             Rect c1 = new Rect(0, 0, colW, view.height), c2 = new Rect(colW + 20 * S, 0, colW - 24 * S, view.height);
@@ -3057,6 +3057,7 @@ namespace Kirvana
             ToggleRow(c1, ref y, "Altyazı", Ayarlar.subs, () => Ayarlar.subs = !Ayarlar.subs);
             ToggleRow(c1, ref y, "Titreşim", Ayarlar.vibrate, () => Ayarlar.vibrate = !Ayarlar.vibrate);
             ToggleRow(c1, ref y, "Mono ses", Ayarlar.mono, () => Ayarlar.mono = !Ayarlar.mono);
+            ToggleRow(c1, ref y, "Gerçekçi sürüş (Ceyo Fiziği)", Ayarlar.ceyoFizik, () => Ayarlar.ceyoFizik = !Ayarlar.ceyoFizik);
             y = 0;
             ToggleRow(c2, ref y, "Tek el modu", Ayarlar.oneHand, () => Ayarlar.oneHand = !Ayarlar.oneHand);
             SettingRow(c2, ref y, "Düğme boyutu", "%" + Mathf.RoundToInt(Ayarlar.btnScale * 100f), () => Ayarlar.btnScale -= 0.1f, () => Ayarlar.btnScale += 0.1f);
@@ -3065,6 +3066,7 @@ namespace Kirvana
             ToggleRow(c2, ref y, "Sürüş yardımı", Ayarlar.assist, () => Ayarlar.assist = !Ayarlar.assist);
             ToggleRow(c2, ref y, "Hareketi azalt", Ayarlar.reduceMotion, () => Ayarlar.reduceMotion = !Ayarlar.reduceMotion);
             SettingRow(c2, ref y, "Yavaş mod (offline)", slowNames[Ayarlar.slow], () => Ayarlar.slow = Mathf.Max(0, Ayarlar.slow - 1), () => Ayarlar.slow = Mathf.Min(2, Ayarlar.slow + 1));
+            ToggleRow(c2, ref y, "Sert kazada camdan fırla", Ayarlar.firlama, () => Ayarlar.firlama = !Ayarlar.firlama);
             ToggleRow(c2, ref y, "Canım gitmesin (offline)", Ayarlar.godHealth, () => Ayarlar.godHealth = !Ayarlar.godHealth);
             ToggleRow(c2, ref y, "Araba bozulmasın (offline)", Ayarlar.godCar, () => Ayarlar.godCar = !Ayarlar.godCar);
             if (Btn(new Rect(c2.x, y + 6 * S, c2.width, 56 * S), "DÜĞMELERİ DÜZENLE", St(sBtn, 21))) Erisim.editing = true;
@@ -3077,12 +3079,10 @@ namespace Kirvana
         void BetaPage(Rect a)
         {
             float y = a.y;
-            Shadow(new Rect(a.x, y, a.width, 50 * S), "Bu özellikler deneme aşamasında: bozuk olabilir! Online odada da çalışır; bazıları (römork, ragdoll) sadece senin ekranında görünür.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.75f, 0.35f));
+            Shadow(new Rect(a.x, y, a.width, 50 * S), "Bu özellikler deneme aşamasında: bozuk olabilir! Online odada da çalışır; römork sadece senin ekranında görünür.", St(sLeft, 17, -1, (int)FontStyle.Normal, 1), new Color(1f, 0.75f, 0.35f));
             y += 56 * S;
-            ToggleRow(a, ref y, "Ragdoll (sert kazada fırlama)", PlayerPrefs.GetInt("beta_ragdoll", 0) == 1, () => Beta.Toggle("beta_ragdoll"));
             ToggleRow(a, ref y, "Su fiziği (denize girebilme)", PlayerPrefs.GetInt("beta_su", 0) == 1, () => Beta.Toggle("beta_su"));
             ToggleRow(a, ref y, "Römork", PlayerPrefs.GetInt("beta_romork", 0) == 1, () => Beta.Toggle("beta_romork"));
-            ToggleRow(a, ref y, "Ceyo Fiziği (yeni sürüş modeli)", PlayerPrefs.GetInt("beta_ceyofizik", 0) == 1, () => Beta.Toggle("beta_ceyofizik"));
             y += 6 * S;
             bugText = GUI.TextField(new Rect(a.x, y, a.width - 250 * S, 52 * S), bugText ?? "", 300, new GUIStyle(GUI.skin.textField) { fontSize = (int)(18 * S), alignment = TextAnchor.MiddleLeft });
             if (Btn(new Rect(a.xMax - 240 * S, y, 240 * S, 52 * S), "HATA BİLDİR", St(sBtn, 18)) && Kurucu.I != null)

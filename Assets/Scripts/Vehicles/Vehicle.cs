@@ -38,8 +38,8 @@ namespace Kirvana
         bool drifting;
         int dDir, lastG;
         float dExit, dSwitch, dHold, driftAng, dIn, steerIn;
-        public bool Drifting { get { return drifting; } }
-        public float DriftAngle { get { return drifting ? driftAng : 0f; } }
+        public bool Drifting { get { return drifting || (ceyo != null && ceyo.SlipAngle > 12f && Speed > 8f); } }
+        public float DriftAngle { get { return drifting ? driftAng : (Drifting ? ceyo.SlipAngle : 0f); } }
         // modifiye: lastik dumani rengi (clear = gri), egzoz sesi, nitro verimi, oyuncunun kendi arabasi mi
         [System.NonSerialized] public Color smokeTint = Color.clear;
         [System.NonSerialized] public float camber;   // derece: tekerin ustu ice yatar (modifiye)
@@ -56,6 +56,15 @@ namespace Kirvana
             return 1f;
         }
         public float SteerAngle { get { return steerAngle; } }
+        MotorKimlik kimlik;
+        /// <summary>Bu motorun vites sayisi (modifiye sanziman dahil); ses, fizik ve vites kolu ayni sayiyi kullanir.</summary>
+        public int VitesSayisi { get { if (kimlik == null) kimlik = MotorKimlik.Al(def); return Mathf.Clamp((kimlik != null ? kimlik.vites : 5) + Mathf.Max(0, gearCount - 5), 3, 9); } }
+        /// <summary>Gostergeler icin: devir 0..1, devir/dk, kirmizi cizgi, vites (-1 = geri, 0 = bos).</summary>
+        public float Devir01 { get { return motorSes != null ? motorSes.Rpm01 : 0f; } }
+        public float DevirDk { get { return motorSes != null ? motorSes.Rpm : 0f; } }
+        public float DevirMax { get { return motorSes != null ? motorSes.Red : 6500f; } }
+        public int Vites { get { if (ForwardSpeed < -0.5f || (throttle < -0.1f && ForwardSpeed < 1f)) return -1; if (Speed < 0.4f && throttle < 0.05f) return 0; return motorSes != null ? motorSes.Vites : 1; } }
+
         float smokeT;
         Transform flameL, flameR;
 
@@ -76,8 +85,7 @@ namespace Kirvana
         public float width, length, roofY;
         float steerAngle;
         const float REST = 0.22f;
-        [System.NonSerialized] public CeyoCityCarGame.CeyoVehicleController ceyo;   // Ceyo Fizigi (deneysel, sadece oyuncu)
-        [System.NonSerialized] public float ceyoIvme = 1f;
+        [System.NonSerialized] public CeyoCityCarGame.CeyoVehicleController ceyo;   // Ceyo Fizigi (sadece oyuncunun surdugu araba)
         float k, c, preload;
         AudioSource sirenSrc;
         MotorSes motorSes;
@@ -246,7 +254,7 @@ namespace Kirvana
                 if (src.transform.Find(c.name) == null)
                 {
                     MeshRenderer r = c.GetComponent<MeshRenderer>();
-                    if (r != null && (c.name == "body" || c.name == "lod1" || c.name == "lod2" || c.name == "direksiyon")) r.enabled = false;
+                    if (r != null && (c.name == "body" || c.name == "lod1" || c.name == "lod2" || c.name == "direksiyon" || c.name == "vites" || c.name == "elfren")) r.enabled = false;
                 }
             string[] names = { "wheel-front-left", "wheel-front-right", "wheel-back-left", "wheel-back-right" };
             for (int i = 0; i < 4; i++)
@@ -417,9 +425,9 @@ namespace Kirvana
                 steerIn = Mathf.MoveTowards(steerIn, want, dt * (Mathf.Abs(want) < Mathf.Abs(steerIn) || want * steerIn < 0f ? 7f : rate));
             }
             else steerIn = Mathf.Clamp(steer, -1f, 1f);
-            // --- Ceyo Fizigi (deneysel): acik ve oyuncu surerken CeyoVehicleController calisir ---
+            // --- Ceyo Fizigi: oyuncu surerken CeyoVehicleController calisir ---
             bool wantCeyo = isPlayer && !isParked && !remote && CeyoKopru.On && health > 0f;
-            if (wantCeyo && ceyo == null) ceyo = CeyoKopru.Attach(this, wheelPos, radius, front, REST, gearCount, ceyoIvme);
+            if (wantCeyo && ceyo == null) ceyo = CeyoKopru.Attach(this, wheelPos, radius, front, VitesSayisi);
             else if (!wantCeyo && ceyo != null) CeyoKopru.Detach(this);
             if (ceyo != null && ceyo.enabled) { CeyoStep(dt, fwd, speedAbs); return; }
             // --- drift: govde kayma acisi, ters direksiyon destegi, arka tutus ---
@@ -600,6 +608,8 @@ namespace Kirvana
         {
             float thr = engineOn && health > 0f ? throttle : 0f;
             bool nit = engineOn && health > 0f && nitroIn && nitro > 0f && fwd > -1f;
+            CeyoKopru.Doldur(ceyo.handling, def, VitesSayisi);              // modifiye / yagmur surerken de etki etsin
+            ceyo.gripScale = TireMul() * (shoveT > 0f ? 0.6f : 1f);
             ceyo.SetInputs(steerIn, thr, brake, handbrake);
             steerAngle = ceyo.FrontSteerAngle;
             drifting = false;
@@ -617,6 +627,8 @@ namespace Kirvana
                 Vector3 pt, nr;
                 bool on = ceyo.WheelContact(i, out pt, out nr);
                 grounded[i] = on;
+                float yay = on ? REST - (ceyo.Compression(i) - ceyo.handling.suspensionTravel * ceyo.handling.staticCompression) : REST + 0.1f;
+                springLen[i] = Mathf.MoveTowards(springLen[i], yay, dt * 2.5f);
                 if (on)
                 {
                     g++;
@@ -747,8 +759,7 @@ namespace Kirvana
             for (int i = 0; i < 4; i++)
             {
                 if (wheels[i] == null) continue;
-                spin[i] += fwd / radius[i] * Mathf.Rad2Deg * dt;
-                if (spin[i] > 360f) spin[i] -= 360f; else if (spin[i] < -360f) spin[i] += 360f;
+                spin[i] = Mathf.Repeat(spin[i] + (ceyo != null ? ceyo.WheelOmega(i) : fwd / radius[i]) * Mathf.Rad2Deg * dt, 360f);   // el freninde kilitlenir, patinajda bosa doner
                 float off = Mathf.Clamp(REST - springLen[i], -0.12f, 0.2f);
                 wheels[i].localPosition = wheelPos[i] + Vector3.up * off;
                 float cb = camber == 0f ? 0f : (wheelPos[i].x > 0f ? camber : -camber);

@@ -75,6 +75,9 @@ namespace Kirvana
         AudioLowPassFilter suz;
         float rpm, yuk, vitesT, gazT, turboCd, sonVol;
         int vites = 1;
+        public float Rpm { get { return s != null ? rpm : 0f; } }
+        public float Red { get { return k != null ? k.red : 6500f; } }
+        public int Vites { get { return vites; } }
         public float Rpm01 { get { return s != null ? Mathf.Clamp01(rpm / k.red) : 0f; } }
 
         public static MotorSes Kur(Vehicle v)
@@ -142,14 +145,22 @@ namespace Kirvana
                 float vmax = Mathf.Max(8f, v.def.maxSpeed);
                 float ust = vmax * Mathf.Pow((float)vites / n, 0.8f);
                 float teker = k.red * 0.96f * hiz / ust;
-                if (vitesT > 0f) vitesT -= dt;
+                CeyoCityCarGame.CeyoVehicleController cf = v.ceyo;
+                if (cf != null)
+                {
+                    // Ceyo Fizigi: vites ve devir fizikten gelir; ses, ibre ve cekis ayni anda degisir
+                    if (vitesT > 0f) vitesT -= dt;
+                    if (cf.CurrentGear != vites) { bool yukari = cf.CurrentGear > vites; vites = cf.CurrentGear; vitesT = yukari ? 0.22f : 0.16f; if (yukari && gaz > 0.6f && rpm > k.red * 0.75f) Tek(Sfx.Egzoz(), 0.1f + 0.2f * k.sert); }
+                    teker = k.red * cf.Rpm01;
+                }
+                else if (vitesT > 0f) vitesT -= dt;
                 else if (fwd < -0.5f) vites = 1;
                 else if (teker > k.red * 0.93f && vites < n) { vites++; vitesT = 0.22f; if (gaz > 0.6f && rpm > k.red * 0.75f) Tek(Sfx.Egzoz(), 0.1f + 0.2f * k.sert); }
                 else if (vites > 1 && k.red * 0.96f * hiz / (vmax * Mathf.Pow((vites - 1f) / n, 0.8f)) < k.red * (gaz > 0.7f ? 0.72f : 0.5f)) { vites--; vitesT = 0.16f; }
                 // debriyaj: dusuk hizda motor tekerden bagimsiz doner
                 float bosta = Mathf.Lerp(k.idle, k.red * (v.handbrake > 0.5f ? 0.9f : 0.5f), gaz);
-                float hedef = hiz < 7f ? Mathf.Max(teker, bosta * (v.handbrake > 0.5f ? 1f : 1f - hiz / 14f)) : teker;
-                hedef += kayma * gaz * k.red * 0.18f;                                   // patinaj
+                float hedef = cf == null && hiz < 7f ? Mathf.Max(teker, bosta * (v.handbrake > 0.5f ? 1f : 1f - hiz / 14f)) : teker;
+                if (cf == null) hedef += kayma * gaz * k.red * 0.18f;                                   // patinaj
                 if (hedef > k.red) hedef = k.red * (0.965f + 0.035f * Mathf.Sin(Time.time * 70f));   // devir kesici
                 hedef = Mathf.Max(k.idle * (1f + 0.012f * Mathf.Sin(Time.time * 5.3f)), hedef);
                 rpm = Mathf.Lerp(rpm, hedef, 1f - Mathf.Exp(-dt * (hedef > rpm ? 9f : 7f)));
