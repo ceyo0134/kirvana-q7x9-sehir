@@ -1,0 +1,123 @@
+[37.9] karakter: kod=erkek_3;2;4;3;2;0 govde=erkek_3 modeller=oyuncu,erkek_0,erkek_1,erkek_2,erkek_3,erkek_4,erkek_5,erkek_6,erkek_7,erkek_8,erkek_9,erkek_10,erkek_11,kadin_0,kadin_1,kadin_2,kadin_3,kadin_4,kadin_5,kadin_6,kadin_7,kadin_8
+[37.9] karakter yetki: oyuncu;0;0;0;0;0 / ozel_kiz
+[38.2] goruntu: ic_00_karakter_dis  fps~16.7
+[39.5] goruntu: ic_01_karakter_ekrani  fps~50.9
+[39.9] goruntu: ic_02_ana_ekran_oyuncu  fps~79.6
+[41.9] goruntu: ic_03_kurucu_karakterlerim  fps~379.7
+[41.9] kurucu govde=ozel_kiz ozel=ozel_kiz
+[42.3] goruntu: ic_04_kurucu_dis  fps~74.0
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[43.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[44.9] goruntu: ic_010_bavaro_m  fps~19.3
+[50.0]   surus stil=2 vitTip=0 kol=True hbTip=1 fren=True vites=2 hizIbre=63 devIbre=6346 el=1.0 hiz=67 devir=5722 ceyo=True
+[50.3] goruntu: ic_010_bavaro_m_vites1  fps~16.7
+[53.2]   surus stil=2 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=99 devIbre=7039 el=1.0 hiz=100 devir=6514 ceyo=True
+[53.4] goruntu: ic_010_bavaro_m_vites2  fps~16.7
+[55.6] goruntu: ic_010_bavaro_m_pedal  fps~16.8
+[56.4] goruntu: ic_010_bavaro_m_elfreni  fps~17.4
+[56.4]   fren stil=2 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=119 devIbre=1891 el=1.0 hiz=117 kayma=0 dik=1.00
+[57.5] ic: bavaro_m kokpit=stil=2 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=98 devIbre=4605 el=0.0 el=True
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[58.4] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.2] goruntu: ic_011_g_dominator  fps~16.8
+[59.2] ic: g_dominator kokpit=stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=1 hizIbre=5 devIbre=602 el=0.0 el=True
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[59.9] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[60.7] goruntu: ic_012_k_s_countach  fps~17.0
+[66.3]   surus stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=2 hizIbre=76 devIbre=7017 el=1.0 hiz=77 devir=6122 ceyo=True
+[66.5] goruntu: ic_012_k_s_countach_vites1  fps~16.7
+[71.1]   surus stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=130 devIbre=6907 el=1.0 hiz=131 devir=6364 ceyo=True
+[71.4] goruntu: ic_012_k_s_countach_vites2  fps~16.7
+[73.5] goruntu: ic_012_k_s_countach_pedal  fps~16.8
+[74.4] goruntu: ic_012_k_s_countach_elfreni  fps~17.3
+[74.4]   fren stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=145 devIbre=1627 el=1.0 hiz=143 kayma=0 dik=1.00
+[75.4] ic: k_s_countach kokpit=stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=3 hizIbre=121 devIbre=3592 el=0.0 el=True
+[76.1] HATA: GameObject has multiple AudioSources and/or AudioListeners attached. While built-in filters like lowpass are instantiated separately, components implementing OnAudioFilterRead may only be used by either one AudioSource or AudioListener at a time.
+The reason for this is that any state information used by the callback exists only once in the component, and the source or listener calling it cannot be inferred from the callback.
+In this case the OnAudioFilterRead callback of script MotorTini was first attached to a component of type AudioSource on the game object motor_ses after which another component of type AudioSource tried to attach it. | 
+[76.8] goruntu: ic_013_k_s_malibu  fps~16.7
+[76.8] ic: k_s_malibu kokpit=stil=0 vitTip=0 kol=True hbTip=1 fren=True vites=1 hizIbre=4 devIbre=530 el=0.0 el=True
+[78.3] goruntu: ic_014_k_s_rx7  fps~17.3
+[82.6]   surus stil=1 vitTip=2 kol=True hbTip=1 fren=True vites=2 hizIbre=73 devIbre=7072 el=1.0 hiz=74 devir=6131 ceyo=True
+[82.8] goruntu: ic_014_k_s_rx7_vites1  fps~16.7
+[86.7]   surus stil=1 vitTip=2 kol=True hbTip=1 fren=True vites=3 hizIbre=128 devIbre=6777 el=1.0 hiz=128 devir=6227 ceyo=True
+[86.9] goruntu: ic_014_k_s_rx7_vites2  fps~16.7
+[88.7] goruntu: ic_014_k_s_rx7_pedal  fps~16.7
+[89.5] goruntu: ic_014_k_s_rx7_elfreni  fps~17.0
+[89.5]   fren stil=1 vitTip=2 kol=True hbTip=1 fren=True vites=3 hizIbre=139 devIbre=1046 el=1.0 hiz=137 kayma=22 dik=1.00
+[90.6] ic: k_s_rx7 kokpit=stil=1 vitTip=2 kol=True hbTip=1 fren=True vites=2 hizIbre=109 devIbre=2587 el=0.6 el=True
+[92.2] goruntu: ic_015_k_s_s13  fps~16.7
+[92.2] ic: k_s_s13 kokpit=stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=1 hizIbre=5 devIbre=808 el=0.0 el=True
+[93.7] goruntu: ic_016_k_w_030d2d75  fps~16.7
+[100.4]   surus stil=1 vitTip=1 kol=False hbTip=1 fren=True vites=2 hizIbre=70 devIbre=5341 el=0.0 hiz=73 devir=5491 ceyo=True
+[100.7] goruntu: ic_016_k_w_030d2d75_vites1  fps~16.7
+[101.3]   surus stil=1 vitTip=1 kol=False hbTip=1 fren=True vites=2 hizIbre=77 devIbre=5909 el=0.0 hiz=80 devir=6047 ceyo=True
+[101.6] goruntu: ic_016_k_w_030d2d75_vites2  fps~17.6
+[103.5] goruntu: ic_016_k_w_030d2d75_pedal  fps~16.8
+[104.5] goruntu: ic_016_k_w_030d2d75_elfreni  fps~17.1
+[104.5]   fren stil=1 vitTip=1 kol=False hbTip=1 fren=True vites=3 hizIbre=87 devIbre=1041 el=1.0 hiz=85 kayma=0 dik=1.00
+[105.6] ic: k_w_030d2d75 kokpit=stil=1 vitTip=1 kol=False hbTip=1 fren=True vites=3 hizIbre=63 devIbre=3288 el=0.0 el=True
+[107.2] goruntu: ic_017_k_w_192011ef  fps~16.7
+[107.2] ic: k_w_192011ef kokpit=stil=1 vitTip=0 kol=True hbTip=1 fren=True vites=1 hizIbre=5 devIbre=617 el=0.0 el=True
+[108.6] goruntu: ic_018_k_w_4016c97b  fps~17.0
+[116.9]   surus stil=0 vitTip=2 kol=True hbTip=1 fren=True vites=2 hizIbre=111 devIbre=4403 el=1.0 hiz=111 devir=3795 ceyo=True
+[117.1] goruntu: ic_018_k_w_4016c97b_vites1  fps~16.7
+[124.9]   surus stil=0 vitTip=2 kol=True hbTip=1 fren=True vites=3 hizIbre=193 devIbre=4354 el=1.0 hiz=193 devir=4018 ceyo=True
+[125.1] goruntu: ic_018_k_w_4016c97b_vites2  fps~16.7
+[127.4] goruntu: ic_018_k_w_4016c97b_pedal  fps~16.7
+[128.2] goruntu: ic_018_k_w_4016c97b_elfreni  fps~17.6
+[128.2]   fren stil=0 vitTip=2 kol=True hbTip=1 fren=True vites=3 hizIbre=200 devIbre=1572 el=1.0 hiz=197 kayma=0 dik=1.00
+[129.2] ic: k_w_4016c97b kokpit=stil=0 vitTip=2 kol=True hbTip=1 fren=True vites=3 hizIbre=195 devIbre=679 el=0.0 el=True
+[130.6] goruntu: ic_019_k_w_675e7831  fps~16.7
+[130.6] ic: k_w_675e7831 kokpit=stil=2 vitTip=1 kol=False hbTip=1 fren=True vites=1 hizIbre=5 devIbre=0 el=0.0 el=True
+[132.2] goruntu: ic_020_k_w_b9b69099  fps~17.0
+[167.7] goruntu: ic_020_k_w_b9b69099_pedal  fps~16.7
+[168.5] goruntu: ic_020_k_w_b9b69099_elfreni  fps~17.0
